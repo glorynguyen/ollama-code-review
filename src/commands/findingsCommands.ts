@@ -27,6 +27,7 @@ import { type CommandContext } from './commandContext';
 import { runGitCommand } from './uiHelpers';
 import { getOllamaModel } from '../utils';
 import { formatRelativeTime } from '../utils/time';
+import { runVerificationForFile } from '../verification';
 
 interface FindingsCommandsRegistration {
 	provider: FindingsTreeProvider;
@@ -249,14 +250,20 @@ async function verifyFix(
 			},
 		);
 
+		const verification = await runVerificationForFile(fileUri.fsPath, outputChannel);
+		const checksPassed = !verification.ran || verification.passed;
+		const resolvedOverall = verificationResult === 'resolved' && checksPassed;
+		if (verification.ran && !verification.passed) {
+			outputChannel.appendLine(`[Verification] Fix is not verified: ${verification.summary}`);
+		}
 		const globalStoragePath = commandContext.getGlobalStoragePath();
 		if (globalStoragePath) {
 			ReviewScoreStore.getInstance(globalStoragePath).recordFixVerification(
-				verificationResult === 'resolved',
+				resolvedOverall,
 			);
 		}
 
-		if (verificationResult === 'resolved') {
+		if (resolvedOverall) {
 			ReviewDecorationsManager.getInstance().removeFinding(finding);
 			provider.removeFinding(finding);
 
@@ -278,6 +285,17 @@ async function verifyFix(
 				6000,
 			);
 			outputChannel.appendLine('[F-044 verifyFix] ✓ Finding verified as fixed.');
+		} else if (verificationResult === 'resolved' && !checksPassed) {
+			const choice = await vscode.window.showWarningMessage(
+				'The AI reports the issue resolved, but verification checks failed. The finding was kept.',
+				'Show Output',
+				'Re-Fix',
+			);
+			if (choice === 'Show Output') { outputChannel.show(true); }
+			if (choice === 'Re-Fix') {
+				await vscode.commands.executeCommand('ollama-code-review.fixFinding', finding);
+			}
+			outputChannel.appendLine('[F-044 verifyFix] AI resolved but verification failed.');
 		} else if (verificationResult === 'still_present') {
 			const choice = await vscode.window.showWarningMessage(
 				'Fix may be insufficient — the original issue was still detected in the updated code.',
@@ -855,6 +873,30 @@ export function registerFindingsCommands(
 		},
 	);
 
+	const runVerificationChecksCommand = vscode.commands.registerCommand(
+		'ollama-code-review.runVerificationChecks',
+		async () => {
+			const editor = vscode.window.activeTextEditor;
+			const filePath = editor?.document.uri.fsPath;
+			if (!filePath) {
+				vscode.window.showWarningMessage('Open a file before running verification checks.');
+				return;
+			}
+			const result = await runVerificationForFile(filePath, commandContext.outputChannel);
+			if (!result.ran) {
+				vscode.window.showInformationMessage(result.summary);
+				return;
+			}
+			commandContext.outputChannel.show(true);
+			if (result.passed) {
+				vscode.window.showInformationMessage(`Verification passed: ${result.summary}`);
+			} else {
+				const choice = await vscode.window.showWarningMessage(`Verification failed: ${result.summary}`, 'Show Output');
+				if (choice === 'Show Output') { commandContext.outputChannel.show(true); }
+			}
+		},
+	);
+
 	// F-044: Subscribe to fix-applied events so we can verify each fix automatically
 	const fixVerificationSubscription = FixTracker.getInstance().onFindingFixApplied(
 		(event: FindingFixAppliedEvent) => { void verifyFix(event, provider, lifecycleStore, commandContext); },
@@ -883,6 +925,7 @@ export function registerFindingsCommands(
 			showFindingLifecycleSummaryCommand,
 			askFindingCommand,
 			viewFindingDiffCommand,
+			runVerificationChecksCommand,
 			fixVerificationSubscription,
 		],
 	};

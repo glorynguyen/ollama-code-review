@@ -390,6 +390,12 @@
           "when": "view == ai-review.findings-explorer",
           "group": "navigation@4"
         },
+      {
+        "command": "ollama-code-review.runVerificationChecks",
+        "title": "Run Fix Verification Checks",
+        "category": "Ollama Code Review",
+        "icon": "$(beaker)"
+      },
         {
           "command": "ollama-code-review.exportFindingBaseline",
           "when": "view == ai-review.findings-explorer",
@@ -1865,6 +1871,41 @@
                   "type": "string"
                 }
               }
+            }
+          }
+        },
+        "ollama-code-review.verification": {
+          "type": "object",
+          "default": {
+            "enabled": false,
+            "autoDetect": true,
+            "commands": [],
+            "timeoutMs": 120000
+          },
+          "markdownDescription": "**F-056** - Verified Fix Loop. After an AI fix is applied, run typecheck/lint/tests and only mark the finding resolved when both the model and the configured checks agree.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "description": "Run verification commands after applying a fix. Disabled by default because commands execute in your workspace."
+            },
+            "autoDetect": {
+              "type": "boolean",
+              "default": true,
+              "description": "When no explicit commands are configured, run existing package.json scripts (typecheck, lint, test)."
+            },
+            "commands": {
+              "type": "array",
+              "default": [],
+              "items": { "type": "string" },
+              "description": "Shell commands to run after a fix. Leave empty to auto-detect package scripts."
+            },
+            "timeoutMs": {
+              "type": "number",
+              "default": 120000,
+              "minimum": 1000,
+              "maximum": 900000,
+              "description": "Maximum time per verification command."
             }
           }
         },
