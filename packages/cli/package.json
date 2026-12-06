@@ -1,6 +1,6 @@
 {
   "name": "@ollama-code-review/cli",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Headless CLI for Ollama Code Review — run AI-powered code reviews in CI/CD pipelines",
   "author": "Vinh Nguyen (vincent)",
   "license": "MIT",
@@ -20,7 +20,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "ts-node src/index.ts",
-    "test": "echo \"No tests yet\"",
+    "test": "npm run build && node --test dist/test/*.test.js",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
@@ -36,3 +36,4 @@
     "node": ">=18.0.0"
   }
 }
+

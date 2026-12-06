@@ -11,6 +11,8 @@ export type Provider =
   | 'glm'
   | 'minimax';
 
+export type OutputFormat = 'text' | 'json' | 'markdown' | 'sarif' | 'github' | 'gitlab';
+
 export interface CliConfig {
   /** AI provider to use */
   provider: Provider;
@@ -41,7 +43,15 @@ export interface CliConfig {
   /** Post review comment to GitHub PR (requires GITHUB_TOKEN env) */
   postToGitHub: boolean;
   /** Output format */
-  outputFormat: 'text' | 'json' | 'markdown';
+  outputFormat: OutputFormat;
+  /** Write formatted output to this path instead of stdout. */
+  outputFile: string;
+  /** Baseline file used to suppress known findings. */
+  baselinePath: string;
+  /** Write current findings to this baseline path and exit successfully. */
+  updateBaselinePath: string;
+  /** Only fail on findings that are not present in the baseline. */
+  failOnNew: boolean;
   /** GitHub token for posting comments */
   githubToken: string;
   /** Temperature for AI generation */
@@ -83,6 +93,10 @@ export function buildConfig(args: Partial<CliConfig>): CliConfig {
     postToGitHub: args.postToGitHub ?? process.env.OCR_POST_TO_GITHUB === 'true',
     outputFormat: (args.outputFormat ?? process.env.OCR_OUTPUT_FORMAT ?? 'text') as
       CliConfig['outputFormat'],
+    outputFile: args.outputFile ?? process.env.OCR_OUTPUT_FILE ?? '',
+    baselinePath: args.baselinePath ?? process.env.OCR_BASELINE ?? '',
+    updateBaselinePath: args.updateBaselinePath ?? process.env.OCR_UPDATE_BASELINE ?? '',
+    failOnNew: args.failOnNew ?? process.env.OCR_FAIL_ON_NEW === 'true',
     githubToken: args.githubToken ?? process.env.GITHUB_TOKEN ?? '',
     temperature: args.temperature ?? Number(process.env.OCR_TEMPERATURE ?? '0'),
     promptFile: args.promptFile ?? process.env.OCR_PROMPT_FILE ?? '',
@@ -114,3 +128,5 @@ export const PROFILE_PROMPTS: Record<string, string> = {
   'nist-csf':
     'Audit against NIST Cybersecurity Framework 2.0. Cite CSF functions and subcategories (e.g. PR.AC-1) for every finding.',
 };
+
+
