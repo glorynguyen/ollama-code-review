@@ -103,4 +103,15 @@ suite('F-058 Supply Chain Review Test Suite', () => {
 		assert.strictEqual(licenseFinding?.severity, 'high');
 		assert.match(licenseFinding?.summary ?? '', /GPL-3.0/);
 	});
+
+	test('license policy runs even when the diff has no direct dependency changes', async () => {
+		const result = await reviewDependencyRisks(
+			'+++ b/src/app.ts\n+const value = 1;\n',
+			{ licensePolicy: { denied: ['GPL-3.0'] } },
+			async () => ({}),
+			{ lockfileText: lockfile, lockfilePath: 'package-lock.json' },
+		);
+		assert.strictEqual(result.changes.length, 0);
+		assert.ok(result.findings.some(finding => finding.category === 'License Compliance'));
+	});
 });

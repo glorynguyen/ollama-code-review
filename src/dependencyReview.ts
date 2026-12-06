@@ -149,8 +149,8 @@ export async function reviewDependencyRisks(
 	options: ReviewDependencyOptions = {},
 ): Promise<DependencyRiskResult> {
 	const changes = extractDependencyChanges(diff);
-	if (config.enabled === false || changes.length === 0) {
-		return { changes, findings: [], checkedCount: 0, failures: 0 };
+	const hasLicenseScan = Boolean(config.licensePolicy && options.lockfileText);
+	if (config.enabled === false || (changes.length === 0 && !hasLicenseScan)) {
 	}
 
 	const maxDependencies = clamp(config.maxDependencies, DEFAULT_MAX_DEPENDENCIES, 1, 100);

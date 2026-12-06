@@ -64,4 +64,15 @@ suite('F-056 Verified Fix Loop Test Suite', () => {
 		assert.strictEqual(result.ran, false);
 		assert.strictEqual(result.passed, true);
 	});
+
+	test('reports a synchronous spawn failure without crashing', async () => {
+		const result = await runVerificationCommands(
+			[{ label: 'bad', command: 'definitely-not-a-real-command', shell: false }],
+			{ cwd: process.cwd(), timeoutMs: 5_000 },
+			(() => { throw new Error('spawn failed'); }) as any,
+		);
+		assert.strictEqual(result.ran, true);
+		assert.strictEqual(result.passed, false);
+		assert.match(result.results[0].stderr, /spawn failed/);
+	});
 });

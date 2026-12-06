@@ -391,11 +391,6 @@
         "title": "Go to Finding",
         "category": "Ollama Code Review"
       },
-        {
-          "command": "ollama-code-review.showFindingLifecycleSummary",
-          "when": "view == ai-review.findings-explorer",
-          "group": "navigation@4"
-        },
       {
         "command": "ollama-code-review.runVerificationChecks",
         "title": "Run Fix Verification Checks",
@@ -414,11 +409,6 @@
         "category": "Ollama Code Review",
         "icon": "$(beaker)"
       },
-        {
-          "command": "ollama-code-review.exportFindingBaseline",
-          "when": "view == ai-review.findings-explorer",
-          "group": "navigation@5"
-        },
       {
         "command": "ollama-code-review.clearFindings",
         "title": "Clear Findings Explorer",
@@ -806,9 +796,19 @@
           "group": "navigation@3"
         },
         {
-          "command": "ollama-code-review.clearFindings",
+          "command": "ollama-code-review.showFindingLifecycleSummary",
           "when": "view == ai-review.findings-explorer",
           "group": "navigation@4"
+        },
+        {
+          "command": "ollama-code-review.exportFindingBaseline",
+          "when": "view == ai-review.findings-explorer",
+          "group": "navigation@5"
+        },
+        {
+          "command": "ollama-code-review.clearFindings",
+          "when": "view == ai-review.findings-explorer",
+          "group": "navigation@6"
         },
         {
           "command": "ollama-code-review.refreshReviewCoverage",

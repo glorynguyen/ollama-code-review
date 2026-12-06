@@ -63,11 +63,12 @@ function runOne(
 		let stderr = '';
 		let timedOut = false;
 		let settled = false;
+		let timer: NodeJS.Timeout | undefined;
 
 		const finish = (exitCode: number): void => {
 			if (settled) { return; }
 			settled = true;
-			clearTimeout(timer);
+			if (timer) { clearTimeout(timer); }
 			resolve({
 				command,
 				passed: exitCode === 0 && !timedOut,
@@ -93,7 +94,7 @@ function runOne(
 			return;
 		}
 
-		const timer = setTimeout(() => {
+		timer = setTimeout(() => {
 			timedOut = true;
 			child.kill();
 			finish(-1);
