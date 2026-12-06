@@ -11,6 +11,7 @@ import * as vscode from 'vscode';
 import type { ReviewFinding, Severity } from '../github/commentMapper';
 import { parseReviewIntoFindings } from '../github/commentMapper';
 import type { IndexedFinding } from './types';
+import { fingerprintFinding, type FindingLifecycleResult } from './lifecycle';
 
 // ── Severity metadata ────────────────────────────────────────────────
 
@@ -67,6 +68,7 @@ export class FindingsTreeProvider implements vscode.TreeDataProvider<TreeElement
 
 	// ── F-048: Timestamp of the review currently shown (epoch ms), for the age indicator ──
 	private _lastReviewedAt: number | undefined;
+	private _lifecycle: FindingLifecycleResult | undefined;
 
 	// ── F-034: Severity filter state ──────────────────────────────────
 	private _activeSeverities: Set<Severity> = new Set(SEVERITY_ORDER);
@@ -78,9 +80,47 @@ export class FindingsTreeProvider implements vscode.TreeDataProvider<TreeElement
 	 * @param reviewedAt F-048: epoch ms of the review being shown. Defaults to now
 	 *                   for fresh reviews; pass the original timestamp when restoring.
 	 */
-	setFindings(reviewText: string, diff: string, reviewedAt: number = Date.now()): void {
+	/**
+	 * Update the tree with findings from a completed review.
+	 *
+	 * @param reviewedAt F-048: epoch ms of the review being shown. Defaults to now
+	 *                   for fresh reviews; pass the original timestamp when restoring.
+	 * @param lifecycle Optional lifecycle reconciliation result. Suppressed findings
+	 *                  are omitted and new/recurring badges are shown.
+	 */
+	setFindings(
+		reviewText: string,
+		diff: string,
+		reviewedAt: number = Date.now(),
+		lifecycle?: FindingLifecycleResult,
+	): void {
 		const raw = parseReviewIntoFindings(reviewText, diff);
-		this.findings = raw.map((f, i) => ({ ...f, index: i }));
+		this.setLegacyFindings(raw, reviewedAt, lifecycle);
+	}
+
+	/** Update the tree from already-structured legacy findings. */
+	setFindingsFromLegacy(
+		findings: readonly ReviewFinding[],
+		reviewedAt: number = Date.now(),
+		lifecycle?: FindingLifecycleResult,
+	): void {
+		this.setLegacyFindings(findings, reviewedAt, lifecycle);
+	}
+
+	private setLegacyFindings(
+		findings: readonly ReviewFinding[],
+		reviewedAt: number,
+		lifecycle?: FindingLifecycleResult,
+	): void {
+		this._lifecycle = lifecycle;
+		const visible = lifecycle
+			? findings.filter(finding => !lifecycle.infos.get(fingerprintFinding(finding))?.suppressed)
+			: findings;
+		this.findings = visible.map((finding, index) => ({
+			...finding,
+			index,
+			lifecycle: lifecycle?.infos.get(fingerprintFinding(finding)),
+		}));
 		this._lastReviewedAt = reviewedAt;
 		this.buildTree();
 		this._onDidChangeTreeData.fire();
@@ -91,12 +131,18 @@ export class FindingsTreeProvider implements vscode.TreeDataProvider<TreeElement
 		this.findings = [];
 		this.fileNodes = [];
 		this._lastReviewedAt = undefined;
+		this._lifecycle = undefined;
 		this._onDidChangeTreeData.fire();
 	}
 
 	/** F-048: Epoch ms of the review currently displayed, or undefined when empty. */
 	get lastReviewedAt(): number | undefined {
 		return this._lastReviewedAt;
+	}
+
+	/** Lifecycle reconciliation currently reflected in the tree. */
+	get lifecycle(): FindingLifecycleResult | undefined {
+		return this._lifecycle;
 	}
 
 	/** Remove a specific finding and refresh the tree. */
@@ -344,11 +390,21 @@ export class FindingsTreeProvider implements vscode.TreeDataProvider<TreeElement
 		item.iconPath = SEVERITY_ICONS[finding.severity];
 		// F-033: contextValue includes 'finding' for inline fix action; add 'fixable' when file+line exist
 		item.contextValue = (finding.file && finding.file !== '(no file reference)') ? 'finding' : 'findingNoFile';
+		const lifecycle = finding.lifecycle;
+		if (lifecycle?.status === 'new') {
+			item.description = 'new';
+		} else if (lifecycle?.status === 'recurring') {
+			item.description = 'recurring';
+		}
 		item.tooltip = new vscode.MarkdownString();
 		(item.tooltip as vscode.MarkdownString).isTrusted = true;
 		(item.tooltip as vscode.MarkdownString).appendMarkdown(
 			`**${finding.severity.charAt(0).toUpperCase() + finding.severity.slice(1)}**\n\n${finding.message}`
 		);
+		if (lifecycle) {
+			const label = lifecycle.status === 'new' ? 'New' : lifecycle.status === 'recurring' ? 'Recurring' : lifecycle.status;
+(item.tooltip as vscode.MarkdownString).appendMarkdown(`\n\n**Lifecycle:** ${label} (first seen ${new Date(lifecycle.firstSeen).toLocaleString()})`);
+		}
 		if (finding.suggestion) {
 			(item.tooltip as vscode.MarkdownString).appendMarkdown('\n\n**Suggestion:**\n');
 			(item.tooltip as vscode.MarkdownString).appendCodeblock(finding.suggestion, 'typescript');

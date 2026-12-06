@@ -13,8 +13,12 @@ import {
 import { type ReviewFinding, type Severity } from '../github/commentMapper';
 import { ReviewDecorationsManager } from '../reviewDecorations';
 import {
+	FindingLifecycleStore,
 	FindingsTreeProvider,
+	fingerprintFinding,
+	lifecycleSummary,
 	toLegacyReviewFinding,
+	type SuppressionReason,
 	type ValidatedStructuredReviewFinding,
 } from '../reviewFindings';
 import { computeScore, ReviewHistoryPanel, ReviewScoreStore } from '../reviewScore';
@@ -26,6 +30,7 @@ import { formatRelativeTime } from '../utils/time';
 
 interface FindingsCommandsRegistration {
 	provider: FindingsTreeProvider;
+	lifecycleStore: FindingLifecycleStore;
 	/** F-048: exposed so callers can surface the "Reviewed Xh ago" age indicator. */
 	treeView: vscode.TreeView<unknown>;
 	disposables: vscode.Disposable[];
@@ -192,6 +197,7 @@ Be strict: only reply RESOLVED if the specific problem is definitively gone.`;
 async function verifyFix(
 	event: FindingFixAppliedEvent,
 	provider: FindingsTreeProvider,
+	lifecycleStore: FindingLifecycleStore,
 	commandContext: CommandContext,
 ): Promise<void> {
 	const { finding, fileUri, fix } = event;
@@ -297,6 +303,7 @@ export function registerFindingsCommands(
 	commandContext: CommandContext,
 ): FindingsCommandsRegistration {
 	const provider = new FindingsTreeProvider();
+	const lifecycleStore = new FindingLifecycleStore(commandContext.getLifecycleStoragePath());
 	const treeView = vscode.window.createTreeView('ai-review.findings-explorer', {
 		treeDataProvider: provider,
 		showCollapseAll: true,
@@ -567,6 +574,134 @@ export function registerFindingsCommands(
 		},
 	);
 
+	const dismissFindingCommand = vscode.commands.registerCommand(
+		'ollama-code-review.dismissFinding',
+		async (findingInput: unknown) => {
+			const finding = normalizeReviewFindingInput(findingInput, { useOriginalAnchorFallback: true })
+				?? provider.getFindingFromElement(findingInput);
+			if (!finding) {
+				vscode.window.showWarningMessage('Select a finding in the Findings Explorer first.');
+				return;
+			}
+
+			const reasonPick = await vscode.window.showQuickPick([
+				{ label: 'False positive', description: 'The model is wrong about this issue', reason: 'false-positive' as SuppressionReason, days: 180 },
+				{ label: 'Intentional', description: 'The current behavior is deliberate', reason: 'intentional' as SuppressionReason, days: 365 },
+				{ label: 'Out of scope', description: 'Valid but not part of this change', reason: 'out-of-scope' as SuppressionReason, days: 90 },
+				{ label: 'Accepted risk', description: 'Known risk accepted by the team', reason: 'accepted-risk' as SuppressionReason, days: 90 },
+			], {
+				placeHolder: 'Why should this finding be suppressed in future reviews?',
+				title: 'Dismiss Finding',
+			});
+			if (!reasonPick) { return; }
+
+			const note = await vscode.window.showInputBox({
+				prompt: 'Optional note for the audit trail',
+				placeHolder: 'e.g. Sanitized by the framework middleware',
+			});
+			if (note === undefined) { return; }
+
+			const expiresAt = new Date(Date.now() + reasonPick.days * 24 * 60 * 60 * 1000).toISOString();
+			lifecycleStore.suppress(finding, reasonPick.reason, note || undefined, expiresAt);
+			ReviewDecorationsManager.getInstance().removeFinding(finding);
+			provider.removeFinding(finding);
+
+			const summary = countFindingsBySeverity(provider.getFindings());
+			const scoreResult = computeScore(summary);
+			commandContext.showScoreStatusBar(scoreResult.score);
+			const globalStoragePath = commandContext.getGlobalStoragePath();
+			if (globalStoragePath) {
+				ReviewScoreStore.getInstance(globalStoragePath).updateLastScore(summary);
+			}
+			void vscode.commands.executeCommand('setContext', 'ollama-code-review.hasFindings', provider.count > 0);
+			updateFindingsFilterState(treeView, provider);
+			vscode.window.setStatusBarMessage(`$(mute) Finding suppressed (${reasonPick.label}).`, 4000);
+			commandContext.outputChannel.appendLine(
+				`[Lifecycle] Suppressed ${fingerprintFinding(finding)} (${reasonPick.reason}); expires ${expiresAt}.`,
+			);
+		},
+	);
+
+	const acceptRiskFindingCommand = vscode.commands.registerCommand(
+		'ollama-code-review.acceptRiskFinding',
+		async (findingInput: unknown) => {
+			const finding = normalizeReviewFindingInput(findingInput, { useOriginalAnchorFallback: true })
+				?? provider.getFindingFromElement(findingInput);
+			if (!finding) {
+				vscode.window.showWarningMessage('Select a finding in the Findings Explorer first.');
+				return;
+			}
+			const note = await vscode.window.showInputBox({
+				prompt: 'Describe the accepted risk (stored in the audit trail)',
+				placeHolder: 'e.g. Internal endpoint behind VPN, tracked in SEC-123',
+			});
+			if (note === undefined) { return; }
+			const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
+			lifecycleStore.suppress(finding, 'accepted-risk', note || undefined, expiresAt);
+			ReviewDecorationsManager.getInstance().removeFinding(finding);
+			provider.removeFinding(finding);
+			const summary = countFindingsBySeverity(provider.getFindings());
+			commandContext.showScoreStatusBar(computeScore(summary).score);
+			void vscode.commands.executeCommand('setContext', 'ollama-code-review.hasFindings', provider.count > 0);
+			updateFindingsFilterState(treeView, provider);
+			vscode.window.setStatusBarMessage('$(shield) Risk accepted for 90 days.', 4000);
+		},
+	);
+
+	const clearFindingSuppressionsCommand = vscode.commands.registerCommand(
+		'ollama-code-review.clearFindingSuppressions',
+		async () => {
+			const confirmation = await vscode.window.showWarningMessage(
+				'Clear all finding suppressions and accepted risks? Suppressed findings may appear again in the next review.',
+				{ modal: true },
+				'Clear Suppressions',
+			);
+			if (confirmation !== 'Clear Suppressions') { return; }
+			const cleared = lifecycleStore.clearSuppressions();
+			vscode.window.showInformationMessage(`Cleared ${cleared} finding suppression${cleared === 1 ? '' : 's'}.`);
+			commandContext.outputChannel.appendLine(`[Lifecycle] Cleared ${cleared} suppression(s).`);
+		},
+	);
+
+	const exportFindingBaselineCommand = vscode.commands.registerCommand(
+		'ollama-code-review.exportFindingBaseline',
+		async () => {
+			const folder = vscode.workspace.workspaceFolders?.[0];
+			if (!folder) {
+				vscode.window.showWarningMessage('Open a workspace folder first.');
+				return;
+			}
+			const dir = vscode.Uri.joinPath(folder.uri, '.ollama-review');
+			const file = vscode.Uri.joinPath(dir, 'baseline.json');
+			const baseline = lifecycleStore.exportBaseline();
+			await vscode.workspace.fs.createDirectory(dir);
+			await vscode.workspace.fs.writeFile(file, Buffer.from(JSON.stringify(baseline, null, 2) + '\n', 'utf8'));
+			const summary = provider.lifecycle ? lifecycleSummary(provider.lifecycle) : 'no active review';
+			vscode.window.showInformationMessage(
+				`Saved ${baseline.findings.length} suppression(s) to .ollama-review/baseline.json (${summary}).`,
+			);
+			commandContext.outputChannel.appendLine(`[Lifecycle] Exported baseline with ${baseline.findings.length} suppression(s).`);
+		},
+	);
+
+	const showFindingLifecycleSummaryCommand = vscode.commands.registerCommand(
+		'ollama-code-review.showFindingLifecycleSummary',
+		() => {
+			const lifecycle = provider.lifecycle;
+			if (!lifecycle) {
+				vscode.window.showInformationMessage('Run a review to populate finding lifecycle data.');
+				return;
+			}
+			const resolved = lifecycle.resolved.slice(0, 8).map(record => `- ${record.file ?? 'workspace'}: ${record.message.split('\n')[0]}`);
+			const details = [
+				lifecycleSummary(lifecycle),
+				'',
+				lifecycle.resolvedCount > 0 ? 'Resolved in this review:' : 'No newly resolved findings.',
+				...resolved,
+			].join('\n');
+			void vscode.window.showInformationMessage(details, { modal: true });
+		},
+	);
 	const askFindingCommand = vscode.commands.registerCommand(
 		'ollama-code-review.askFinding',
 		async (findingOrElement?: unknown) => {
@@ -722,11 +857,12 @@ export function registerFindingsCommands(
 
 	// F-044: Subscribe to fix-applied events so we can verify each fix automatically
 	const fixVerificationSubscription = FixTracker.getInstance().onFindingFixApplied(
-		(event: FindingFixAppliedEvent) => { void verifyFix(event, provider, commandContext); },
+		(event: FindingFixAppliedEvent) => { void verifyFix(event, provider, lifecycleStore, commandContext); },
 	);
 
 	return {
 		provider,
+		lifecycleStore,
 		treeView,
 		disposables: [
 			treeView,
@@ -740,6 +876,11 @@ export function registerFindingsCommands(
 			fixFindingCommand,
 			fixAllFindingsCommand,
 			ignoreFindingCommand,
+			dismissFindingCommand,
+			acceptRiskFindingCommand,
+			clearFindingSuppressionsCommand,
+			exportFindingBaselineCommand,
+			showFindingLifecycleSummaryCommand,
 			askFindingCommand,
 			viewFindingDiffCommand,
 			fixVerificationSubscription,

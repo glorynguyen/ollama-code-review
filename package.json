@@ -385,6 +385,16 @@
         "title": "Go to Finding",
         "category": "Ollama Code Review"
       },
+        {
+          "command": "ollama-code-review.showFindingLifecycleSummary",
+          "when": "view == ai-review.findings-explorer",
+          "group": "navigation@4"
+        },
+        {
+          "command": "ollama-code-review.exportFindingBaseline",
+          "when": "view == ai-review.findings-explorer",
+          "group": "navigation@5"
+        },
       {
         "command": "ollama-code-review.clearFindings",
         "title": "Clear Findings Explorer",
@@ -450,6 +460,36 @@
         "title": "Export Findings as Markdown",
         "category": "Ollama Code Review",
         "icon": "$(markdown)"
+      },
+      {
+        "command": "ollama-code-review.dismissFinding",
+        "title": "Dismiss Finding with Reason",
+        "category": "Ollama Code Review",
+        "icon": "$(mute)"
+      },
+      {
+        "command": "ollama-code-review.acceptRiskFinding",
+        "title": "Accept Finding Risk",
+        "category": "Ollama Code Review",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "ollama-code-review.clearFindingSuppressions",
+        "title": "Clear Finding Suppressions",
+        "category": "Ollama Code Review",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "ollama-code-review.exportFindingBaseline",
+        "title": "Export Finding Baseline",
+        "category": "Ollama Code Review",
+        "icon": "$(save)"
+      },
+      {
+        "command": "ollama-code-review.showFindingLifecycleSummary",
+        "title": "Show Finding Lifecycle Summary",
+        "category": "Ollama Code Review",
+        "icon": "$(history)"
       },
       {
         "command": "ollama-code-review.openReleaseOrchestrator",
@@ -693,6 +733,16 @@
           "command": "ollama-code-review.viewFindingDiff",
           "when": "view == ai-review.findings-explorer && viewItem == finding",
           "group": "inline"
+        },
+        {
+          "command": "ollama-code-review.dismissFinding",
+          "when": "view == ai-review.findings-explorer && (viewItem == finding || viewItem == findingNoFile)",
+          "group": "inline@2"
+        },
+        {
+          "command": "ollama-code-review.acceptRiskFinding",
+          "when": "view == ai-review.findings-explorer && (viewItem == finding || viewItem == findingNoFile)",
+          "group": "inline@3"
         },
         {
           "command": "ollama-code-review.viewFindingDiff",
@@ -1815,6 +1865,20 @@
                   "type": "string"
                 }
               }
+            }
+          }
+        },
+        "ollama-code-review.findingLifecycle": {
+          "type": "object",
+          "default": {
+            "enabled": true
+          },
+          "markdownDescription": "**F-055** - Finding Lifecycle & Learned Suppression. Tracks findings across reviews by stable fingerprint, shows new/recurring badges, and suppresses dismissed or accepted-risk findings until their expiry date.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Track finding lifecycle across reviews and apply suppressions."
             }
           }
         },

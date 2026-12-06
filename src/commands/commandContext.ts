@@ -10,5 +10,8 @@ export interface CommandContext {
 	outputChannel: vscode.OutputChannel;
 	suggestionProvider: SuggestionContentProvider;
 	getGlobalStoragePath(): string | undefined;
+	/** Workspace-specific storage for lifecycle data; falls back to global storage. */
+	getLifecycleStoragePath(): string | undefined;
 	showScoreStatusBar(score: number): void;
 }
+

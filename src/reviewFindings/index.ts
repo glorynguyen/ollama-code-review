@@ -34,3 +34,25 @@ export type {
 	ReviewNoiseFilterOptions,
 	ReviewNoiseFilterResult,
 } from './structuredReview';
+export {
+	FindingLifecycleStore,
+	clearFindingSuppressions,
+	createEmptyLifecycleState,
+	fingerprintFinding,
+	lifecycleSummary,
+	markFindingResolved,
+	normalizeFindingMessage,
+	parseLifecycleState,
+	pruneLifecycleState,
+	reconcileFindingLifecycle,
+	suppressFinding,
+} from './lifecycle';
+export type {
+	FindingLifecycleInfo,
+	FindingLifecycleResult,
+	FindingLifecycleState,
+	FindingLifecycleStatus,
+	LifecycleRecord,
+	SuppressionReason,
+} from './lifecycle';
+

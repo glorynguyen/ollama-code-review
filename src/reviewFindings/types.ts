@@ -3,11 +3,14 @@
  */
 
 import type { ReviewFinding, Severity } from '../github/commentMapper';
+import type { FindingLifecycleInfo } from './lifecycle';
 
 /** A finding enriched with a unique ID for tree-view tracking. */
 export interface IndexedFinding extends ReviewFinding {
 	/** Auto-assigned sequential index. */
 	index: number;
+	/** Lifecycle state for this finding, when lifecycle tracking is enabled. */
+	lifecycle?: FindingLifecycleInfo;
 }
 
 /** Summary counts by severity for the tree view description. */
@@ -121,3 +124,4 @@ export interface ValidatedStructuredReviewFinding extends StructuredReviewFindin
 export interface ValidatedStructuredReviewResult extends Omit<StructuredReviewResult, 'findings'> {
 	findings: ValidatedStructuredReviewFinding[];
 }
+

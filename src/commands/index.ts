@@ -66,7 +66,8 @@ import {
 	toRelativePath,
 	getSignatureHash,
 } from '../context';
-import { sendNotifications, type NotificationPayload } from '../notifications';
+import { sendNotifications, type FindingCounts, type NotificationPayload } from '../notifications';
+import type { ReviewFinding } from '../github/commentMapper';
 import {
 	parseFindingCounts,
 	computeScore,
@@ -151,12 +152,16 @@ import { executeInlineEdit } from '../inlineEdit/inlineEditProvider';
 import { ComparisonPanel, type ModelComparisonEntry, type ComparisonResult } from '../compareModels';
 import { buildReviewPrompt as buildSharedReviewPrompt, DEFAULT_REVIEW_PROMPT } from '../reviewPromptBuilder';
 import {
+	FindingLifecycleStore,
 	FindingsTreeProvider,
 	STRUCTURED_REVIEW_SCHEMA_VERSION,
 	filterReviewNoise,
+	fingerprintFinding,
+	lifecycleSummary,
 	normalizeReviewResult,
 	renderValidatedReviewMarkdown,
 	toLegacyReviewFinding,
+	type FindingLifecycleResult,
 	type ValidatedStructuredReviewResult,
 } from '../reviewFindings';
 import { scanDiffForSecrets, toStructuredFindings, type SecretFinding } from '../secretScanner';
@@ -221,6 +226,7 @@ let extensionGlobalStoragePath: string | undefined;
 
 // F-031: Findings Explorer tree provider (initialised in activate())
 let findingsTreeProvider: FindingsTreeProvider | undefined;
+let findingLifecycleStore: FindingLifecycleStore | undefined;
 let reviewCoverageProvider: ReviewCoverageProvider | undefined;
 let codeHealthTreeProvider: CodeHealthTreeProvider | undefined;
 
@@ -626,12 +632,14 @@ export async function activate(context: vscode.ExtensionContext) {
 		extensionContext: context,
 		outputChannel,
 		getGlobalStoragePath: () => extensionGlobalStoragePath,
+		getLifecycleStoragePath: () => context.storageUri?.fsPath ?? extensionGlobalStoragePath,
 		showScoreStatusBar,
 		suggestionProvider,
 	};
 
 	const findingsCommands = registerFindingsCommands(commandContext);
 	findingsTreeProvider = findingsCommands.provider;
+	findingLifecycleStore = findingsCommands.lifecycleStore;
 	context.subscriptions.push(...findingsCommands.disposables);
 
 	// Register profile selection command
@@ -3780,6 +3788,55 @@ function mergeDependencyRiskFindingsIntoReview(
 	};
 }
 
+function countLegacyFindings(findings: readonly ReviewFinding[]): FindingCounts {
+	const counts: FindingCounts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+	for (const finding of findings) {
+		counts[finding.severity]++;
+	}
+	return counts;
+}
+
+/**
+ * Reconcile the merged review against the workspace finding lifecycle.
+ * Suppressed findings are removed from the rendered review, the score, and the
+ * Findings Explorer so accepted risks and false positives stop creating noise.
+ */
+function applyFindingLifecycleToReview(
+	structuredReview: ValidatedStructuredReviewResult | undefined,
+	reviewText: string,
+): {
+	reviewText: string;
+	structuredReview: ValidatedStructuredReviewResult | undefined;
+	findings: readonly ReviewFinding[];
+	lifecycle?: FindingLifecycleResult;
+} {
+	const lifecycleEnabled = vscode.workspace
+		.getConfiguration('ollama-code-review')
+		.get<{ enabled?: boolean }>('findingLifecycle', {})
+		.enabled !== false;
+	if (!structuredReview || !findingLifecycleStore || !lifecycleEnabled) {
+		const findings = structuredReview?.findings.map(toLegacyReviewFinding) ?? [];
+		return { reviewText, structuredReview, findings };
+	}
+
+	const legacyFindings = structuredReview.findings.map(toLegacyReviewFinding);
+	const lifecycle = findingLifecycleStore.reconcile(legacyFindings);
+	const visibleStructured = structuredReview.findings.filter(finding => {
+		const legacy = toLegacyReviewFinding(finding);
+		return !lifecycle.infos.get(fingerprintFinding(legacy))?.suppressed;
+	});
+	const filteredStructured: ValidatedStructuredReviewResult = {
+		...structuredReview,
+		findings: visibleStructured,
+	};
+	outputChannel.appendLine(`[Lifecycle] ${lifecycleSummary(lifecycle)}.`);
+	return {
+		reviewText: renderValidatedReviewMarkdown(filteredStructured),
+		structuredReview: filteredStructured,
+		findings: lifecycle.visibleFindings,
+		lifecycle,
+	};
+}
 function applyReviewNoiseFilter(
 	structuredReview: ValidatedStructuredReviewResult,
 	config: vscode.WorkspaceConfiguration,
@@ -3987,8 +4044,12 @@ async function runReview(
 				secretMerged.combinedReviewText,
 				dependencyRisk.findings,
 			);
-			const review = merged.combinedReviewText;
-			const structuredReview = merged.structuredReview ?? reviewResult.structuredReview;
+			const lifecycleApplied = applyFindingLifecycleToReview(
+				merged.structuredReview ?? reviewResult.structuredReview,
+				merged.combinedReviewText,
+			);
+			const review = lifecycleApplied.reviewText;
+			const structuredReview = lifecycleApplied.structuredReview;
 
 			const metrics = getLastPerformanceMetrics();
 			const cfg = vscode.workspace.getConfiguration('ollama-code-review');
@@ -4001,7 +4062,9 @@ async function runReview(
 			reviewPanel.finalizeStream(metrics);
 
 			// F-016: Score
-			const findingCounts = parseFindingCounts(review);
+			const findingCounts = lifecycleApplied.lifecycle
+				? countLegacyFindings(lifecycleApplied.findings)
+				: parseFindingCounts(review);
 			const scoreResult = computeScore(findingCounts);
 			if (extensionGlobalStoragePath) {
 				const store = ReviewScoreStore.getInstance(extensionGlobalStoragePath);
@@ -4045,8 +4108,8 @@ async function runReview(
 
 			// F-031: Update Findings Explorer tree view
 			try {
-				if (findingsTreeProvider && (structuredReview?.findings || secretFindings.length > 0 || dependencyRisk.findings.length > 0)) {
-					findingsTreeProvider.setFindings(review, filteredDiff);
+				if (findingsTreeProvider && (lifecycleApplied.lifecycle || structuredReview?.findings || secretFindings.length > 0 || dependencyRisk.findings.length > 0)) {
+					findingsTreeProvider.setFindingsFromLegacy(lifecycleApplied.findings, Date.now(), lifecycleApplied.lifecycle);
 					void vscode.commands.executeCommand('setContext', 'ollama-code-review.hasFindings', findingsTreeProvider.count > 0)
 						.then(undefined, (err: unknown) => {
 							outputChannel.appendLine(`[FindingsExplorer] Failed to set context: ${String(err)}`);
@@ -4093,8 +4156,12 @@ async function runReview(
 			secretMerged.combinedReviewText,
 			dependencyRisk.findings,
 		);
-		const review = merged.combinedReviewText;
-		const structuredReview = merged.structuredReview ?? reviewResult.structuredReview;
+		const lifecycleApplied = applyFindingLifecycleToReview(
+			merged.structuredReview ?? reviewResult.structuredReview,
+			merged.combinedReviewText,
+		);
+		const review = lifecycleApplied.reviewText;
+		const structuredReview = lifecycleApplied.structuredReview;
 
 		// Get performance metrics and check for active model
 		const metrics = getLastPerformanceMetrics();
@@ -4114,7 +4181,9 @@ async function runReview(
 		}
 
 		// F-016: Compute quality score and persist to history
-		const findingCounts = parseFindingCounts(review);
+		const findingCounts = lifecycleApplied.lifecycle
+			? countLegacyFindings(lifecycleApplied.findings)
+			: parseFindingCounts(review);
 		const scoreResult = computeScore(findingCounts);
 		if (extensionGlobalStoragePath) {
 			const store = ReviewScoreStore.getInstance(extensionGlobalStoragePath);
@@ -4163,8 +4232,8 @@ async function runReview(
 
 		// F-031: Update Findings Explorer tree view
 		try {
-			if (findingsTreeProvider && (structuredReview?.findings || secretFindings.length > 0 || dependencyRisk.findings.length > 0)) {
-				findingsTreeProvider.setFindings(review, filteredDiff);
+			if (findingsTreeProvider && (lifecycleApplied.lifecycle || structuredReview?.findings || secretFindings.length > 0 || dependencyRisk.findings.length > 0)) {
+				findingsTreeProvider.setFindingsFromLegacy(lifecycleApplied.findings, Date.now(), lifecycleApplied.lifecycle);
 				void vscode.commands.executeCommand('setContext', 'ollama-code-review.hasFindings', findingsTreeProvider.count > 0)
 					.then(undefined, (err: unknown) => {
 						outputChannel.appendLine(`[FindingsExplorer] Failed to set context: ${String(err)}`);
