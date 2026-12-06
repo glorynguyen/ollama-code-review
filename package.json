@@ -408,6 +408,12 @@
         "category": "Ollama Code Review",
         "icon": "$(package)"
       },
+      {
+        "command": "ollama-code-review.runReviewBenchmark",
+        "title": "Run Review Quality Benchmark",
+        "category": "Ollama Code Review",
+        "icon": "$(beaker)"
+      },
         {
           "command": "ollama-code-review.exportFindingBaseline",
           "when": "view == ai-review.findings-explorer",

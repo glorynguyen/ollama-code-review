@@ -192,6 +192,7 @@ import {
 } from './commitContext';
 import { registerFindingsCommands } from './findingsCommands';
 import { registerSupplyChainCommands } from './supplyChainCommands';
+import { registerBenchmarkCommands } from './benchmarkCommands';
 import { registerReloadCommands } from './reloadCommands';
 import { registerSettingsCommands } from './settingsCommands';
 import { registerReleaseCommands } from './releaseCommands';
@@ -647,6 +648,8 @@ export async function activate(context: vscode.ExtensionContext) {
 	findingLifecycleStore = findingsCommands.lifecycleStore;
 	const supplyChainCommands = registerSupplyChainCommands(commandContext);
 	context.subscriptions.push(...supplyChainCommands);
+	const benchmarkCommands = registerBenchmarkCommands(commandContext);
+	context.subscriptions.push(...benchmarkCommands);
 
 	const planReviewCommand = vscode.commands.registerCommand(
 		'ollama-code-review.planReview',
