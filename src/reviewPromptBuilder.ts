@@ -3,7 +3,8 @@ import { formatContextForPrompt, type ContextBundle } from './context';
 import { loadKnowledgeBase, getKnowledgeBaseConfig, formatKnowledgeForPrompt, matchKnowledge } from './knowledge';
 import { loadRulesDirectory } from './rules/loader';
 import { getActiveProfile, buildProfilePromptContext } from './profiles';
-import { getEffectiveReviewPrompt, getEffectiveFrameworks } from './config/promptLoader';
+import { getEffectiveFileTemplates, getEffectiveReviewPrompt, getEffectiveFrameworks } from './config/promptLoader';
+import { buildFileTemplateContext } from './config/fileTemplates';
 import { resolvePrompt } from './utils';
 import { getSkillsService } from './commands';
 import {
@@ -91,6 +92,17 @@ export async function buildReviewPrompt({
 
 	if (profileContext && !promptTemplate.includes('${profile}')) {
 		prompt += '\n' + profileContext;
+	}
+
+	try {
+		const fileTemplates = await getEffectiveFileTemplates(outputChannel);
+		const templateContext = buildFileTemplateContext(diff, fileTemplates);
+		if (templateContext) {
+			prompt += '\n' + templateContext;
+			log(`[File Templates] Applied ${fileTemplates.length} configured template(s).`);
+		}
+	} catch (err) {
+		log(`[File Templates] Error: ${err}`);
 	}
 
 	if (impactContext) {

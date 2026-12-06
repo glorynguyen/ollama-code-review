@@ -9,6 +9,7 @@
  */
 import * as vscode from 'vscode';
 import * as yaml from 'js-yaml';
+import type { FileTemplate } from './fileTemplates';
 
 // ---------------------------------------------------------------------------
 // Schema
@@ -66,6 +67,8 @@ export interface OllamaReviewYamlConfig {
          */
         ignoreContextPaths?: string[];
     };
+    /** F-035: File-type review templates matched by glob pattern. */
+    fileTemplates?: FileTemplate[];
 }
 
 // ---------------------------------------------------------------------------
@@ -223,6 +226,13 @@ export async function getEffectiveFrameworks(outputChannel?: vscode.OutputChanne
  * Returns the test framework respecting the config hierarchy:
  * built-in default → VS Code settings → .ollama-review.yaml
  */
+export async function getEffectiveFileTemplates(outputChannel?: vscode.OutputChannel): Promise<FileTemplate[]> {
+	const projectConfig = await loadProjectConfig(outputChannel);
+	return Array.isArray(projectConfig?.fileTemplates)
+		? projectConfig.fileTemplates.filter(template => template && typeof template.pattern === 'string' && typeof template.prompt === 'string')
+		: [];
+}
+
 export async function getEffectiveTestFramework(outputChannel?: vscode.OutputChannel): Promise<string> {
     const vsCodeSettings = vscode.workspace.getConfiguration('ollama-code-review');
     const settingsFramework = vsCodeSettings.get<string>('testFramework', 'auto');

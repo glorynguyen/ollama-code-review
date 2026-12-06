@@ -1911,6 +1911,27 @@
             }
           }
         },
+        "ollama-code-review.todoFinder": {
+          "type": "object",
+          "default": {
+            "enabled": true,
+            "markers": ["TODO", "FIXME", "HACK", "XXX"]
+          },
+          "markdownDescription": "**F-036** - Surface unresolved TODO, FIXME, HACK, and XXX markers in added lines as review findings.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Scan added lines for unresolved markers."
+            },
+            "markers": {
+              "type": "array",
+              "items": { "type": "string" },
+              "default": ["TODO", "FIXME", "HACK", "XXX"],
+              "description": "Marker words to detect. Matching is case-sensitive."
+            }
+          }
+        },
         "ollama-code-review.reviewPlanner": {
           "type": "object",
           "default": {

@@ -166,6 +166,7 @@ import {
 	type ValidatedStructuredReviewResult,
 } from '../reviewFindings';
 import { scanDiffForSecrets, toStructuredFindings, type SecretFinding } from '../secretScanner';
+import { renderTodoMarkdown, scanDiffForTodoMarkers, toStructuredTodoFindings, type TodoFinding } from '../todoScanner';
 import {
 	buildDependencyRiskPromptContext,
 	renderDependencyRiskMarkdown,
@@ -3893,6 +3894,29 @@ function applyFindingLifecycleToReview(
 		lifecycle,
 	};
 }
+function mergeTodoFindingsIntoReview(
+	structuredReview: ValidatedStructuredReviewResult | undefined,
+	reviewText: string,
+	todoFindings: readonly TodoFinding[],
+): { combinedReviewText: string; structuredReview: ValidatedStructuredReviewResult | undefined } {
+	if (todoFindings.length === 0) {
+		return { combinedReviewText: reviewText, structuredReview };
+	}
+	const baseReview = structuredReview ?? {
+		schemaVersion: STRUCTURED_REVIEW_SCHEMA_VERSION,
+		summary: 'TODO / FIXME Results',
+		findings: [],
+	} satisfies ValidatedStructuredReviewResult;
+	const mergedReview: ValidatedStructuredReviewResult = {
+		...baseReview,
+		findings: [...toStructuredTodoFindings(todoFindings), ...baseReview.findings],
+	};
+	return {
+		combinedReviewText: renderTodoMarkdown(todoFindings) + reviewText,
+		structuredReview: mergedReview,
+	};
+}
+
 function applyReviewNoiseFilter(
 	structuredReview: ValidatedStructuredReviewResult,
 	config: vscode.WorkspaceConfiguration,
@@ -4042,6 +4066,17 @@ async function runReview(
 		}
 	}
 
+	// F-036: Scan added lines for unresolved TODO / FIXME markers.
+	const todoConfig = vscode.workspace
+		.getConfiguration('ollama-code-review')
+		.get<{ enabled?: boolean; markers?: string[] }>('todoFinder', {});
+	const todoFindings = (todoConfig.enabled ?? true)
+		? scanDiffForTodoMarkers(filteredDiff, todoConfig.markers)
+		: [];
+	if (todoFindings.length > 0) {
+		outputChannel.appendLine(`[TODO Finder] Found ${todoFindings.length} unresolved marker(s) in added lines.`);
+	}
+
 	// F-052: inspect dependency manifests from the original diff. Lock files are
 	// normally filtered from AI context, but dependency risk detection still needs
 	// the complete manifest diff to retain exact line anchors.
@@ -4165,9 +4200,14 @@ async function runReview(
 			}, impactContext, dependencyRiskContext);
 
 			const secretMerged = mergeSecretFindingsIntoReview(reviewResult.structuredReview, reviewResult.reviewText, secretFindings);
-			const merged = mergeDependencyRiskFindingsIntoReview(
+			const todoMerged = mergeTodoFindingsIntoReview(
 				secretMerged.structuredReview,
 				secretMerged.combinedReviewText,
+				todoFindings,
+			);
+			const merged = mergeDependencyRiskFindingsIntoReview(
+				todoMerged.structuredReview,
+				todoMerged.combinedReviewText,
 				dependencyRisk.findings,
 			);
 			const lifecycleApplied = applyFindingLifecycleToReview(
@@ -4277,9 +4317,14 @@ async function runReview(
 		progress.report({ message: `Asking AI for a structured review (${filterResult.stats.includedFiles} files)...` });
 		const reviewResult = await getOllamaReview(filteredDiff, context, contextBundle, undefined, impactContext, dependencyRiskContext);
 		const secretMerged = mergeSecretFindingsIntoReview(reviewResult.structuredReview, reviewResult.reviewText, secretFindings);
-		const merged = mergeDependencyRiskFindingsIntoReview(
+		const todoMerged = mergeTodoFindingsIntoReview(
 			secretMerged.structuredReview,
 			secretMerged.combinedReviewText,
+			todoFindings,
+		);
+		const merged = mergeDependencyRiskFindingsIntoReview(
+			todoMerged.structuredReview,
+			todoMerged.combinedReviewText,
 			dependencyRisk.findings,
 		);
 		const lifecycleApplied = applyFindingLifecycleToReview(
