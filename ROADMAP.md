@@ -1,6 +1,6 @@
 # 🗺️ Ollama Code Review — Feature Roadmap
 
-> **Current version:** v7.1.0 | **Last updated:** 2026-10-18
+> **Current version:** v7.2.0 + unreleased review-loop features | **Last updated:** 2026-12-06
 
 ---
 
@@ -43,6 +43,15 @@
 | F-049 | Smart Review Suggestions (contextual next-step recommendations) | v3.42.0 |
 | F-050 | Sitecore Layout Service Schema Validation (Experience Edge, Schema Explorer) | v3.43.0 |
 | F-051 | Sitecore Route Discovery & Search (searchable route picker) | v3.44.0 |
+| F-052 | Dependency Risk Review (OSV vulnerability scan) | v7.2.0 |
+| F-054 | Verified Fix Loop (build/lint/test after AI fixes) | Unreleased |
+| F-055 | Finding Lifecycle & Learned Suppression | Unreleased |
+| F-056 | CI Review Gate 2.0 (SARIF, baselines, annotations) | Unreleased |
+| F-057 | Adaptive Review Planner | Unreleased |
+| F-058 | Supply Chain 2.0 (fixed versions, license policy, SBOM) | Unreleased |
+| F-059 | Review Quality Lab (model benchmark) | Unreleased |
+| F-035 | File-Type Review Templates | Unreleased |
+| F-036 | TODO / FIXME Finder | Unreleased |
 | —   | Jira ticket prefix in commit messages | v3.31.0 |
 | —   | Copy File with Imports (for LLM context) | v3.29.0 |
 | —   | Structured Review with anchor validation | v3.29.0 |
@@ -65,7 +74,7 @@ The following items appeared below as proposed, but are present in the current c
 
 ### Theme 1 — Developer Experience
 
-#### F-035 · Review Templates per File Type / Pattern
+#### F-035 · Review Templates per File Type / Pattern — Implemented (unreleased)
 **Rationale:** `.sql` files need a different prompt from `.tsx` components. Today the user has one review profile for everything.
 
 **Implementation idea:**
@@ -76,7 +85,7 @@ The following items appeared below as proposed, but are present in the current c
 
 ---
 
-#### F-036 · `@todo` / `@fixme` Finder in Staged Diff
+#### F-036 · `@todo` / `@fixme` Finder in Staged Diff — Implemented (unreleased)
 **Rationale:** Developers sometimes accidentally commit unresolved `TODO`, `FIXME`, or `HACK` markers. This feature would surface them as warnings before commit.
 
 **Implementation idea:**
@@ -118,7 +127,7 @@ The extension already tracks per-file code-health changes. Keep this proposal on
 
 
 
-#### F-052 · Dependency Review (package.json / requirements.txt diff) — Implemented (unreleased)
+#### F-052 · Dependency Review (package.json / requirements.txt diff) — Implemented (v7.2.0)
 **Rationale:** Adding or upgrading packages is a high-risk activity. When the staged diff touches dependency files, the extension could fetch CVE data for added/bumped packages and include it in the review.
 
 **Implementation idea:**
@@ -134,8 +143,21 @@ The extension already tracks per-file code-health changes. Keep this proposal on
 
 | Priority | Feature | Effort | Impact |
 |----------|---------|--------|--------|
-| 🟠 P2 | F-052 Dependency Review | Medium | High |
 | 🟡 P3 | F-036 @todo Finder | Low | Medium |
 | 🟡 P3 | F-035 File-type Templates | Low | Medium |
 | 🟢 P4 | F-039 Trend Alerts | Medium | Medium |
 | 🟢 P4 | F-053 Team Scorecard | High | Medium |
+
+
+## ✅ Recently Implemented (Unreleased)
+
+| Feature | What shipped |
+|---------|--------------|
+| F-054 Verified Fix Loop | Build/lint/test verification after AI fixes, with an evidence report |
+| F-055 Finding Lifecycle | Stable fingerprints, new/recurring/resolved states, dismiss/accept-risk suppressions |
+| F-056 CI Review Gate 2.0 | Structured JSON, SARIF, GitHub annotations, GitLab Code Quality, baselines |
+| F-057 Adaptive Review Planner | Risk scoring and profile recommendation before review |
+| F-058 Supply Chain 2.0 | Fixed-version guidance, license policy findings, CycloneDX SBOM export |
+| F-059 Review Quality Lab | Recall, false-positive, anchor accuracy, and duration benchmarks |
+| F-035 File Templates | Glob-based prompt guidance from `.ollama-review.yaml` |
+| F-036 TODO Finder | TODO/FIXME/HACK/XXX detection in added lines |

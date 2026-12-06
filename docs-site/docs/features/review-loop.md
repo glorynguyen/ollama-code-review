@@ -1,0 +1,87 @@
+# Review Loop & Quality Gates
+
+This page covers the review-loop features added after v7.2.0. They connect the existing review pipeline to finding lifecycle, fix verification, supply-chain checks, and model benchmarking.
+
+## Finding lifecycle
+
+Every finding gets a stable fingerprint based on its file and normalized message. Across reviews the extension now distinguishes:
+
+- **New** — first time this issue is seen.
+- **Recurring** — seen before and still present.
+- **Resolved** — present in the previous review but gone now.
+- **Dismissed / accepted risk** — intentionally suppressed until an expiry date.
+
+The Findings Explorer shows new/recurring badges. Use **Dismiss Finding with Reason** or **Accept Finding Risk** from the inline actions to suppress noise with an audit trail. **Export Finding Baseline** writes `.ollama-review/baseline.json` for CI baselines.
+
+Setting: `findingLifecycle.enabled` (default `true`).
+
+## Verified fix loop
+
+After an AI fix is applied, the extension can run the project verification commands before removing the finding:
+
+1. Typecheck / lint / tests from existing `package.json` scripts, or explicit commands.
+2. The finding is removed only when the model says it is resolved **and** the checks pass.
+3. A verification report with exit codes and output is written to the **Ollama Code Review** output channel.
+
+This is opt-in because commands run in your workspace. Enable `verification.enabled` and optionally set `verification.commands` (for example `npm run typecheck`).
+
+Run the checks manually with **Ollama Code Review: Run Fix Verification Checks**.
+
+## Adaptive review planner
+
+The planner scores a diff locally before a review using signals such as:
+
+- security-sensitive paths (auth, payments, crypto, sessions, tokens)
+- dependency manifest changes
+- tests changed or missing
+- historical hotspot files
+- diff size and public API changes
+
+It recommends a risk level, review mode, profile, and context depth. Enable `reviewPlanner.enabled` to apply the recommended profile automatically, or run **Plan Review (Adaptive)** to inspect the plan first.
+
+## Supply-chain review
+
+Dependency review now adds:
+
+- **Fixed-version guidance** from OSV advisories.
+- **License policy checks** against `package-lock.json`.
+- **CycloneDX SBOM export** via **Export CycloneDX SBOM**.
+
+Configure license policy under `dependencyReview.licensePolicy.allowed` and `denied`.
+
+## Review Quality Lab
+
+Run **Run Review Quality Benchmark** to score one or more models on labeled review cases. The report includes:
+
+- recall of expected findings
+- false-positive rate
+- anchor accuracy (file + line)
+- average case score and duration
+
+Choose the built-in smoke set or open your own JSON file with `id`, `diff`, and `expected` fields.
+
+## File templates and TODO markers
+
+Add file-specific guidance to `.ollama-review.yaml`:
+
+```yaml
+fileTemplates:
+  - pattern: "**/*.sql"
+    prompt: "Review migrations for rollback safety and locking."
+  - pattern: "**/*.tsx"
+    prompt: "Review React components for accessibility and hooks."
+```
+
+The **TODO Finder** surfaces `TODO`, `FIXME`, `HACK`, and `XXX` markers in added lines as low/medium findings. Disable it with `todoFinder.enabled` or customize `todoFinder.markers`.
+
+## CI gate
+
+The CLI now emits structured JSON, SARIF, GitHub annotations, and GitLab Code Quality JSON, and supports baselines:
+
+```sh
+ollama-review --output-format sarif > review.sarif
+ollama-review --baseline .ollama-review/baseline.json --fail-on-new --fail-on-severity high
+ollama-review --update-baseline .ollama-review/baseline.json
+```
+
+See [CI/CD Integration](./ci-cd.md) for pipeline examples.

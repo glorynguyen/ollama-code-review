@@ -56,5 +56,17 @@ All settings are prefixed with `ollama-code-review.*`.
 | `codeHealth.blockOnRegression` | Block commits when a file health regression is detected | `false` |
 | `codeHealth.hotspotCount` | Number of worst-scoring files to display in the Code Health view | `15` |
 
+| `findingLifecycle.enabled` | Track findings across reviews and apply learned suppressions | `true` |
+| `verification.enabled` | Run build/lint/test checks after an AI fix | `false` |
+| `verification.autoDetect` | Use existing package.json scripts when explicit commands are empty | `true` |
+| `verification.commands` | Explicit shell commands to verify a fix | `[]` |
+| `verification.timeoutMs` | Timeout per verification command | `120000` |
+| `reviewPlanner.enabled` | Score the diff locally and apply a review plan | `false` |
+| `reviewPlanner.autoApplyProfile` | Switch to the planner-recommended profile automatically | `true` |
+| `dependencyReview.licensePolicy.allowed` | Allowed license identifiers or substrings | `[]` |
+| `dependencyReview.licensePolicy.denied` | Denied license identifiers or substrings | `[]` |
+| `todoFinder.enabled` | Surface TODO/FIXME/HACK/XXX markers in added lines | `true` |
+| `todoFinder.markers` | Marker words to detect (case-sensitive) | `["TODO","FIXME","HACK","XXX"]` |
+
 ## Exhaustive List
 For the full list of over 50 configuration options, please refer to the VS Code Settings UI by searching for `@ext:VinhNguyen-Vincent.ollama-code-review`.

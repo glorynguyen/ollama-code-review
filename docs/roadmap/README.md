@@ -128,9 +128,9 @@ v11.0 (2026) ──── Quick Fix from Review Findings (F-033) — one-click A
 
 ## Current Status
 
-- **Current Version:** 11.0.0
-- **Next Milestone:** v11.0.0 (Review Actions)
-- **Theme:** Close the review loop — go from finding an issue to fixing it in one click
+- **Current Version:** 7.2.0 + unreleased review-loop features
+- **Next Milestone:** v7.3 (Verified Review Loop)
+- **Theme:** Close the review loop — find, fix, verify, and gate changes with evidence
 
 ---
 

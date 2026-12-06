@@ -4,6 +4,19 @@
 
 All roadmap features (F-001 through F-034, F-037, F-043, F-044), plus F-045 and F-047, are shipped. The extension has comprehensive coverage of: multi-provider AI reviews, findings navigation, single-finding and batch fixes, annotations, analytics, review coverage, sidebar chat, inline edit, secret scanning, model recommendations, and more.
 
+## Completed in the current unreleased review-loop work
+
+- **F-054 Verified Fix Loop** — build/lint/test verification after AI fixes.
+- **F-055 Finding Lifecycle** — stable fingerprints, dismiss/accept-risk suppressions.
+- **F-056 CI Review Gate 2.0** — SARIF, GitHub annotations, GitLab Code Quality, baselines.
+- **F-057 Adaptive Review Planner** — local risk scoring and profile recommendation.
+- **F-058 Supply Chain 2.0** — fixed versions, license policy, CycloneDX SBOM.
+- **F-059 Review Quality Lab** — model benchmark with recall, false positives, and anchor accuracy.
+- **F-035 File-Type Templates** — glob-based prompt guidance from `.ollama-review.yaml`.
+- **F-036 TODO Finder** — TODO/FIXME/HACK/XXX detection in added lines.
+
+The items below are kept for historical context. F-048 (Findings Persistence) is already implemented and is no longer the recommended next step.
+
 ## Top Feasible Feature Suggestions
 
 Ranked by **impact x feasibility**, building on existing infrastructure:
@@ -91,7 +104,11 @@ Ranked by **impact x feasibility**, building on existing infrastructure:
 
 ## Recommendation
 
-**Next pick: #4 (Findings Persistence)** because:
-- It preserves review context across VS Code restarts.
-- It builds directly on the structured findings and review history data already stored locally.
-- It is a quick workflow polish item now that batch fixes, caching, coverage, and smart suggestions are in place.
+The review loop is now implemented end-to-end. The next step is user validation of the new loop:
+
+1. Run a real review with finding lifecycle enabled and verify new/recurring/resolved counts.
+2. Enable fix verification with a `typecheck` script and confirm failed checks block resolution.
+3. Run the Review Quality Lab against the two most-used Ollama models.
+4. Use the CLI SARIF output and a baseline in a test CI job.
+
+After that, revisit the remaining proposals: F-039 (trend alerts) and F-053 (team scorecard).

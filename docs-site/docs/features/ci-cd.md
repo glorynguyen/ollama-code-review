@@ -20,6 +20,33 @@ ANTHROPIC_API_KEY=sk-... ollama-review \
   --fail-on-severity high
 ```
 
+## Structured outputs and baselines
+
+The CLI can emit machine-readable results for code scanning and dashboards:
+
+```sh
+# SARIF for GitHub code scanning / SARIF viewers
+ollama-review --output-format sarif --output-file review.sarif
+
+# GitHub Actions annotations
+ollama-review --output-format github
+
+# GitLab Code Quality JSON
+ollama-review --output-format gitlab --output-file gl-code-quality-report.json
+```
+
+Use a committed baseline to avoid failing on existing debt:
+
+```sh
+# Create or refresh the baseline
+ollama-review --update-baseline .ollama-review/baseline.json
+
+# Fail only on findings that are not in the baseline
+ollama-review --baseline .ollama-review/baseline.json --fail-on-new --fail-on-severity high
+```
+
+JSON output includes a `findings` array with severity, file, line, category, fingerprint, and suggestion fields.
+
 ## GitHub Actions Example
 
 ```yaml
