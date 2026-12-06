@@ -82,6 +82,12 @@
         "category": "Ollama Code Review"
       },
       {
+        "command": "ollama-code-review.planReview",
+        "title": "Plan Review (Adaptive)",
+        "category": "Ollama Code Review",
+        "icon": "$(circuit-board)"
+      },
+      {
         "command": "ollama-code-review.copyBranchDiffForLLM",
         "title": "Copy Branch Diff for LLM",
         "category": "Ollama Code Review",
@@ -1871,6 +1877,26 @@
                   "type": "string"
                 }
               }
+            }
+          }
+        },
+        "ollama-code-review.reviewPlanner": {
+          "type": "object",
+          "default": {
+            "enabled": false,
+            "autoApplyProfile": true
+          },
+          "markdownDescription": "**F-057** - Adaptive Review Planner. Scores the diff locally (security-sensitive files, dependencies, test coverage, historical hotspots) and can switch to the recommended review profile before a review runs.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "description": "Compute a review plan and apply its profile recommendation during reviews."
+            },
+            "autoApplyProfile": {
+              "type": "boolean",
+              "default": true,
+              "description": "Automatically switch to the planner-recommended profile when it differs from the active profile."
             }
           }
         },

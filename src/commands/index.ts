@@ -16,7 +16,8 @@ import {
 	getAllProfiles,
 	getActiveProfileName,
 	getActiveProfile,
-	buildProfilePromptContext
+	buildProfilePromptContext,
+	setActiveProfileName
 } from '../profiles';
 import {
 	ExplainCodeActionProvider,
@@ -194,6 +195,7 @@ import { registerReloadCommands } from './reloadCommands';
 import { registerSettingsCommands } from './settingsCommands';
 import { registerReleaseCommands } from './releaseCommands';
 import { generateSmartSuggestions, type SuggestionInput, type SmartSuggestion } from '../smartSuggestions';
+import { formatReviewPlan, planReview, type ReviewPlan } from '../planner';
 
 export { checkActiveModels, getLastPerformanceMetrics, clearPerformanceMetrics };
 export type { PerformanceMetrics };
@@ -227,6 +229,7 @@ let extensionGlobalStoragePath: string | undefined;
 // F-031: Findings Explorer tree provider (initialised in activate())
 let findingsTreeProvider: FindingsTreeProvider | undefined;
 let findingLifecycleStore: FindingLifecycleStore | undefined;
+let profileStatusBarItemRef: vscode.StatusBarItem | undefined;
 let reviewCoverageProvider: ReviewCoverageProvider | undefined;
 let codeHealthTreeProvider: CodeHealthTreeProvider | undefined;
 
@@ -623,6 +626,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	// Create status bar item for profile selection (next to model selector)
 	const profileStatusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
+	profileStatusBarItemRef = profileStatusBarItem;
 	profileStatusBarItem.command = 'ollama-code-review.selectProfile';
 	updateProfileStatusBar(profileStatusBarItem, context);
 	profileStatusBarItem.show();
@@ -640,6 +644,52 @@ export async function activate(context: vscode.ExtensionContext) {
 	const findingsCommands = registerFindingsCommands(commandContext);
 	findingsTreeProvider = findingsCommands.provider;
 	findingLifecycleStore = findingsCommands.lifecycleStore;
+
+	const planReviewCommand = vscode.commands.registerCommand(
+		'ollama-code-review.planReview',
+		async () => {
+			const folder = vscode.workspace.workspaceFolders?.[0];
+			if (!folder) {
+				vscode.window.showWarningMessage('Open a workspace folder first.');
+				return;
+			}
+			let diff = '';
+			try {
+				diff = await runGitCommand(folder.uri.fsPath, ['diff', '--staged']);
+				if (!diff.trim()) { diff = await runGitCommand(folder.uri.fsPath, ['diff', 'HEAD']); }
+			} catch (err) {
+				vscode.window.showWarningMessage('Could not read git diff: ' + (err instanceof Error ? err.message : String(err)));
+				return;
+			}
+			if (!diff.trim()) {
+				vscode.window.showInformationMessage('No staged or unstaged changes to plan.');
+				return;
+			}
+			const plan = buildReviewPlanForDiff(diff, context, vscode.workspace.getConfiguration('ollama-code-review'));
+			const report = formatReviewPlan(plan);
+			const doc = await vscode.workspace.openTextDocument({ content: report, language: 'markdown' });
+			await vscode.window.showTextDocument(doc, { preview: true });
+			const actions: string[] = [];
+			const currentProfile = getActiveProfileName(context) ?? 'general';
+			if (plan.recommendedProfile !== currentProfile) {
+				actions.push('Use ' + plan.recommendedProfile + ' profile');
+			}
+			if (plan.mode === 'agentic') { actions.push('Run Agentic Review'); }
+			actions.push('Copy Plan');
+			const choice = await vscode.window.showInformationMessage('Review plan: ' + plan.summary, ...actions);
+			if (choice === 'Copy Plan') {
+				await vscode.env.clipboard.writeText(report);
+				vscode.window.setStatusBarMessage('$(clippy) Review plan copied', 3000);
+			} else if (choice && choice.startsWith('Use ')) {
+				await setActiveProfileName(context, plan.recommendedProfile);
+				if (profileStatusBarItemRef) { updateProfileStatusBar(profileStatusBarItemRef, context); }
+				vscode.window.showInformationMessage('Active review profile: ' + plan.recommendedProfile);
+			} else if (choice === 'Run Agentic Review') {
+				await vscode.commands.executeCommand('ollama-code-review.agentReview');
+			}
+		},
+	);
+	context.subscriptions.push(planReviewCommand);
 	context.subscriptions.push(...findingsCommands.disposables);
 
 	// Register profile selection command
@@ -3859,6 +3909,44 @@ function applyReviewNoiseFilter(
 	};
 }
 
+function buildReviewPlanForDiff(
+	diff: string,
+	context: vscode.ExtensionContext,
+	config: vscode.WorkspaceConfiguration,
+): ReviewPlan {
+	const files = extractFilesFromDiff(diff);
+	const languages = extractLanguagesFromDiff(diff);
+	let historicalHotspots: string[] = [];
+	if (extensionGlobalStoragePath) {
+		try {
+			const scores = ReviewScoreStore.getInstance(extensionGlobalStoragePath).getScores(20);
+			const counts = new Map<string, number>();
+			for (const score of scores) {
+				if (score.score >= 80) { continue; }
+				for (const file of score.filesReviewed ?? []) {
+					counts.set(file, (counts.get(file) ?? 0) + 1);
+				}
+			}
+			historicalHotspots = [...counts.entries()]
+				.sort((a, b) => b[1] - a[1])
+				.slice(0, 10)
+				.map(([file]) => file);
+		} catch { /* non-fatal */ }
+	}
+	const model = getOllamaModel(config);
+	let contextWindow: number | undefined;
+	try { contextWindow = providerRegistry.getContextWindowTokens(model); } catch { /* optional */ }
+	return planReview({
+		diff,
+		files,
+		languages,
+		activeProfile: getActiveProfileName(context) ?? 'general',
+		model,
+		contextWindow,
+		historicalHotspots,
+	});
+}
+
 async function runReview(
 	diff: string,
 	context: vscode.ExtensionContext,
@@ -3888,6 +3976,23 @@ async function runReview(
 		outputChannel.appendLine(`\n--- Diff Filter ---`);
 		outputChannel.appendLine(filterSummary);
 		outputChannel.appendLine(`Reviewing ${filterResult.stats.includedFiles} of ${filterResult.stats.totalFiles} files`);
+	}
+
+	// F-057: Adaptive Review Planner
+	const plannerConfig = vscode.workspace
+		.getConfiguration('ollama-code-review')
+		.get<{ enabled?: boolean; autoApplyProfile?: boolean }>('reviewPlanner', {});
+	let reviewPlan: ReviewPlan | undefined;
+	if (plannerConfig.enabled) {
+		reviewPlan = buildReviewPlanForDiff(filteredDiff, context, vscode.workspace.getConfiguration('ollama-code-review'));
+		outputChannel.appendLine(`[Planner] ${reviewPlan.summary}`);
+		for (const reason of reviewPlan.reasons) { outputChannel.appendLine(`[Planner] - ${reason}`); }
+		const currentProfile = getActiveProfileName(context) ?? 'general';
+		if (plannerConfig.autoApplyProfile !== false && reviewPlan.recommendedProfile !== currentProfile) {
+			await setActiveProfileName(context, reviewPlan.recommendedProfile);
+			if (profileStatusBarItemRef) { updateProfileStatusBar(profileStatusBarItemRef, context); }
+			vscode.window.setStatusBarMessage(`$(ruby) Review plan: ${reviewPlan.summary}`, 6000);
+		}
 	}
 
 	// F-042: Run Secret Scanner on the filtered diff
@@ -3936,7 +4041,9 @@ async function runReview(
 	// the complete manifest diff to retain exact line anchors.
 	const dependencyReviewConfig = vscode.workspace.getConfiguration('ollama-code-review')
 		.get<DependencyRiskConfig>('dependencyReview', {});
-	const dependencyRisk = await reviewDependencyRisks(diff, dependencyReviewConfig);
+	const dependencyRisk = reviewPlan && !reviewPlan.dependencyScan
+		? { changes: [], findings: [], checkedCount: 0, failures: 0 }
+		: await reviewDependencyRisks(diff, dependencyReviewConfig);
 	if (dependencyRisk.changes.length > 0) {
 		outputChannel.appendLine(
 			`[Dependency Review] Checked ${dependencyRisk.checkedCount} of ${dependencyRisk.changes.length} changed direct dependenc${dependencyRisk.changes.length === 1 ? 'y' : 'ies'}; found ${dependencyRisk.findings.length} advisories.`
@@ -3992,7 +4099,10 @@ async function runReview(
 	}
 
 	// Phase 2: Impact Integration — identify downstream consumers of changed files
-	const impactContext = gatherImpactContext(filteredDiff, outputChannel);
+	let impactContext = gatherImpactContext(filteredDiff, outputChannel);
+	if (reviewPlan?.promptContext) {
+		impactContext = [impactContext, reviewPlan.promptContext].filter(Boolean).join('\n\n');
+	}
 
 	// MCP Mode: Copy prompt only (F-029)
 	const mcpEnabled = options.copyPromptOnly ?? vscode.workspace.getConfiguration('ollama-code-review').get<boolean>('mcp.enabled', false);
