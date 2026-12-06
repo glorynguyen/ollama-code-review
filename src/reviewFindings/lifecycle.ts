@@ -403,17 +403,18 @@ export class FindingLifecycleStore {
 		return this._state;
 	}
 
-	exportBaseline(): { version: 1; generatedAt: string; findings: Array<{ fingerprint: string; severity: Severity; file?: string; message: string; reason?: SuppressionReason; expiresAt?: string }> } {
+	exportBaseline(): { version: 1; generatedAt: string; findings: Array<{ fingerprint: string; severity: Severity; file?: string; message: string; status: 'active' | 'suppressed'; reason?: SuppressionReason; expiresAt?: string }> } {
 		return {
 			version: 1,
 			generatedAt: new Date().toISOString(),
 			findings: Object.values(this._state.records)
-				.filter(record => record.status === 'suppressed')
+				.filter(record => record.status !== 'resolved')
 				.map(record => ({
 					fingerprint: record.fingerprint,
 					severity: record.severity,
 					file: record.file,
 					message: record.message,
+					status: record.status === 'suppressed' ? 'suppressed' as const : 'active' as const,
 					reason: record.dismissReason,
 					expiresAt: record.expiresAt,
 				})),
