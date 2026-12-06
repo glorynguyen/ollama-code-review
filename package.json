@@ -402,6 +402,12 @@
         "category": "Ollama Code Review",
         "icon": "$(beaker)"
       },
+      {
+        "command": "ollama-code-review.exportSbom",
+        "title": "Export CycloneDX SBOM",
+        "category": "Ollama Code Review",
+        "icon": "$(package)"
+      },
         {
           "command": "ollama-code-review.exportFindingBaseline",
           "when": "view == ai-review.findings-explorer",
@@ -1809,6 +1815,25 @@
               "minimum": 500,
               "maximum": 30000,
               "description": "OSV request timeout in milliseconds. Failed or timed-out requests are skipped."
+            },
+            "licensePolicy": {
+              "type": "object",
+              "default": { "allowed": [], "denied": [] },
+              "description": "Optional license policy for packages in package-lock.json. Denied licenses always produce a finding; when allowed is non-empty, any license not matching an allowed entry is flagged.",
+              "properties": {
+                "allowed": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "default": [],
+                  "description": "Allowed license identifiers or substrings (e.g. MIT, Apache-2.0)."
+                },
+                "denied": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "default": [],
+                  "description": "Denied license identifiers or substrings (e.g. GPL-3.0, AGPL)."
+                }
+              }
             }
           }
         },

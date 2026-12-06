@@ -191,6 +191,7 @@ import {
 	extractRepositoryPathFromCommandArgs,
 } from './commitContext';
 import { registerFindingsCommands } from './findingsCommands';
+import { registerSupplyChainCommands } from './supplyChainCommands';
 import { registerReloadCommands } from './reloadCommands';
 import { registerSettingsCommands } from './settingsCommands';
 import { registerReleaseCommands } from './releaseCommands';
@@ -644,6 +645,8 @@ export async function activate(context: vscode.ExtensionContext) {
 	const findingsCommands = registerFindingsCommands(commandContext);
 	findingsTreeProvider = findingsCommands.provider;
 	findingLifecycleStore = findingsCommands.lifecycleStore;
+	const supplyChainCommands = registerSupplyChainCommands(commandContext);
+	context.subscriptions.push(...supplyChainCommands);
 
 	const planReviewCommand = vscode.commands.registerCommand(
 		'ollama-code-review.planReview',
@@ -4041,9 +4044,19 @@ async function runReview(
 	// the complete manifest diff to retain exact line anchors.
 	const dependencyReviewConfig = vscode.workspace.getConfiguration('ollama-code-review')
 		.get<DependencyRiskConfig>('dependencyReview', {});
+	let lockfileText: string | undefined;
+	let lockfilePath: string | undefined;
+	const dependencyWorkspace = vscode.workspace.workspaceFolders?.[0];
+	if (dependencyWorkspace && (!reviewPlan || reviewPlan.dependencyScan)) {
+		try {
+			const lockUri = vscode.Uri.joinPath(dependencyWorkspace.uri, 'package-lock.json');
+			lockfileText = Buffer.from(await vscode.workspace.fs.readFile(lockUri)).toString('utf8');
+			lockfilePath = 'package-lock.json';
+		} catch { /* no package-lock.json */ }
+	}
 	const dependencyRisk = reviewPlan && !reviewPlan.dependencyScan
 		? { changes: [], findings: [], checkedCount: 0, failures: 0 }
-		: await reviewDependencyRisks(diff, dependencyReviewConfig);
+		: await reviewDependencyRisks(diff, dependencyReviewConfig, undefined, { lockfileText, lockfilePath });
 	if (dependencyRisk.changes.length > 0) {
 		outputChannel.appendLine(
 			`[Dependency Review] Checked ${dependencyRisk.checkedCount} of ${dependencyRisk.changes.length} changed direct dependenc${dependencyRisk.changes.length === 1 ? 'y' : 'ies'}; found ${dependencyRisk.findings.length} advisories.`

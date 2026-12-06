@@ -9,6 +9,7 @@
 import axios from 'axios';
 import type { Severity } from './github/commentMapper';
 import type { ValidatedStructuredReviewFinding } from './reviewFindings';
+import { findLicenseViolations, parsePackageLock, type LicensePolicy } from './supplyChain';
 
 export type DependencyEcosystem = 'npm' | 'PyPI' | 'RubyGems' | 'Go';
 
@@ -28,6 +29,12 @@ interface OsvVulnerability {
 	aliases?: string[];
 	database_specific?: { severity?: string };
 	severity?: Array<{ score?: string }>;
+	affected?: Array<{
+		ranges?: Array<{
+			type?: string;
+			events?: Array<{ introduced?: string; fixed?: string }>;
+		}>;
+	}>;
 }
 
 interface OsvResponse {
@@ -38,6 +45,7 @@ export interface DependencyRiskConfig {
 	enabled?: boolean;
 	maxDependencies?: number;
 	timeoutMs?: number;
+	licensePolicy?: LicensePolicy;
 }
 
 export interface DependencyRiskResult {
@@ -129,10 +137,16 @@ export function extractDependencyChanges(diff: string): DependencyChange[] {
 	return deduplicateChanges(changes);
 }
 
+export interface ReviewDependencyOptions {
+	lockfileText?: string;
+	lockfilePath?: string;
+}
+
 export async function reviewDependencyRisks(
 	diff: string,
 	config: DependencyRiskConfig = {},
 	query: OsvQuery = queryOsv,
+	options: ReviewDependencyOptions = {},
 ): Promise<DependencyRiskResult> {
 	const changes = extractDependencyChanges(diff);
 	if (config.enabled === false || changes.length === 0) {
@@ -154,6 +168,14 @@ export async function reviewDependencyRisks(
 			}
 		} catch {
 			failures++;
+		}
+	}
+
+	if (options.lockfileText && config.licensePolicy) {
+		const components = parsePackageLock(options.lockfileText);
+		const violations = findLicenseViolations(components, config.licensePolicy);
+		for (const violation of violations) {
+			findings.push(toLicenseFinding(violation, options.lockfilePath ?? 'package-lock.json', findings.length));
 		}
 	}
 
@@ -195,8 +217,8 @@ export function renderDependencyRiskMarkdown(findings: readonly ValidatedStructu
 export function buildDependencyRiskPromptContext(findings: readonly ValidatedStructuredReviewFinding[]): string {
 	if (findings.length === 0) { return ''; }
 	return [
-		'## Deterministic Dependency Vulnerability Results',
-		'The following OSV advisories were found for newly added or upgraded direct dependencies. Treat them as verified context; do not repeat them unless you can add code-specific remediation advice.',
+		'## Deterministic Dependency and License Results',
+		'The following OSV advisories and license policy violations were found in newly added or upgraded dependencies. Treat them as verified context; do not repeat them unless you can add code-specific remediation advice.',
 		...findings.map((finding) => `- ${finding.title}: ${finding.summary}`),
 	].join('\n');
 }
@@ -261,7 +283,9 @@ function toStructuredFinding(
 			kind: 'diff',
 			summary: `OSV reported ${vulnerability.id} for ${dependency.ecosystem} package ${dependency.name}@${dependency.version}.`,
 		}],
-		fix: { summary: `Upgrade ${dependency.name} to a version that resolves ${advisory}; consult https://osv.dev/vulnerability/${encodeURIComponent(vulnerability.id)}.` },
+		fix: {
+			summary: buildUpgradeSummary(dependency, vulnerability, advisory),
+		},
 		anchorValidation: {
 			status: 'valid',
 			normalizedAnchor: { file: dependency.file, line: dependency.line },
@@ -269,12 +293,83 @@ function toStructuredFinding(
 	};
 }
 
+
+export function getFixedVersion(vulnerability: OsvVulnerability, currentVersion: string): string | undefined {
+	const fixedVersions: string[] = [];
+	for (const affected of vulnerability.affected ?? []) {
+		for (const range of affected.ranges ?? []) {
+			if (range.type && range.type !== 'ECOSYSTEM' && range.type !== 'SEMVER') { continue; }
+			for (const event of range.events ?? []) {
+				if (typeof event.fixed === 'string' && event.fixed.trim()) {
+					fixedVersions.push(event.fixed.trim());
+				}
+			}
+		}
+	}
+	const newer = fixedVersions.filter(version => compareVersions(version, currentVersion) > 0);
+	const candidates = newer.length > 0 ? newer : fixedVersions;
+	return candidates.sort(compareVersions)[0];
+}
+
+function buildUpgradeSummary(dependency: DependencyChange, vulnerability: OsvVulnerability, advisory: string): string {
+	const fixedVersion = getFixedVersion(vulnerability, dependency.version);
+	if (fixedVersion) {
+		return `Upgrade ${dependency.name} from ${dependency.version} to ${fixedVersion} or later to resolve ${advisory}.`;
+	}
+	return `Upgrade ${dependency.name} to a version that resolves ${advisory}; consult https://osv.dev/vulnerability/${encodeURIComponent(vulnerability.id)}.`;
+}
+
+function toLicenseFinding(
+	violation: { name: string; version: string; license: string; reason: string; denied: boolean },
+	lockfilePath: string,
+	index: number,
+): ValidatedStructuredReviewFinding {
+	return {
+		id: `license-${violation.name}-${violation.version}-${index}`,
+		severity: violation.denied ? 'high' : 'medium',
+		title: `License policy: ${violation.name}@${violation.version} (${violation.license})`,
+		summary: violation.reason,
+		confidence: 1,
+		category: 'License Compliance',
+		anchor: { file: lockfilePath, line: 1 },
+		evidence: [{
+			kind: 'rule',
+			summary: `Lockfile license ${violation.license} matched the configured dependency policy.`,
+		}],
+		fix: {
+			summary: `Replace ${violation.name} with a compatible package or review the license policy.`,
+		},
+		anchorValidation: {
+			status: 'valid',
+			normalizedAnchor: { file: lockfilePath, line: 1 },
+		},
+	};
+}
+
+function compareVersions(a: string, b: string): number {
+	const left = a.replace(/^v/, '').split(/[.+-]/).map(part => parseInt(part, 10));
+	const right = b.replace(/^v/, '').split(/[.+-]/).map(part => parseInt(part, 10));
+	const length = Math.max(left.length, right.length);
+	for (let i = 0; i < length; i++) {
+		const leftValue = Number.isFinite(left[i]) ? left[i] : 0;
+		const rightValue = Number.isFinite(right[i]) ? right[i] : 0;
+		if (leftValue !== rightValue) { return leftValue - rightValue; }
+	}
+	return 0;
+}
+
 function getSeverity(vulnerability: OsvVulnerability): Severity {
     const declared = vulnerability.database_specific?.severity?.toLowerCase();
 
-    if (declared === 'critical') return 'critical';
-    if (declared === 'high' || declared === 'important') return 'high';
-    if (declared === 'moderate' || declared === 'medium') return 'medium';
+    if (declared === 'critical') {
+        return 'critical';
+    }
+    if (declared === 'high' || declared === 'important') {
+        return 'high';
+    }
+    if (declared === 'moderate' || declared === 'medium') {
+        return 'medium';
+    }
     if (
         declared === 'low' ||
         declared === 'info' ||
@@ -293,10 +388,18 @@ function getSeverity(vulnerability: OsvVulnerability): Severity {
         const numeric = Number(value);
 
         if (Number.isFinite(numeric)) {
-            if (numeric >= 9.0) return 'critical';
-            if (numeric >= 7.0) return 'high';
-            if (numeric >= 4.0) return 'medium';
-            if (numeric > 0.0) return 'low';
+            if (numeric >= 9.0) {
+                return 'critical';
+            }
+            if (numeric >= 7.0) {
+                return 'high';
+            }
+            if (numeric >= 4.0) {
+                return 'medium';
+            }
+            if (numeric > 0.0) {
+                return 'low';
+            }
         }
     }
 
