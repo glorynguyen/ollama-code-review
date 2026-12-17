@@ -1,3 +1,10 @@
+## [7.3.1](https://github.com/glorynguyen/ollama-code-review/compare/v7.3.0...v7.3.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **chrome-extension:** update WebLLM for browser bundling ([aa0526c](https://github.com/glorynguyen/ollama-code-review/commit/aa0526c90fbab5cfcdf585f8740e3310494f131e))
+
 # [7.3.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.2.0...v7.3.0) (2026-12-17)
 
 
