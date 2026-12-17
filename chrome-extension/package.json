@@ -9,7 +9,7 @@
     "watch": "node ./build.mjs --watch"
   },
   "dependencies": {
-    "@mlc-ai/web-llm": "^0.2.81"
+    "@mlc-ai/web-llm": "^0.2.89"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.321",
