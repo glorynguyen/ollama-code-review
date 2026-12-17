@@ -1,5 +1,6 @@
 import * as assert from 'assert';
 import * as fs from 'fs/promises';
+import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
@@ -214,7 +215,7 @@ suite('Batch Fix Test Suite', () => {
 	});
 
 	test('applies generated fix by replacing issue code with suggestion', async () => {
-		const tempPath = path.join('/private/tmp', `ollama-code-review-fix-${Date.now()}.ts`);
+		const tempPath = path.join(os.tmpdir(), `ollama-code-review-fix-${Date.now()}.ts`);
 		const issueCode = '    return user.name;';
 		const suggestion = '    return user?.name ?? "Unknown";';
 		const source = [
@@ -245,7 +246,7 @@ suite('Batch Fix Test Suite', () => {
 	});
 
 	test('relocates generated fix when original code moved before apply', async () => {
-		const tempPath = path.join('/private/tmp', `ollama-code-review-fix-moved-${Date.now()}.ts`);
+		const tempPath = path.join(os.tmpdir(), `ollama-code-review-fix-moved-${Date.now()}.ts`);
 		const issueCode = '    return user.name;';
 		const suggestion = '    return user?.name ?? "Unknown";';
 		const source = [
