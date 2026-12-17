@@ -1,3 +1,22 @@
+# [7.3.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.2.0...v7.3.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* **findings:** export complete CI baseline ([3973110](https://github.com/glorynguyen/ollama-code-review/commit/3973110a606f7c59f4a7a4841c627088520e8ba8))
+* **review:** correct menu wiring and verification edge cases ([3ab8e41](https://github.com/glorynguyen/ollama-code-review/commit/3ab8e41964df95eb9cd0265524fa926d2f10514e))
+
+
+### Features
+
+* **benchmark:** add review quality lab for model comparison ([4a4c41d](https://github.com/glorynguyen/ollama-code-review/commit/4a4c41d7cb7a2d31b1b5dc77363d19cea6357670))
+* **cli:** add structured CI gates with SARIF and baselines ([eef7998](https://github.com/glorynguyen/ollama-code-review/commit/eef7998659b4cb192c53fbb31a99adb9d7178fb8))
+* **findings:** add lifecycle tracking and learned suppressions ([722ad67](https://github.com/glorynguyen/ollama-code-review/commit/722ad6796fc756607b7dece511c03f8108f7fec9))
+* **planner:** add adaptive review planning ([05ee3ee](https://github.com/glorynguyen/ollama-code-review/commit/05ee3eedf738bf625a5d64bfe907e0185248af64))
+* **review:** add file templates and TODO marker detection ([be676c9](https://github.com/glorynguyen/ollama-code-review/commit/be676c9634292544beffd099ae7fd1647ea113ea))
+* **supply-chain:** add fixed-version guidance, license policy, and SBOM export ([6285744](https://github.com/glorynguyen/ollama-code-review/commit/6285744e4366139d955211adfc5fe7c889450cb5))
+* **verification:** verify fixes with build, lint, and tests ([9b7e581](https://github.com/glorynguyen/ollama-code-review/commit/9b7e58176eeb38d34ca6827f948978c8932c01bb))
+
 # [7.2.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.1.0...v7.2.0) (2026-10-21)
 
 

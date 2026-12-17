@@ -2,7 +2,7 @@
   "name": "ollama-code-review",
   "displayName": "Ollama Code Review",
   "description": "Get AI code reviews and generate commit messages from a local Ollama instance before you commit.",
-  "version": "7.2.0",
+  "version": "7.3.0",
   "sponsor": {
     "url": "https://ko-fi.com/nguyenbavinh"
   },
@@ -1824,18 +1824,25 @@
             },
             "licensePolicy": {
               "type": "object",
-              "default": { "allowed": [], "denied": [] },
+              "default": {
+                "allowed": [],
+                "denied": []
+              },
               "description": "Optional license policy for packages in package-lock.json. Denied licenses always produce a finding; when allowed is non-empty, any license not matching an allowed entry is flagged.",
               "properties": {
                 "allowed": {
                   "type": "array",
-                  "items": { "type": "string" },
+                  "items": {
+                    "type": "string"
+                  },
                   "default": [],
                   "description": "Allowed license identifiers or substrings (e.g. MIT, Apache-2.0)."
                 },
                 "denied": {
                   "type": "array",
-                  "items": { "type": "string" },
+                  "items": {
+                    "type": "string"
+                  },
                   "default": [],
                   "description": "Denied license identifiers or substrings (e.g. GPL-3.0, AGPL)."
                 }
@@ -1915,7 +1922,12 @@
           "type": "object",
           "default": {
             "enabled": true,
-            "markers": ["TODO", "FIXME", "HACK", "XXX"]
+            "markers": [
+              "TODO",
+              "FIXME",
+              "HACK",
+              "XXX"
+            ]
           },
           "markdownDescription": "**F-036** - Surface unresolved TODO, FIXME, HACK, and XXX markers in added lines as review findings.",
           "properties": {
@@ -1926,8 +1938,15 @@
             },
             "markers": {
               "type": "array",
-              "items": { "type": "string" },
-              "default": ["TODO", "FIXME", "HACK", "XXX"],
+              "items": {
+                "type": "string"
+              },
+              "default": [
+                "TODO",
+                "FIXME",
+                "HACK",
+                "XXX"
+              ],
               "description": "Marker words to detect. Matching is case-sensitive."
             }
           }
@@ -1975,7 +1994,9 @@
             "commands": {
               "type": "array",
               "default": [],
-              "items": { "type": "string" },
+              "items": {
+                "type": "string"
+              },
               "description": "Shell commands to run after a fix. Leave empty to auto-detect package scripts."
             },
             "timeoutMs": {
