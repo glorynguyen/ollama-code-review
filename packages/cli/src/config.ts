@@ -128,5 +128,3 @@ export const PROFILE_PROMPTS: Record<string, string> = {
   'nist-csf':
     'Audit against NIST Cybersecurity Framework 2.0. Cite CSF functions and subcategories (e.g. PR.AC-1) for every finding.',
 };
-
-

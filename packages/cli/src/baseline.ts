@@ -104,4 +104,3 @@ export function baselineFindings(baseline: BaselineFile): CliFinding[] {
     file: entry.file,
   }));
 }
-

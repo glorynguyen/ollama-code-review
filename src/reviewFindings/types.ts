@@ -124,4 +124,3 @@ export interface ValidatedStructuredReviewFinding extends StructuredReviewFindin
 export interface ValidatedStructuredReviewResult extends Omit<StructuredReviewResult, 'findings'> {
 	findings: ValidatedStructuredReviewFinding[];
 }
-

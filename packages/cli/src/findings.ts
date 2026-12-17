@@ -355,5 +355,3 @@ export function countFindings(findings: readonly CliFinding[]): Record<Severity,
   for (const finding of findings) { counts[finding.severity]++; }
   return counts;
 }
-
-

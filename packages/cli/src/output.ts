@@ -284,4 +284,3 @@ export function toGitLabCodeQuality(findings: readonly CliFinding[]): object[] {
     },
   }));
 }
-

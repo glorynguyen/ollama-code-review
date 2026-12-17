@@ -14,4 +14,3 @@ export interface CommandContext {
 	getLifecycleStoragePath(): string | undefined;
 	showScoreStatusBar(score: number): void;
 }
-

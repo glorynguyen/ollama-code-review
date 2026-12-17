@@ -55,4 +55,3 @@ export type {
 	LifecycleRecord,
 	SuppressionReason,
 } from './lifecycle';
-
