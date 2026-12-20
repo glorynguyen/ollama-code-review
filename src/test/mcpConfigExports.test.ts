@@ -44,7 +44,9 @@ suite('MCP Config Export Test Suite', () => {
 			['mcp.enabled', true],
 			['mcp.port', 19840],
 			['mcp.autoKillPortConflicts', true],
-			['mcp.allowedOrigins', ['chrome-extension://*']],
+			['mcp.allowedOrigins', ['chrome-extension://test-extension']],
+			['mcp.allowWriteTools', false],
+			['mcp.allowExternalRepositories', false],
 			['mcp.authToken', 'secret'],
 			['mcp.semble.pythonPath', '/venv/bin/python'],
 		]);

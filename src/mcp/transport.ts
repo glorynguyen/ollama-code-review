@@ -44,9 +44,6 @@ function resolveAllowedOrigin(originHeader: string | undefined): string | null {
 		if (rule === originHeader) {
 			return originHeader;
 		}
-		if (rule === 'chrome-extension://*' && originHeader.startsWith('chrome-extension://')) {
-			return originHeader;
-		}
 	}
 
 	return null;
@@ -66,15 +63,25 @@ function applyCorsHeaders(req: http.IncomingMessage, res: http.ServerResponse): 
 	);
 	res.setHeader('Access-Control-Expose-Headers', 'mcp-session-id');
 
-	if (req.headers['access-control-request-private-network'] === 'true') {
+	if (allowedOrigin && req.headers['access-control-request-private-network'] === 'true') {
 		res.setHeader('Access-Control-Allow-Private-Network', 'true');
 	}
 }
 
-function isRequestAuthorized(req: http.IncomingMessage): boolean {
-	const expectedToken = mcpBridge.getMcpAuthToken();
-	if (!expectedToken) {
+async function isRequestAuthorized(req: http.IncomingMessage): Promise<boolean> {
+	const origin = req.headers.origin;
+	if (origin && !resolveAllowedOrigin(origin)) {
+		return false;
+	}
+
+	const writeEnabled = mcpBridge.getConfig().get<boolean>('mcp.allowWriteTools', false);
+	if (!writeEnabled && !origin) {
 		return true;
+	}
+
+	const expectedToken = await mcpBridge.getMcpAuthToken();
+	if (!expectedToken) {
+		return false;
 	}
 
 	const providedToken = req.headers['x-ocr-mcp-token'];
@@ -91,42 +98,45 @@ function isRequestAuthorized(req: http.IncomingMessage): boolean {
  */
 export function createHttpServer(handleMcpRequest: McpRequestHandler): http.Server {
 	const server = http.createServer((req, res) => {
-		const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-		const pathname = url.pathname;
+		void (async () => {
+			const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+			const pathname = url.pathname;
 
-		applyCorsHeaders(req, res);
+			applyCorsHeaders(req, res);
 
-		if (req.method === 'OPTIONS') {
-			res.writeHead(204);
-			res.end();
-			return;
-		}
-
-		if (req.method === 'GET' && pathname === '/health') {
-			res.writeHead(200, { 'Content-Type': 'application/json' });
-			res.end(JSON.stringify({ status: 'ok', server: 'ollama-code-review-mcp' }));
-			return;
-		}
-
-		// Route all /mcp traffic — each request gets a fresh transport + server
-		if (pathname === '/mcp') {
-			if (!isRequestAuthorized(req)) {
-				res.writeHead(401, { 'Content-Type': 'application/json' });
-				res.end(JSON.stringify({ error: 'Unauthorized' }));
+			if (req.method === 'OPTIONS') {
+				res.writeHead(204);
+				res.end();
 				return;
 			}
 
-			handleMcpRequest(req, res).catch((err) => {
-				if (!res.headersSent) {
-					res.writeHead(500, { 'Content-Type': 'application/json' });
-					res.end(JSON.stringify({ error: String(err) }));
-				}
-			});
-			return;
-		}
+			if (req.method === 'GET' && pathname === '/health') {
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({ status: 'ok', server: 'ollama-code-review-mcp' }));
+				return;
+			}
 
-		res.writeHead(404, { 'Content-Type': 'application/json' });
-		res.end(JSON.stringify({ error: 'Not found' }));
+			if (pathname === '/mcp') {
+				if (!await isRequestAuthorized(req)) {
+					res.writeHead(401, { 'Content-Type': 'application/json' });
+					res.end(JSON.stringify({ error: 'Unauthorized' }));
+					return;
+				}
+
+				await handleMcpRequest(req, res);
+				return;
+			}
+
+			res.writeHead(404, { 'Content-Type': 'application/json' });
+			res.end(JSON.stringify({ error: 'Not found' }));
+		})().catch((err) => {
+			if (!res.headersSent) {
+				res.writeHead(500, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({ error: String(err) }));
+			} else {
+				res.end();
+			}
+		});
 	});
 
 	return server;

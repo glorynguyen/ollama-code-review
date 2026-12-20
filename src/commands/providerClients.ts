@@ -6,6 +6,7 @@ import { getOllamaModel, extractToolCalls, generateToolCallId } from '../utils';
 import { outputChannel } from './index';
 import type { ChatMessage, ToolCall } from '../chat/types';
 import type { McpTool } from '../mcp/mcpClientManager';
+import { getCredential } from '../credentials';
 
 export async function chatWithClaude(
 	messages: ChatMessage[],
@@ -17,7 +18,7 @@ export async function chatWithClaude(
 	} = {}
 ): Promise<{ content: string; tool_calls?: ToolCall[] }> {
 	const model = getOllamaModel(config);
-	const apiKey = config.get<string>('claudeApiKey', '');
+	const apiKey = await getCredential('claudeApiKey', config);
 	const temperature = config.get<number>('temperature', 0);
 
 	if (!apiKey) {
@@ -358,7 +359,7 @@ function getGlmModelName(model: string): string {
  */
 export async function callClaudeAPI(prompt: string, config: vscode.WorkspaceConfiguration, captureMetrics = false): Promise<string> {
 	const model = getOllamaModel(config);
-	const apiKey = config.get<string>('claudeApiKey', '');
+	const apiKey = await getCredential('claudeApiKey', config);
 	const temperature = config.get<number>('temperature', 0);
 
 	if (!apiKey) {
@@ -415,7 +416,7 @@ export async function callClaudeAPI(prompt: string, config: vscode.WorkspaceConf
  */
 export async function callGlmAPI(prompt: string, config: vscode.WorkspaceConfiguration, captureMetrics = false): Promise<string> {
 	const model = getOllamaModel(config);
-	const apiKey = config.get<string>('glmApiKey', '');
+	const apiKey = await getCredential('glmApiKey', config);
 	const temperature = config.get<number>('temperature', 0);
 
 	if (!apiKey) {
@@ -475,7 +476,7 @@ export async function callGlmAPI(prompt: string, config: vscode.WorkspaceConfigu
  * Returns both the response content and performance metrics
  */
 export async function callHuggingFaceAPI(prompt: string, config: vscode.WorkspaceConfiguration, captureMetrics = false): Promise<string> {
-	const apiKey = config.get<string>('hfApiKey', '');
+	const apiKey = await getCredential('hfApiKey', config);
 	const hfModel = config.get<string>('hfModel', 'Qwen/Qwen2.5-Coder-7B-Instruct');
 	const temperature = config.get<number>('temperature', 0);
 
@@ -592,7 +593,7 @@ export async function callHuggingFaceAPI(prompt: string, config: vscode.Workspac
  */
 export async function callGeminiAPI(prompt: string, config: vscode.WorkspaceConfiguration, captureMetrics = false): Promise<string> {
 	const model = getOllamaModel(config);
-	const apiKey = config.get<string>('geminiApiKey', '');
+	const apiKey = await getCredential('geminiApiKey', config);
 	const temperature = config.get<number>('temperature', 0);
 
 	if (!apiKey) {
@@ -702,7 +703,7 @@ export async function callGeminiAPI(prompt: string, config: vscode.WorkspaceConf
  */
 export async function callMistralAPI(prompt: string, config: vscode.WorkspaceConfiguration, captureMetrics = false): Promise<string> {
 	const model = getOllamaModel(config);
-	const apiKey = config.get<string>('mistralApiKey', '');
+	const apiKey = await getCredential('mistralApiKey', config);
 	const temperature = config.get<number>('temperature', 0);
 
 	if (!apiKey) {
@@ -791,7 +792,7 @@ export async function callMistralAPI(prompt: string, config: vscode.WorkspaceCon
  */
 export async function callMiniMaxAPI(prompt: string, config: vscode.WorkspaceConfiguration, captureMetrics = false): Promise<string> {
 	const model = getOllamaModel(config);
-	const apiKey = config.get<string>('minimaxApiKey', '');
+	const apiKey = await getCredential('minimaxApiKey', config);
 	const temperature = config.get<number>('temperature', 0);
 
 	if (!apiKey) {
@@ -889,7 +890,7 @@ export async function chatWithOpenAICompatible(
 	} = {}
 ): Promise<{ content: string; tool_calls?: ToolCall[] }> {
 	const endpoint = config.get<string>('openaiCompatible.endpoint', 'http://localhost:1234/v1');
-	const apiKey = config.get<string>('openaiCompatible.apiKey', '');
+	const apiKey = await getCredential('openaiCompatible.apiKey', config);
 	const model = config.get<string>('openaiCompatible.model', '');
 	const temperature = config.get<number>('temperature', 0);
 
@@ -1053,7 +1054,7 @@ export async function chatWithOpenAICompatible(
  */
 export async function callOpenAICompatibleAPI(prompt: string, config: vscode.WorkspaceConfiguration, captureMetrics = false): Promise<string> {
 	const endpoint = config.get<string>('openaiCompatible.endpoint', 'http://localhost:1234/v1');
-	const apiKey = config.get<string>('openaiCompatible.apiKey', '');
+	const apiKey = await getCredential('openaiCompatible.apiKey', config);
 	const model = config.get<string>('openaiCompatible.model', '');
 	const temperature = config.get<number>('temperature', 0);
 
@@ -1163,7 +1164,7 @@ export async function callOpenAICompatibleAPI(prompt: string, config: vscode.Wor
 
 export async function callV0API(prompt: string, config: vscode.WorkspaceConfiguration, captureMetrics = false): Promise<string> {
 	const model = getOllamaModel(config);
-	const apiKey = config.get<string>('v0ApiKey', '');
+	const apiKey = await getCredential('v0ApiKey', config);
 
 	if (!apiKey) {
 		throw new Error('v0 API key is not configured. Please set it in Settings > Ollama Code Review > V0 Api Key');
@@ -1390,7 +1391,7 @@ export async function streamClaudeAPI(
 	onChunk: (text: string) => void,
 ): Promise<string> {
 	const model = getOllamaModel(config);
-	const apiKey = config.get<string>('claudeApiKey', '');
+	const apiKey = await getCredential('claudeApiKey', config);
 	const temperature = config.get<number>('temperature', 0);
 
 	if (!apiKey) {
@@ -1493,7 +1494,7 @@ export async function streamOpenAICompatibleAPI(
 	onChunk: (text: string) => void,
 ): Promise<string> {
 	const endpoint = config.get<string>('openaiCompatible.endpoint', 'http://localhost:1234/v1');
-	const apiKey = config.get<string>('openaiCompatible.apiKey', '');
+	const apiKey = await getCredential('openaiCompatible.apiKey', config);
 	const model = config.get<string>('openaiCompatible.model', '');
 	const temperature = config.get<number>('temperature', 0);
 

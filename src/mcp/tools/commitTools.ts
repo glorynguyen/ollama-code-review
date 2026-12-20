@@ -18,15 +18,20 @@ async function buildCommitPromptBundle(diff: string, draftMessage: string) {
 		diff: effectiveDiff,
 		draftMessage,
 	});
+	const allowSetCommitMessage = mcpBridge.getConfig().get<boolean>('mcp.allowWriteTools', false);
 
 	return {
 		draftMessage,
 		diffText: effectiveDiff,
-		promptText: promptText + MCP_COMMIT_HINT,
+		promptText: allowSetCommitMessage ? promptText + MCP_COMMIT_HINT : promptText,
 	};
 }
 
-export function registerCommitTools(server: McpServer): void {
+export interface CommitToolsOptions {
+	allowSetCommitMessage?: boolean;
+}
+
+export function registerCommitTools(server: McpServer, options: CommitToolsOptions = {}): void {
 
 	server.registerTool(
 		'get_commit_prompt',
@@ -93,6 +98,10 @@ export function registerCommitTools(server: McpServer): void {
 		},
 	);
 
+	if (!options.allowSetCommitMessage) {
+		return;
+	}
+
 	server.registerTool(
 		'set_commit_message',
 		{
@@ -103,6 +112,9 @@ export function registerCommitTools(server: McpServer): void {
 			},
 		},
 		async ({ commit_message, repository_path }) => {
+			if (!mcpBridge.getConfig().get<boolean>('mcp.allowWriteTools', false)) {
+				return { content: [{ type: 'text' as const, text: 'Error: MCP write tools are disabled.' }], isError: true };
+			}
 			const repoPath = repository_path || mcpBridge.getRepoPath();
 			const trimmedMessage = commit_message.trim();
 			if (!trimmedMessage) {

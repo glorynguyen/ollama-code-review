@@ -109,6 +109,11 @@ suite('MCP Semble Tools Test Suite', () => {
 	test('search_code can search an explicitly indexed repository outside the open workspace', async () => {
 		const { tools, server } = createServer();
 		const externalRoot = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ocr-mcp-external-repo-')));
+		const previousTestConfig = (globalThis as any).__vscodeTestConfig;
+		(globalThis as any).__vscodeTestConfig = {
+			...(previousTestConfig ?? {}),
+			'mcp.allowExternalRepositories': true,
+		};
 		const searchResults: SembleCodeSearchResult[] = [{
 			filePath: 'src/external.ts',
 			startLine: 1,
@@ -143,6 +148,24 @@ suite('MCP Semble Tools Test Suite', () => {
 			assert.strictEqual(searchedPath, externalRoot);
 			assert.strictEqual(body.repositoryPath, externalRoot);
 			assert.deepStrictEqual(body.results, searchResults);
+		} finally {
+			(globalThis as any).__vscodeTestConfig = previousTestConfig;
+			await fs.rm(externalRoot, { recursive: true, force: true });
+		}
+	});
+
+	test('index_codebase rejects repositories outside the workspace by default', async () => {
+		const { tools, server } = createServer();
+		const externalRoot = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ocr-mcp-external-default-')));
+
+		try {
+			registerSembleTools(server);
+			const result = await tools.get('index_codebase')!.handler({
+				repository_path: externalRoot,
+			});
+
+			assert.strictEqual(result.isError, true);
+			assert.match(result.content[0].text, /Access denied/);
 		} finally {
 			await fs.rm(externalRoot, { recursive: true, force: true });
 		}

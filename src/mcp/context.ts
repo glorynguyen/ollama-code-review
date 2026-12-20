@@ -1,6 +1,9 @@
 import * as vscode from 'vscode';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
+import * as fs from 'fs/promises';
+import { getCredential } from '../credentials';
+import { resolveAndValidatePath } from '../utils/pathValidation';
 
 const execFileAsync = promisify(execFile);
 
@@ -40,11 +43,13 @@ export class McpExtensionBridge {
 	}
 
 	getMcpAllowedOrigins(): string[] {
-		return this.getConfig().get<string[]>('mcp.allowedOrigins', ['chrome-extension://*']);
+		return this.getConfig()
+			.get<string[]>('mcp.allowedOrigins', [])
+			.filter(origin => origin.length > 0 && !origin.includes('*'));
 	}
 
-	getMcpAuthToken(): string {
-		return this.getConfig().get<string>('mcp.authToken', '').trim();
+	async getMcpAuthToken(): Promise<string> {
+		return getCredential('mcp.authToken', this.getConfig());
 	}
 
 	getRepoPath(): string {
@@ -63,9 +68,24 @@ export class McpExtensionBridge {
 		return folders.map(f => f.uri.fsPath);
 	}
 
-	runGit(repoPath: string, args: string[]): Promise<string> {
+	async resolveRepositoryPath(repoPath?: string): Promise<string> {
+		const roots = this.getWorkspaceRoots();
+		const targetPath = repoPath || roots[0];
+		const validation = await resolveAndValidatePath(targetPath, roots);
+		if (!validation.valid) {
+			throw new Error(validation.error);
+		}
+		const stats = await fs.stat(validation.resolvedPath);
+		if (!stats.isDirectory()) {
+			throw new Error(`Repository path must be a directory: ${targetPath}`);
+		}
+		return validation.resolvedPath;
+	}
+
+	async runGit(repoPath: string, args: string[]): Promise<string> {
+		const cwd = await this.resolveRepositoryPath(repoPath);
 		return execFileAsync('git', args, {
-			cwd: repoPath,
+			cwd,
 			maxBuffer: 10 * 1024 * 1024,
 		}).then(({ stdout }) => stdout);
 	}
@@ -79,6 +99,7 @@ export class McpExtensionBridge {
 	}
 
 	async setCommitMessage(repoPath: string, commitMessage: string): Promise<void> {
+		const resolvedRepoPath = await this.resolveRepositoryPath(repoPath);
 		const gitExtension = vscode.extensions.getExtension('vscode.git')?.exports;
 		if (!gitExtension) {
 			throw new Error('Git extension not found. Please ensure it is enabled.');
@@ -88,7 +109,7 @@ export class McpExtensionBridge {
 		
 		// Normalize paths for robust matching (handles casing and trailing slashes)
 		const normalize = (p: string) => p.replace(/[\\/]+$/, '').toLowerCase();
-		const target = normalize(repoPath);
+		const target = normalize(resolvedRepoPath);
 
 		const repo = gitApi?.repositories?.find((candidate: { rootUri?: { fsPath?: string }; }) => {
 			const candidatePath = candidate.rootUri?.fsPath;

@@ -45,12 +45,15 @@ npm run build --prefix chrome-extension
 
 ## Required VS Code settings
 
-- Enable `ollama-code-review.mcp.enabled`
-- Optionally set `ollama-code-review.mcp.authToken`
-- If you set a token, enter the same token in the browser overlay
+- Enable `ollama-code-review.mcp.enabled`.
+- Copy the extension ID from `chrome://extensions` and add its exact origin, `chrome-extension://<extension-id>`, to `ollama-code-review.mcp.allowedOrigins`. Wildcard origins are not accepted.
+- Run **Ollama Code Review: Configure MCP Security (Auth Token)** and enter the same token in the browser overlay. Browser requests require this token.
+- MCP is read-only by default. File writes, deletes, and `set_commit_message` require `ollama-code-review.mcp.allowWriteTools: true` and a token.
+
+The MCP token and Slack webhook are kept in `chrome.storage.session` and are removed from legacy local storage after migration. They last for the current browser session.
 
 ## Notes
 
-- The current browser extension uses `get_workspace_repos` and `get_branch_diff`
-- The repository must already be open in VS Code
-- The local repository should already have the relevant refs fetched
+- The current browser extension uses `get_workspace_repos` and `get_branch_diff`.
+- The repository must already be open in VS Code.
+- The local repository should already have the relevant refs fetched.

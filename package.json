@@ -30,7 +30,8 @@
     "onView:ai-review.chat-sidebar",
     "onView:ai-review.coverage",
     "onView:ai-review.code-health",
-    "onCommand:ai-review.focusChat"
+    "onCommand:ai-review.focusChat",
+    "onCommand:ollama-code-review.configureMcpSecurity"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -450,6 +451,12 @@
         "title": "Toggle MCP Server for Claude Code",
         "category": "Ollama Code Review",
         "icon": "$(plug)"
+      },
+      {
+        "command": "ollama-code-review.configureMcpSecurity",
+        "title": "Configure MCP Security (Auth Token)",
+        "category": "Ollama Code Review",
+        "icon": "$(lock)"
       },
       {
         "command": "ollama-code-review.openSetupGuide",
@@ -1872,15 +1879,23 @@
           "items": {
             "type": "string"
           },
-          "default": [
-            "chrome-extension://*"
-          ],
-          "markdownDescription": "Allowed browser origins for the built-in MCP server. Use exact origins such as `chrome-extension://<extension-id>` or the wildcard `chrome-extension://*` for local development."
+          "default": [],
+          "markdownDescription": "Exact browser origins allowed to call the built-in MCP server, for example `chrome-extension://<extension-id>`. Wildcards are not accepted. Browser requests also require `mcp.authToken`."
         },
         "ollama-code-review.mcp.authToken": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Optional shared secret required by browser clients. When set, requests to the MCP server must include the `X-OCR-MCP-Token` header."
+          "markdownDescription": "Legacy fallback for the MCP shared secret. New values are stored in VS Code SecretStorage through the MCP security command. Browser requests and write-enabled servers require the `X-OCR-MCP-Token` header."
+        },
+        "ollama-code-review.mcp.allowWriteTools": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Allow MCP file write/delete tools and `set_commit_message`. Requires `mcp.authToken`; remains read-only when disabled."
+        },
+        "ollama-code-review.mcp.allowExternalRepositories": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Allow Semble to index and search repositories outside the open VS Code workspace. Workspace repositories are always allowed."
         },
         "ollama-code-review.mcp.semble.pythonPath": {
           "type": "string",

@@ -3,6 +3,10 @@ import type { PageContext } from './types';
 const BUTTON_ID = 'ocr-browser-review-button';
 const IFRAME_ID = 'ocr-browser-review-frame';
 
+function extensionOrigin(): string {
+	return new URL(chrome.runtime.getURL('')).origin;
+}
+
 if (isPullRequestPage()) {
 	injectReviewButton();
 	window.addEventListener('message', handleOverlayMessage);
@@ -94,18 +98,19 @@ function postPageContext(iframe: HTMLIFrameElement): void {
 	iframe.contentWindow?.postMessage({
 		type: 'OCR_PAGE_CONTEXT',
 		payload: getPageContext(),
-	}, '*');
+	}, extensionOrigin());
 }
 
 function handleOverlayMessage(event: MessageEvent): void {
+	const iframe = document.getElementById(IFRAME_ID) as HTMLIFrameElement | null;
+	if (!iframe || event.source !== iframe.contentWindow || event.origin !== extensionOrigin()) {
+		return;
+	}
 	if (event.data?.type !== 'OCR_CLOSE_OVERLAY') {
 		return;
 	}
 
-	const iframe = document.getElementById(IFRAME_ID) as HTMLIFrameElement | null;
-	if (iframe) {
-		iframe.style.display = 'none';
-	}
+	iframe.style.display = 'none';
 }
 
 function getPageContext(): PageContext {

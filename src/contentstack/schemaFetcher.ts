@@ -11,6 +11,7 @@
 import * as vscode from 'vscode';
 import axios from 'axios';
 import type { ContentTypeSchema, ContentstackConfig, ContentstackSchemaExport } from './types';
+import { getCredential } from '../credentials';
 
 // ---------------------------------------------------------------------------
 // Defaults
@@ -33,14 +34,14 @@ let _cachedWorkspaceRoot: string | undefined = undefined;
 // ---------------------------------------------------------------------------
 
 /** Read Contentstack validation settings from VS Code configuration. */
-export function getContentstackConfig(): ContentstackConfig {
+export async function getContentstackConfig(): Promise<ContentstackConfig> {
 	const config = vscode.workspace.getConfiguration('ollama-code-review');
 	const cs = config.get<Partial<ContentstackConfig>>('contentstack', {});
 	return {
 		enabled: cs.enabled ?? false,
 		schemaSource: cs.schemaSource ?? 'local',
-		apiKey: cs.apiKey ?? '',
-		managementToken: cs.managementToken ?? '',
+		apiKey: await getCredential('contentstack.apiKey', config),
+		managementToken: await getCredential('contentstack.managementToken', config),
 		apiHost: cs.apiHost ?? DEFAULT_API_HOST,
 		localSchemaPath: cs.localSchemaPath ?? DEFAULT_LOCAL_PATH,
 		maxContentTypes: cs.maxContentTypes ?? DEFAULT_MAX_CONTENT_TYPES,
@@ -80,7 +81,7 @@ export async function loadContentstackSchemas(
 		return _cachedSchemas;
 	}
 
-	const csConfig = getContentstackConfig();
+	const csConfig = await getContentstackConfig();
 
 	if (!csConfig.enabled) {
 		_cachedSchemas = null;

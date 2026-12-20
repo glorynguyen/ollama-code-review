@@ -73,7 +73,9 @@ function createConfiguration() {
         ['diffFilter', {}],
         ['cache', {}],
         ['coverage', {}],
-        ['mcp.allowedOrigins', ['chrome-extension://*']],
+        ['mcp.allowedOrigins', []],
+        ['mcp.allowWriteTools', false],
+        ['mcp.allowExternalRepositories', false],
         ['mcp.authToken', ''],
         ['mcp.port', 19840],
         ['mcp.enabled', true],
@@ -93,6 +95,11 @@ function createConfiguration() {
 }
 
 const vscodeMock = {
+    ConfigurationTarget: {
+        Global: 1,
+        Workspace: 2,
+        WorkspaceFolder: 3,
+    },
     Uri,
     ThemeIcon,
     ThemeColor,

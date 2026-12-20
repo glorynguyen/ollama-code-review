@@ -1,6 +1,6 @@
 # Settings Reference
 
-All settings are prefixed with `ollama-code-review.*`.
+All settings are prefixed with `ollama-code-review.*`. API keys, tokens, app passwords, and webhook URLs are stored in VS Code SecretStorage when configured through the extension; legacy settings remain only as a migration fallback.
 
 | Setting | Description | Default |
 |---------|-------------|---------|
@@ -27,8 +27,10 @@ All settings are prefixed with `ollama-code-review.*`.
 | `mcp.enabled` | Enable built-in MCP server | `false` |
 | `mcp.port` | Port for the built-in MCP server | `19840` |
 | `mcp.autoKillPortConflicts` | Automatically kill processes using the MCP port | `false` |
-| `mcp.allowedOrigins` | Allowed origins for browser MCP clients | `["chrome-extension://*"]` |
-| `mcp.authToken` | Security token for browser MCP clients | `""` |
+| `mcp.allowedOrigins` | Exact origins allowed for browser MCP clients; no wildcards | `[]` |
+| `mcp.authToken` | Legacy fallback for the MCP token; new tokens use SecretStorage | `""` |
+| `mcp.allowWriteTools` | Allow MCP file writes and commit-message updates; requires a token | `false` |
+| `mcp.allowExternalRepositories` | Allow Semble repositories outside the workspace | `false` |
 | `mcp.semble.pythonPath` | Python executable for Semble-backed MCP code search. Leave empty to use `python3` on macOS/Linux or `python` on Windows. | `""` |
 | `mcp.externalServers` | Configuration for connecting to external MCP servers | `{}` |
 | `autoReview.enabled` | Enable background review on file save | `false` |

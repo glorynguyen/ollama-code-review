@@ -21,6 +21,9 @@ export function registerFileTools(server: McpServer): void {
 			},
 		},
 		async ({ file_path, content }) => {
+			if (!mcpBridge.getConfig().get<boolean>('mcp.allowWriteTools', false)) {
+				return { content: [{ type: 'text' as const, text: 'Error: MCP write tools are disabled.' }], isError: true };
+			}
 			mcpBridge.log(`write_file: path=${file_path}`);
 
 			try {
@@ -61,6 +64,9 @@ export function registerFileTools(server: McpServer): void {
 			},
 		},
 		async ({ file_path, content }) => {
+			if (!mcpBridge.getConfig().get<boolean>('mcp.allowWriteTools', false)) {
+				return { content: [{ type: 'text' as const, text: 'Error: MCP write tools are disabled.' }], isError: true };
+			}
 			mcpBridge.log(`update_file: path=${file_path}`);
 
 			try {
@@ -114,6 +120,9 @@ export function registerFileTools(server: McpServer): void {
 			},
 		},
 		async ({ file_path }) => {
+			if (!mcpBridge.getConfig().get<boolean>('mcp.allowWriteTools', false)) {
+				return { content: [{ type: 'text' as const, text: 'Error: MCP write tools are disabled.' }], isError: true };
+			}
 			mcpBridge.log(`delete_file: path=${file_path}`);
 
 			try {

@@ -527,7 +527,9 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 - **Optional**: Disabled by default. Enable it with `ollama-code-review.mcp.enabled` or run `Ollama Code Review: Toggle MCP Server for Claude Code`.
 - **Local only**: The server listens on `127.0.0.1` and defaults to port `19840`.
 - **Port conflict handling**: Optionally enable `ollama-code-review.mcp.autoKillPortConflicts` to terminate an existing local listener on the configured MCP port before starting the server.
-- **Browser clients supported**: You can allow a companion Chrome extension by configuring `ollama-code-review.mcp.allowedOrigins` and optionally protecting requests with `ollama-code-review.mcp.authToken`.
+- **Read-only by default**: File write/delete tools and `set_commit_message` are not registered unless `ollama-code-review.mcp.allowWriteTools` is explicitly enabled.
+- **Browser clients require exact origins and a token**: Configure `ollama-code-review.mcp.allowedOrigins` with `chrome-extension://<extension-id>` (no wildcards), then run `Ollama Code Review: Configure MCP Security (Auth Token)`. Write-enabled servers require a token for every request.
+- **Repository boundaries**: Git and file tools only access the open workspace. Semble external repositories require `ollama-code-review.mcp.allowExternalRepositories: true`.
 - **No AI calls in MCP tools**: Current MCP tools return raw data and assembled prompts/resources only. They do not directly invoke Ollama or any cloud provider.
 - **Works alongside normal extension usage**: If MCP is disabled, the extension continues to work normally with the configured model/provider.
 
@@ -1479,20 +1481,21 @@ The **OCR Browser Review** extension is a companion Chrome extension that allows
 2. **Load in Chrome**:
    - Open `chrome://extensions` and enable **Developer mode**.
    - Click **Load unpacked** and select the `chrome-extension/` folder in this repository.
-3. **Configure VS Code**:
+3. **Configure VS Code and Chrome**:
    - Enable `ollama-code-review.mcp.enabled` in VS Code settings.
-   - (Optional) Set `ollama-code-review.mcp.authToken` for extra security.
+   - Copy the Chrome extension ID from `chrome://extensions` and add `chrome-extension://<extension-id>` to `ollama-code-review.mcp.allowedOrigins`. Wildcards are not accepted.
+   - Run **Ollama Code Review: Configure MCP Security (Auth Token)** and enter the same token in the browser overlay. The token is stored in VS Code SecretStorage and Chrome session storage.
 4. **Use**:
    - Navigate to any GitHub PR or GitLab MR.
    - Click the **Review with AI** button that appears on the page.
 
-> **Note**: The browser extension requires the corresponding repository to be open in VS Code to fetch the necessary context via the MCP server.
+> **Note**: The browser extension requires the corresponding repository to be open in VS Code to fetch the necessary context via the MCP server. MCP is read-only by default; write tools require explicit opt-in and authentication.
 
 ---
 
 ## Extension Settings
 
-This extension contributes the following settings to your VS Code `settings.json`:
+This extension contributes the following settings to your VS Code `settings.json`. API keys, tokens, app passwords, and webhook URLs are stored in VS Code SecretStorage when configured through the extension; legacy settings are only a migration fallback.
 
 * `ollama-code-review.model`: Supports local Ollama models, cloud models (`gemma4:31b-cloud`, `qwen3-coder:480b-cloud`, `glm-4.7:cloud`), Claude models (`claude-sonnet-4-20250514`, `claude-opus-4-20250514`, `claude-3-7-sonnet-20250219`), Gemini models (`gemini-2.5-flash`, `gemini-2.5-pro`), Mistral models (`mistral-large-latest`, `mistral-small-latest`, `codestral-latest`), MiniMax models (`MiniMax-M2.5`), GLM models (`glm-4.7-flash`), Hugging Face (`huggingface`), any OpenAI-compatible server (`openai-compatible`), or `custom`.
 * `ollama-code-review.customModel`: Specify your own model name if you select "custom" in the model setting.
@@ -1608,12 +1611,18 @@ This extension contributes the following settings to your VS Code `settings.json
 * `ollama-code-review.mcp.autoKillPortConflicts`: When enabled, the extension tries to terminate the existing local process using the configured MCP port before starting its own MCP server.
     * **Type**: `boolean`
     * **Default**: `false`
-* `ollama-code-review.mcp.allowedOrigins`: Allowed browser origins for the built-in MCP server.
+* `ollama-code-review.mcp.allowedOrigins`: Exact browser origins allowed for the built-in MCP server; wildcards are rejected.
     * **Type**: `array`
-    * **Default**: `["chrome-extension://*"]`
-* `ollama-code-review.mcp.authToken`: Optional shared secret that browser MCP clients must send in the `X-OCR-MCP-Token` header.
+    * **Default**: `[]`
+* `ollama-code-review.mcp.authToken`: Legacy fallback for the MCP shared secret. Use **Configure MCP Security** to store new tokens in SecretStorage. Browser clients must send it in the `X-OCR-MCP-Token` header.
     * **Type**: `string`
     * **Default**: `""`
+* `ollama-code-review.mcp.allowWriteTools`: Allow MCP file write/delete tools and `set_commit_message`; requires a token.
+    * **Type**: `boolean`
+    * **Default**: `false`
+* `ollama-code-review.mcp.allowExternalRepositories`: Allow Semble repositories outside the open workspace.
+    * **Type**: `boolean`
+    * **Default**: `false`
 * `ollama-code-review.contentstack`: Configure Contentstack Schema Validation (F-032). When enabled, validates Contentstack CMS field names in code against actual Content Type schemas and injects findings into the AI review prompt.
     * `enabled`: Enable Contentstack schema validation during reviews (default: `false`)
     * `schemaSource`: Where to load schemas — `local` (JSON export file) or `api` (Contentstack Management API) (default: `local`)

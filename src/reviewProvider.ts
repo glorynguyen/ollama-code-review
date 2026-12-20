@@ -5,6 +5,7 @@ import { getSkillsService } from './commands';
 import { PerformanceMetrics } from './extension';
 import { ChatSidebarProvider } from './chat/sidebarProvider';
 import { toModelLimitChatMessage } from './chat/modelErrorUtils';
+import { getCredential } from './credentials';
 import {
   renderValidatedReviewMarkdown,
   type ValidatedStructuredReviewResult,
@@ -305,7 +306,7 @@ export class OllamaReviewPanel {
 
     // Use Claude API if a Claude model is selected
     if (isClaudeModel(model)) {
-      const apiKey = config.get<string>('claudeApiKey', '');
+      const apiKey = await getCredential('claudeApiKey', config);
       if (!apiKey) {
         throw new Error('Claude API key is not configured. Please set it in Settings > Ollama Code Review > Claude Api Key');
       }
@@ -345,7 +346,7 @@ export class OllamaReviewPanel {
 
     // Use MiniMax API if a MiniMax model is selected
     if (isMiniMaxModel(model)) {
-      const apiKey = config.get<string>('minimaxApiKey', '');
+      const apiKey = await getCredential('minimaxApiKey', config);
       if (!apiKey) {
         throw new Error('MiniMax API key is not configured. Please set it in Settings > Ollama Code Review > Minimax Api Key');
       }
@@ -390,7 +391,7 @@ export class OllamaReviewPanel {
     // Use OpenAI-compatible API if selected
     if (isOpenAICompatibleModel(model)) {
       const endpoint = config.get<string>('openaiCompatible.endpoint', 'http://localhost:1234/v1');
-      const apiKey = config.get<string>('openaiCompatible.apiKey', '');
+      const apiKey = await getCredential('openaiCompatible.apiKey', config);
       const oaiModel = config.get<string>('openaiCompatible.model', '');
 
       if (!oaiModel) {
@@ -492,7 +493,7 @@ export class OllamaReviewPanel {
 
   private async _createGist(content: string) {
     const config = vscode.workspace.getConfiguration('ollama-code-review');
-    const token = config.get<string>('github.gistToken', '');
+    const token = await getCredential('github.gistToken', config);
     if (!token) {
       const action = await vscode.window.showErrorMessage(
         'GitHub token required to create a Gist. Set it in Settings > Ollama Code Review > GitHub Gist Token.',

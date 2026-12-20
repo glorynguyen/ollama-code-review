@@ -9,8 +9,8 @@ The extension includes a built-in MCP server that exposes its code review and co
 ### Key Capabilities
 - **Review Tools:** Trigger code reviews, explain changes, and generate summaries.
 - **Context Tools:** Resolve imports, find related tests, and search the codebase.
-- **File Tools:** Read, write, and list files within the current workspace.
-- **Commit Tools:** Generate and apply commit messages.
+- **File Tools:** Read files within the current workspace; write/delete tools require explicit opt-in.
+- **Commit Tools:** Generate commit prompts; applying a commit message requires explicit opt-in.
 - **Code Search Tools:** Index repositories, resolve the right indexed codebase, and search related code with Semble.
 
 ### Configuration
@@ -21,8 +21,10 @@ By default, the built-in server is disabled. You can enable it in your VS Code s
 | `ollama-code-review.mcp.enabled` | Enable the built-in MCP server | `false` |
 | `ollama-code-review.mcp.port` | The port the server listens on | `19840` |
 | `ollama-code-review.mcp.autoKillPortConflicts` | Automatically terminate other processes on the MCP port | `false` |
-| `ollama-code-review.mcp.allowedOrigins` | Allowed browser origins for companion extensions | `["chrome-extension://*"]` |
-| `ollama-code-review.mcp.authToken` | Optional secret token for browser client security | `""` |
+| `ollama-code-review.mcp.allowedOrigins` | Exact browser origins allowed for companion extensions; wildcards are rejected | `[]` |
+| `ollama-code-review.mcp.authToken` | Legacy fallback for the MCP token; use **Configure MCP Security** to store a new token in SecretStorage | `""` |
+| `ollama-code-review.mcp.allowWriteTools` | Allow file write/delete and `set_commit_message`; requires a token | `false` |
+| `ollama-code-review.mcp.allowExternalRepositories` | Allow Semble repositories outside the open workspace | `false` |
 | `ollama-code-review.mcp.semble.pythonPath` | Optional Python executable for Semble-backed MCP code search | `""` |
 
 ## Semble Code Search
@@ -120,7 +122,9 @@ The worker script itself is written under the extension's VS Code global storage
 
 ### Security Boundaries
 
-When `repository_path` is omitted, code search keeps the legacy behavior and uses the first open VS Code workspace folder. Explicit repository paths outside the current workspace are allowed only after they have been indexed and registered with `index_codebase`.
+When `repository_path` is omitted, code search uses the first open VS Code workspace folder. Repository paths are validated against the open workspace. Repositories outside the workspace require both prior indexing and explicit opt-in through `ollama-code-review.mcp.allowExternalRepositories`.
+
+The MCP server is read-only by default. Browser clients must use an exact origin in `mcp.allowedOrigins` and a token stored with **Ollama Code Review: Configure MCP Security (Auth Token)**. Write tools and `set_commit_message` are registered only when `mcp.allowWriteTools` is enabled; write-enabled servers require a token for every request.
 
 `find_related_code` can read a file range as the search seed, but only from the selected repository. External MCP clients should pass an explicit `repository_path` for parallel multi-repository workflows so one client's selection does not affect another client.
 
