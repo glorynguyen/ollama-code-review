@@ -1,3 +1,10 @@
+## [7.3.2](https://github.com/glorynguyen/ollama-code-review/compare/v7.3.1...v7.3.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **security:** harden credential and MCP handling ([e76d22b](https://github.com/glorynguyen/ollama-code-review/commit/e76d22b4b81f71a361e872d9896ab0c93a2b22a4))
+
 ## [7.3.1](https://github.com/glorynguyen/ollama-code-review/compare/v7.3.0...v7.3.1) (2026-12-17)
 
 
