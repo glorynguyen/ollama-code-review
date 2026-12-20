@@ -34,13 +34,24 @@ async function resolveWorkspaceRepositoryPath(repositoryPath?: string): Promise<
 	return ensureDirectory(validation.resolvedPath, targetPath);
 }
 
+function allowExternalRepositories(): boolean {
+	return mcpBridge.getConfig().get<boolean>('mcp.allowExternalRepositories', false);
+}
+
+async function resolveExternalRepositoryPath(repositoryPath: string): Promise<string> {
+	if (!allowExternalRepositories()) {
+		return resolveWorkspaceRepositoryPath(repositoryPath);
+	}
+	return ensureDirectory(path.resolve(repositoryPath), repositoryPath);
+}
+
 async function resolveIndexRepositoryPath(repositoryPath?: string): Promise<string> {
 	if (!repositoryPath) {
 		return resolveWorkspaceRepositoryPath();
 	}
 
 	if (path.isAbsolute(repositoryPath)) {
-		return ensureDirectory(repositoryPath, repositoryPath);
+		return resolveExternalRepositoryPath(repositoryPath);
 	}
 
 	const roots = getWorkspaceRootsSafe();
@@ -48,7 +59,27 @@ async function resolveIndexRepositoryPath(repositoryPath?: string): Promise<stri
 		return resolveWorkspaceRepositoryPath(repositoryPath);
 	}
 
+	if (allowExternalRepositories()) {
+		return ensureDirectory(path.resolve(repositoryPath), repositoryPath);
+	}
 	throw new Error('repository_path must be absolute when no VS Code workspace is open.');
+}
+
+async function resolveRegisteredRepositoryPath(repositoryPath: string): Promise<string | undefined> {
+	const registeredPath = await codeSearchRegistry.resolveRegisteredPath(repositoryPath);
+	if (!registeredPath) {
+		return undefined;
+	}
+	if (allowExternalRepositories()) {
+		return ensureDirectory(registeredPath, registeredPath);
+	}
+
+	const roots = getWorkspaceRootsSafe();
+	const validation = await resolveAndValidatePath(registeredPath, roots);
+	if (!validation.valid) {
+		throw new Error(`External repositories are disabled. Enable mcp.allowExternalRepositories to use ${registeredPath}.`);
+	}
+	return ensureDirectory(validation.resolvedPath, registeredPath);
 }
 
 async function resolveSearchRepositoryPath(repositoryPath?: string): Promise<string> {
@@ -56,18 +87,19 @@ async function resolveSearchRepositoryPath(repositoryPath?: string): Promise<str
 		return resolveWorkspaceRepositoryPath();
 	}
 
-	const registeredPath = await codeSearchRegistry.resolveRegisteredPath(repositoryPath);
-	if (!registeredPath) {
-		const roots = getWorkspaceRootsSafe();
-		if (roots.length > 0) {
-			const validation = await resolveAndValidatePath(repositoryPath, roots);
-			if (validation.valid) {
-				return ensureDirectory(validation.resolvedPath, repositoryPath);
-			}
-		}
-		throw new Error(`Repository is not indexed for code search: ${repositoryPath}. Run index_codebase first or choose a repository from list_indexed_codebases.`);
+	const registeredPath = await resolveRegisteredRepositoryPath(repositoryPath);
+	if (registeredPath) {
+		return registeredPath;
 	}
-	return registeredPath;
+
+	const roots = getWorkspaceRootsSafe();
+	if (roots.length > 0) {
+		const validation = await resolveAndValidatePath(repositoryPath, roots);
+		if (validation.valid) {
+			return ensureDirectory(validation.resolvedPath, repositoryPath);
+		}
+	}
+	throw new Error(`Repository is not indexed for code search: ${repositoryPath}. Run index_codebase first or choose a repository from list_indexed_codebases.`);
 }
 
 async function readSnippetFromFile(

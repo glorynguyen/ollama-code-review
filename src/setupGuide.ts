@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { storeCredential, type CredentialSetting } from './credentials';
 
 const SETUP_COMPLETE_KEY = 'ollamaSetupGuideCompleted';
 const OLLAMA_DEFAULT_BASE = 'http://localhost:11434';
@@ -30,7 +31,7 @@ interface WebviewMessage {
 interface CloudProviderSetup {
 	id: string;
 	configModel: string;
-	apiKeySetting: string;
+	apiKeySetting: CredentialSetting;
 	modelSetting?: string;
 	endpointSetting?: string;
 }
@@ -81,7 +82,7 @@ const CLOUD_PROVIDER_SETUP: Record<string, CloudProviderSetup> = {
 	},
 };
 
-async function configureCloudProvider(msg: CloudProviderSetupMessage): Promise<string> {
+async function configureCloudProvider(msg: CloudProviderSetupMessage, context: vscode.ExtensionContext): Promise<string> {
 	const provider = CLOUD_PROVIDER_SETUP[msg.provider];
 	const apiKey = msg.apiKey?.trim();
 	const selectedModel = msg.model?.trim();
@@ -100,7 +101,7 @@ async function configureCloudProvider(msg: CloudProviderSetupMessage): Promise<s
 	}
 
 	await config.update('model', model, vscode.ConfigurationTarget.Global);
-	await config.update(provider.apiKeySetting, apiKey, vscode.ConfigurationTarget.Global);
+	await storeCredential(context, provider.apiKeySetting, apiKey);
 
 	if (provider.modelSetting) {
 		const providerModel = provider.id === 'openaiCompatible' ? msg.openaiModel?.trim() : selectedModel;
@@ -276,7 +277,7 @@ function showSetupGuidePanel(context: vscode.ExtensionContext, initialMode: 'loc
 				}
 				case 'configureCloudProvider': {
 					try {
-						const model = await configureCloudProvider(msg as CloudProviderSetupMessage);
+						const model = await configureCloudProvider(msg as CloudProviderSetupMessage, context);
 						panel.webview.postMessage({
 							command: 'cloudConfigured',
 							model,

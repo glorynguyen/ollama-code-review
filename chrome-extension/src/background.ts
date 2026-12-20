@@ -1,19 +1,19 @@
 import { McpClient } from './mcpClient';
 import type { BackgroundMessage, WorkspaceRepo } from './types';
+import { getChromeSecret, setChromeSecret } from './secrets';
 
 const mcpClient = new McpClient('http://127.0.0.1:19840/mcp');
 
 chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendResponse) => {
 	void (async () => {
 		if (message.type === 'SET_MCP_TOKEN') {
-			await chrome.storage.local.set({ mcpToken: message.payload.token });
+			await setChromeSecret('mcpToken', message.payload.token);
 			sendResponse({ ok: true });
 			return;
 		}
 
 		if (message.type === 'FETCH_PR_DIFF') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 			await mcpClient.initialize();
 
 			const repos = await mcpClient.getWorkspaceRepos();
@@ -49,8 +49,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'FETCH_STAGED_DIFF') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 			await mcpClient.initialize();
 
 			const repos = await mcpClient.getWorkspaceRepos();
@@ -84,8 +83,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'FETCH_STAGED_REVIEW_BUNDLE') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 			await mcpClient.initialize();
 
 			const repos = await mcpClient.getWorkspaceRepos();
@@ -120,8 +118,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'FETCH_BRANCH_DIFF') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 			await mcpClient.initialize();
 
 			const repos = await mcpClient.getWorkspaceRepos();
@@ -157,8 +154,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'FETCH_BRANCH_REVIEW_BUNDLE') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 			await mcpClient.initialize();
 
 			const repos = await mcpClient.getWorkspaceRepos();
@@ -197,8 +193,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'FETCH_REPO_DEFAULTS') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 			await mcpClient.initialize();
 
 			const repos = await mcpClient.getWorkspaceRepos();
@@ -232,8 +227,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'SCORE_REVIEW') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 			await mcpClient.initialize();
 
 			const scoreResult = await mcpClient.callTool('score_review', {
@@ -251,8 +245,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'FETCH_COMMIT_PROMPT') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 			await mcpClient.initialize();
 
 			const repos = await mcpClient.getWorkspaceRepos();
@@ -296,8 +289,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'APPLY_COMMIT_MESSAGE') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 			await mcpClient.initialize();
 
 			const repos = await mcpClient.getWorkspaceRepos();
@@ -333,8 +325,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'TEST_MCP_CONNECTION') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 
 			const healthResponse = await fetch('http://127.0.0.1:19840/health');
 			if (!healthResponse.ok) {
@@ -360,8 +351,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'NOTIFY_SLACK') {
-			const stored = await chrome.storage.local.get('slackWebhookUrl');
-			const webhookUrl = (stored.slackWebhookUrl as string | undefined) ?? '';
+			const webhookUrl = await getChromeSecret('slackWebhookUrl');
 
 			if (!webhookUrl) {
 				sendResponse({ ok: false, error: 'Slack Webhook URL not configured.' });
@@ -398,8 +388,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'LIST_MCP_TOOLS') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 			await mcpClient.initialize();
 
 			const result = await mcpClient.listTools();
@@ -408,8 +397,7 @@ chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendR
 		}
 
 		if (message.type === 'CALL_MCP_TOOL') {
-			const stored = await chrome.storage.local.get('mcpToken');
-			mcpClient.setToken((stored.mcpToken as string | undefined) ?? '');
+			mcpClient.setToken(await getChromeSecret('mcpToken'));
 			await mcpClient.initialize();
 
 			const result = await mcpClient.callTool(message.payload.name, message.payload.args);

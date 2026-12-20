@@ -102,7 +102,8 @@ export function registerUtilityTools(server: McpServer): void {
 		async ({ repository_path }) => {
 			mcpBridge.log(`get_repo_config: repo=${repository_path}`);
 
-			const config = mcpBridge.getConfig(vscode.Uri.file(repository_path));
+			const repoPath = await mcpBridge.resolveRepositoryPath(repository_path);
+			const config = mcpBridge.getConfig(vscode.Uri.file(repoPath));
 			const exported = {
 				defaultBaseBranch: config.get('defaultBaseBranch'),
 			};
@@ -136,7 +137,8 @@ export function registerUtilityTools(server: McpServer): void {
 					port: config.get('mcp.port'),
 					autoKillPortConflicts: config.get('mcp.autoKillPortConflicts'),
 					allowedOrigins: config.get('mcp.allowedOrigins'),
-					authTokenConfigured: !!config.get('mcp.authToken'),
+					authTokenConfigured: !!(await mcpBridge.getMcpAuthToken()),
+					allowWriteTools: config.get('mcp.allowWriteTools', false),
 					semblePythonPathConfigured: !!config.get('mcp.semble.pythonPath'),
 				},
 			};

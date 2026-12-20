@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { mcpBridge } from '../context';
 import { filterDiff, getDiffFilterConfig, getFilterSummary } from '../../diffFilter';
+import { resolveAndValidatePath } from '../../utils/pathValidation';
 
 export function registerReviewTools(server: McpServer): void {
 
@@ -93,21 +94,22 @@ export function registerReviewTools(server: McpServer): void {
 
 			const fs = await import('fs/promises');
 			const path = await import('path');
-
-			// Resolve relative paths against workspace root
-			let resolvedPath = file_path;
-			if (!path.isAbsolute(file_path)) {
-				resolvedPath = path.join(mcpBridge.getRepoPath(), file_path);
+			const validation = await resolveAndValidatePath(
+				file_path,
+				mcpBridge.getWorkspaceRoots(),
+			).catch(() => undefined);
+			if (!validation || !validation.valid) {
+				return { content: [{ type: 'text' as const, text: `Could not read file: ${file_path}` }] };
 			}
 
 			let content: string;
 			try {
-				content = await fs.readFile(resolvedPath, 'utf-8');
+				content = await fs.readFile(validation.resolvedPath, 'utf-8');
 			} catch {
 				return { content: [{ type: 'text' as const, text: `Could not read file: ${file_path}` }] };
 			}
 
-			const ext = path.extname(resolvedPath).replace('.', '');
+			const ext = path.extname(validation.resolvedPath).replace('.', '');
 			const langMap: Record<string, string> = {
 				ts: 'typescript', tsx: 'typescriptreact', js: 'javascript', jsx: 'javascriptreact',
 				py: 'python', go: 'go', rs: 'rust', java: 'java', rb: 'ruby', php: 'php',

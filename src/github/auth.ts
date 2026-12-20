@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { exec } from 'child_process';
+import { getCredential } from '../credentials';
 
 /**
  * GitHub authentication result
@@ -42,12 +43,11 @@ async function tryGetVSCodeSession(createIfNone: boolean): Promise<string | null
 /**
  * Get a GitHub token from the extension's settings.
  */
-function getSettingsToken(): string | null {
+async function getSettingsToken(): Promise<string | null> {
 	const config = vscode.workspace.getConfiguration('ollama-code-review');
-	// Check PR-specific token first, then fall back to gist token (both have repo access potentially)
-	const prToken = config.get<string>('github.token', '');
+	const prToken = await getCredential('github.token', config);
 	if (prToken) { return prToken; }
-	const gistToken = config.get<string>('github.gistToken', '');
+	const gistToken = await getCredential('github.gistToken', config);
 	return gistToken || null;
 }
 
@@ -70,7 +70,7 @@ export async function getGitHubAuth(promptIfNeeded = false): Promise<GitHubAuth 
 	}
 
 	// 3. Try stored token from settings
-	const settingsToken = getSettingsToken();
+	const settingsToken = await getSettingsToken();
 	if (settingsToken) {
 		return { token: settingsToken, source: 'settings' };
 	}

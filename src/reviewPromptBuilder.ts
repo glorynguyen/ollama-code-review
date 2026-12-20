@@ -153,7 +153,7 @@ export async function buildReviewPrompt({
 		log(`[Rules] Error: ${err}`);
 	}
 
-	const csConfig = getContentstackConfig();
+	const csConfig = await getContentstackConfig();
 	if (csConfig.enabled) {
 		try {
 			const schemas = await loadContentstackSchemas(outputChannel);
@@ -176,7 +176,7 @@ export async function buildReviewPrompt({
 	}
 
 	// F-050: Sitecore Layout Service schema validation
-	const scConfig = getSitecoreConfig();
+	const scConfig = await getSitecoreConfig();
 	if (scConfig.enabled) {
 		try {
 			const schema = await loadSitecoreSchema(outputChannel);

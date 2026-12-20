@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { getCredential } from '../credentials';
 
 /**
  * Bitbucket authentication result.
@@ -13,10 +14,10 @@ export interface BitbucketAuth {
 /**
  * Get Bitbucket credentials from the extension's settings.
  */
-function getSettingsAuth(): BitbucketAuth | null {
+async function getSettingsAuth(): Promise<BitbucketAuth | null> {
 	const config = vscode.workspace.getConfiguration('ollama-code-review');
-	const username = config.get<string>('bitbucket.username', '');
-	const appPassword = config.get<string>('bitbucket.appPassword', '');
+	const username = await getCredential('bitbucket.username', config);
+	const appPassword = await getCredential('bitbucket.appPassword', config);
 	if (username && appPassword) {
 		return { username, appPassword, source: 'settings' };
 	}
@@ -29,7 +30,7 @@ function getSettingsAuth(): BitbucketAuth | null {
  */
 export async function getBitbucketAuth(promptIfNeeded = false): Promise<BitbucketAuth | null> {
 	// 1. Try stored credentials from settings
-	const settingsAuth = getSettingsAuth();
+	const settingsAuth = await getSettingsAuth();
 	if (settingsAuth) {
 		return settingsAuth;
 	}

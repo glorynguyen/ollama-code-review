@@ -7,10 +7,7 @@
   "host_permissions": [
     "http://127.0.0.1:19840/*",
     "http://localhost:19840/*",
-    "https://github.com/*",
-    "https://gitlab.com/*",
-    "*://*/-/merge_requests/*",
-    "https://claude.ai/*"
+    "https://hooks.slack.com/*"
   ],
   "icons": {
     "16": "icons/icon-16.png",
@@ -60,7 +57,7 @@
       "matches": [
         "https://github.com/*",
         "https://gitlab.com/*",
-        "*://*/*"
+        "*://*/-/merge_requests/*"
       ]
     }
   ],

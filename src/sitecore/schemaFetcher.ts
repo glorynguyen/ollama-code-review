@@ -13,6 +13,7 @@ import type { SitecoreConfig, SitecoreSchemaCache, SitecoreEnvConfig } from './t
 import { detectSitecoreEnv } from './envDetector';
 import { fetchLayoutServiceData } from './graphqlClient';
 import { parseLayoutResponse, mergeIntoCache, createEmptyCache } from './responseParser';
+import { getCredential } from '../credentials';
 
 // ---------------------------------------------------------------------------
 // Defaults
@@ -35,7 +36,7 @@ let _cacheTimestamp: number | undefined = undefined;
 // ---------------------------------------------------------------------------
 
 /** Read Sitecore validation settings from VS Code configuration. */
-export function getSitecoreConfig(): SitecoreConfig {
+export async function getSitecoreConfig(): Promise<SitecoreConfig> {
 	const config = vscode.workspace.getConfiguration('ollama-code-review');
 	const sc = config.get<Partial<SitecoreConfig>>('sitecore', {});
 	return {
@@ -43,7 +44,7 @@ export function getSitecoreConfig(): SitecoreConfig {
 		schemaSource: sc.schemaSource ?? 'auto',
 		envFile: sc.envFile ?? '.env.local',
 		graphqlEndpoint: sc.graphqlEndpoint ?? '',
-		apiKey: sc.apiKey ?? '',
+		apiKey: await getCredential('sitecore.apiKey', config),
 		siteName: sc.siteName ?? '',
 		localSchemaPath: sc.localSchemaPath ?? DEFAULT_LOCAL_PATH,
 		cacheTtlMinutes: sc.cacheTtlMinutes ?? DEFAULT_CACHE_TTL_MINUTES,
@@ -70,7 +71,7 @@ export async function loadSitecoreSchema(
 
 	const workspaceRoot = workspaceFolders[0].uri;
 	const workspaceRootStr = workspaceRoot.toString();
-	const scConfig = getSitecoreConfig();
+	const scConfig = await getSitecoreConfig();
 
 	// Invalidate cache when workspace changes
 	if (_cachedWorkspaceRoot !== workspaceRootStr) {
@@ -161,7 +162,7 @@ export async function fetchSchemaForRoute(
 export async function resolveEnvConfig(
 	outputChannel?: vscode.OutputChannel,
 ): Promise<SitecoreEnvConfig | null> {
-	const scConfig = getSitecoreConfig();
+	const scConfig = await getSitecoreConfig();
 
 	// Check if settings override env detection
 	if (scConfig.graphqlEndpoint && scConfig.apiKey) {
@@ -197,7 +198,7 @@ export async function saveSchemaCache(
 		throw new Error('No workspace folder open.');
 	}
 
-	const scConfig = getSitecoreConfig();
+	const scConfig = await getSitecoreConfig();
 	const workspaceRoot = workspaceFolders[0].uri;
 	const filePath = scConfig.localSchemaPath;
 	const fileUri = vscode.Uri.joinPath(workspaceRoot, filePath);

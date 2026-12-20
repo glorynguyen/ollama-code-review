@@ -7,6 +7,7 @@
 
 import axios from 'axios';
 import * as vscode from 'vscode';
+import { getCredential } from '../credentials';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -40,12 +41,12 @@ export interface NotificationConfig {
 
 // ─── Config ──────────────────────────────────────────────────────────────────
 
-export function getNotificationConfig(): NotificationConfig {
+export async function getNotificationConfig(): Promise<NotificationConfig> {
 	const cfg = vscode.workspace.getConfiguration('ollama-code-review');
 	return {
-		slack:   { webhookUrl: cfg.get<string>('notifications.slack.webhookUrl', '') },
-		teams:   { webhookUrl: cfg.get<string>('notifications.teams.webhookUrl', '') },
-		discord: { webhookUrl: cfg.get<string>('notifications.discord.webhookUrl', '') },
+		slack:   { webhookUrl: await getCredential('notifications.slack.webhookUrl', cfg) },
+		teams:   { webhookUrl: await getCredential('notifications.teams.webhookUrl', cfg) },
+		discord: { webhookUrl: await getCredential('notifications.discord.webhookUrl', cfg) },
 		triggerOn: cfg.get<string[]>('notifications.triggerOn', ['critical', 'high']),
 	};
 }
@@ -192,7 +193,7 @@ export async function sendNotifications(
 	payload: NotificationPayload,
 	outputChannel?: vscode.OutputChannel,
 ): Promise<void> {
-	const cfg = getNotificationConfig();
+	const cfg = await getNotificationConfig();
 
 	// Skip entirely if nothing configured
 	if (!isConfigured(cfg)) { return; }

@@ -4,6 +4,7 @@ import { ChatSidebarProvider } from './chat/sidebarProvider';
 import { resolveRagStoragePath } from './rag/config';
 import { McpClientManager } from './mcp/mcpClientManager';
 import type { PerformanceMetrics } from './commands';
+import { initializeCredentialStorage } from './credentials';
 
 type CommandsModule = typeof import('./commands');
 
@@ -17,6 +18,7 @@ function loadCommands(): CommandsModule {
 }
 
 export async function activate(context: vscode.ExtensionContext) {
+	initializeCredentialStorage(context);
 	const mcpClientManager = new McpClientManager();
 	const successCount = await mcpClientManager.initialize();
 	context.subscriptions.push(mcpClientManager);

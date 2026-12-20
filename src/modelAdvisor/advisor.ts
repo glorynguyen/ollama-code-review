@@ -7,6 +7,7 @@ import axios from 'axios';
 import type { ModelAdvisorInput, ModelAdvisorResult, ModelSuggestion, TaskType, DiffSizeBucket } from './types';
 import { MODEL_PROFILES, classifyOllamaModel, TIER_TASK_AFFINITY, TIER_SIZE_AFFINITY, getProfileAffinity } from './profiles';
 import type { ModelProfile } from './types';
+import { getCredential } from '../credentials';
 
 /** Bucket a diff by character count: <2KB small, <20KB medium, >=20KB large */
 export function bucketDiffSize(charCount: number): DiffSizeBucket {
@@ -149,17 +150,17 @@ export async function getModelRecommendation(
 		// Check API key availability
 		let available = true;
 		if (profile.providerName === 'claude') {
-			available = !!(config.get<string>('claudeApiKey') || process.env.ANTHROPIC_API_KEY);
+			available = !!(await getCredential('claudeApiKey', config) || process.env.ANTHROPIC_API_KEY);
 		} else if (profile.providerName === 'glm') {
-			available = !!(config.get<string>('glmApiKey') || process.env.GLM_API_KEY);
+			available = !!(await getCredential('glmApiKey', config) || process.env.GLM_API_KEY);
 		} else if (profile.providerName === 'huggingface') {
-			available = !!(config.get<string>('hfApiKey') || process.env.HF_API_KEY);
+			available = !!(await getCredential('hfApiKey', config) || process.env.HF_API_KEY);
 		} else if (profile.providerName === 'gemini') {
-			available = !!(config.get<string>('geminiApiKey') || process.env.GEMINI_API_KEY);
+			available = !!(await getCredential('geminiApiKey', config) || process.env.GEMINI_API_KEY);
 		} else if (profile.providerName === 'mistral') {
-			available = !!(config.get<string>('mistralApiKey') || process.env.MISTRAL_API_KEY);
+			available = !!(await getCredential('mistralApiKey', config) || process.env.MISTRAL_API_KEY);
 		} else if (profile.providerName === 'minimax') {
-			available = !!(config.get<string>('minimaxApiKey') || process.env.MINIMAX_API_KEY);
+			available = !!(await getCredential('minimaxApiKey', config) || process.env.MINIMAX_API_KEY);
 		} else if (profile.providerName === 'openai-compatible') {
 			available = !!(config.get<string>('openaiCompatible.endpoint') && config.get<string>('openaiCompatible.model'));
 		} else if (profile.providerName === 'gemma' || profile.providerName === 'qwen') {

@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { exec } from 'child_process';
+import { getCredential } from '../credentials';
 
 /**
  * GitLab authentication result
@@ -36,9 +37,9 @@ function tryGetGlabCliToken(): Promise<{ token: string; host: string } | null> {
 /**
  * Get a GitLab token from the extension's settings.
  */
-function getSettingsAuth(): { token: string; baseUrl: string } | null {
+async function getSettingsAuth(): Promise<{ token: string; baseUrl: string } | null> {
 	const config = vscode.workspace.getConfiguration('ollama-code-review');
-	const token = config.get<string>('gitlab.token', '');
+	const token = await getCredential('gitlab.token', config);
 	const baseUrl = config.get<string>('gitlab.baseUrl', 'https://gitlab.com');
 	if (token) {
 		return { token, baseUrl };
@@ -62,7 +63,7 @@ export async function getGitLabAuth(promptIfNeeded = false): Promise<GitLabAuth 
 	}
 
 	// 2. Try stored token from settings
-	const settingsAuth = getSettingsAuth();
+	const settingsAuth = await getSettingsAuth();
 	if (settingsAuth) {
 		return { token: settingsAuth.token, baseUrl: settingsAuth.baseUrl, source: 'settings' };
 	}

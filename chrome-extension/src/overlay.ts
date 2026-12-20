@@ -10,6 +10,7 @@ import type {
 	SetMcpTokenMessage,
 	TestMcpConnectionMessage,
 } from './types';
+import { getChromeSecret, setChromeSecret } from './secrets';
 
 const modelManager = new ModelManager();
 
@@ -72,6 +73,24 @@ const DEFAULT_LIGHT_CHECK_CRITERIA = [
 	'Naming convention problems',
 ];
 
+function getParentOrigin(): string {
+	const ancestorOrigin = (window.location as unknown as { ancestorOrigins?: string[] }).ancestorOrigins?.[0];
+	if (ancestorOrigin) {
+		return ancestorOrigin;
+	}
+	if (document.referrer) {
+		try {
+			return new URL(document.referrer).origin;
+		} catch {
+			return '';
+		}
+	}
+	return '';
+}
+
+const pageOrigin = getParentOrigin();
+const extensionOrigin = new URL(chrome.runtime.getURL('')).origin;
+
 if (window.self === window.top) {
 	popoutButton.hidden = true;
 	void hydratePageContextFromStorage();
@@ -82,6 +101,13 @@ void refreshMcpStatus(false);
 initializeBranchReviewControls();
 
 window.addEventListener('message', (event: MessageEvent) => {
+	if (
+		event.source !== window.parent
+		|| !pageOrigin
+		|| (event.origin !== pageOrigin && event.origin !== extensionOrigin)
+	) {
+		return;
+	}
 	if (event.data?.type !== 'OCR_PAGE_CONTEXT') {
 		return;
 	}
@@ -92,15 +118,25 @@ window.addEventListener('message', (event: MessageEvent) => {
 });
 
 async function persistPageContext(context: PageContext): Promise<void> {
-	await chrome.storage.local.set({ [PAGE_CONTEXT_STORAGE_KEY]: context });
+	await chrome.storage.session.set({ [PAGE_CONTEXT_STORAGE_KEY]: context });
+	await chrome.storage.local.remove(PAGE_CONTEXT_STORAGE_KEY);
 }
 
 async function hydratePageContextFromStorage(): Promise<void> {
-	const stored = await chrome.storage.local.get(PAGE_CONTEXT_STORAGE_KEY);
-	if (stored[PAGE_CONTEXT_STORAGE_KEY]) {
-		pageContext = stored[PAGE_CONTEXT_STORAGE_KEY] as PageContext;
+	const stored = await chrome.storage.session.get(PAGE_CONTEXT_STORAGE_KEY);
+	let context = stored[PAGE_CONTEXT_STORAGE_KEY] as PageContext | undefined;
+	if (!context) {
+		const legacy = await chrome.storage.local.get(PAGE_CONTEXT_STORAGE_KEY);
+		context = legacy[PAGE_CONTEXT_STORAGE_KEY] as PageContext | undefined;
+		if (context) {
+			await chrome.storage.session.set({ [PAGE_CONTEXT_STORAGE_KEY]: context });
+		}
+	}
+	await chrome.storage.local.remove(PAGE_CONTEXT_STORAGE_KEY);
+	if (context) {
+		pageContext = context;
 		updateUiFromPageContext(pageContext);
-		statusEl.textContent = 'PR context loaded from storage.';
+		statusEl.textContent = 'PR context loaded for this browser session.';
 	}
 }
 
@@ -214,17 +250,19 @@ toggleConfigButton.addEventListener('click', () => {
 });
 
 closeButton.addEventListener('click', () => {
-	window.parent.postMessage({ type: 'OCR_CLOSE_OVERLAY' }, '*');
+	if (window.self !== window.top && pageOrigin) {
+		window.parent.postMessage({ type: 'OCR_CLOSE_OVERLAY' }, pageOrigin);
+	} else {
+		window.close();
+	}
 });
 
 async function hydrateToken(): Promise<void> {
-	const stored = await chrome.storage.local.get('mcpToken');
-	tokenInput.value = (stored.mcpToken as string | undefined) ?? '';
+	tokenInput.value = await getChromeSecret('mcpToken');
 }
 
 async function hydrateSlackConfig(): Promise<void> {
-	const stored = await chrome.storage.local.get('slackWebhookUrl');
-	slackWebhookInput.value = (stored.slackWebhookUrl as string | undefined) ?? '';
+	slackWebhookInput.value = await getChromeSecret('slackWebhookUrl');
 }
 
 async function saveSlackConfig(): Promise<void> {
@@ -234,7 +272,7 @@ async function saveSlackConfig(): Promise<void> {
 		return;
 	}
 
-	await chrome.storage.local.set({ slackWebhookUrl: url });
+	await setChromeSecret('slackWebhookUrl', url);
 	statusEl.textContent = 'Slack Webhook URL saved.';
 }
 
@@ -284,7 +322,7 @@ async function saveToken(): Promise<void> {
 	if (!response?.ok) {
 		throw new Error(response?.error ?? 'Failed to save MCP token.');
 	}
-	statusEl.textContent = 'Saved MCP token for future local requests.';
+	statusEl.textContent = 'Saved MCP token for the current browser session.';
 	await refreshMcpStatus(false);
 }
 

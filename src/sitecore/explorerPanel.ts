@@ -128,7 +128,7 @@ export class SitecoreExplorerPanel {
 	}
 
 	private async _handleGetConfig(): Promise<void> {
-		const scConfig = getSitecoreConfig();
+		const scConfig = await getSitecoreConfig();
 		const envConfig = await resolveEnvConfig(this._outputChannel);
 		if (envConfig) {
 			const source = (scConfig.graphqlEndpoint && scConfig.apiKey) ? 'settings' : 'env';

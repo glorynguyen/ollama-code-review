@@ -199,6 +199,7 @@ import { registerSettingsCommands } from './settingsCommands';
 import { registerReleaseCommands } from './releaseCommands';
 import { generateSmartSuggestions, type SuggestionInput, type SmartSuggestion } from '../smartSuggestions';
 import { formatReviewPlan, planReview, type ReviewPlan } from '../planner';
+import { getCredential, migrateLegacyCredentials, storeCredential } from '../credentials';
 
 export { checkActiveModels, getLastPerformanceMetrics, clearPerformanceMetrics };
 export type { PerformanceMetrics };
@@ -613,6 +614,7 @@ function gatherImpactContext(diff: string, outputChannel: vscode.OutputChannel):
 }
 
 export async function activate(context: vscode.ExtensionContext) {
+	await migrateLegacyCredentials(context);
 	const skillsService = await SkillsService.create(context);
 	// Store reference for cleanup on deactivation
 	setSkillsService(skillsService);
@@ -2451,38 +2453,66 @@ export async function activate(context: vscode.ExtensionContext) {
 			}
 		},
 	);
-	context.subscriptions.push(toggleMcpServerCommand, mcpStatusBarItem);
+	const configureMcpSecurityCommand = vscode.commands.registerCommand(
+		'ollama-code-review.configureMcpSecurity',
+		async () => {
+			const config = vscode.workspace.getConfiguration('ollama-code-review');
+			const hasToken = !!(await getCredential('mcp.authToken', config));
+			const token = await vscode.window.showInputBox({
+				prompt: hasToken
+					? 'Enter a new MCP token to replace the securely stored token'
+					: 'Enter a shared MCP token to store in VS Code SecretStorage',
+				password: true,
+				ignoreFocusOut: true,
+			});
+			if (token === undefined) {
+				return;
+			}
+			if (!token.trim()) {
+				vscode.window.showWarningMessage('MCP token cannot be empty. Browser clients and write tools require a token.');
+				return;
+			}
+			await storeCredential(context, 'mcp.authToken', token);
+			vscode.window.showInformationMessage('MCP auth token saved to VS Code SecretStorage.');
+		},
+	);
+	context.subscriptions.push(toggleMcpServerCommand, configureMcpSecurityCommand, mcpStatusBarItem);
 
 	// Watch for MCP configuration changes
 	context.subscriptions.push(
 		vscode.workspace.onDidChangeConfiguration(async (e) => {
-			if (e.affectsConfiguration('ollama-code-review.mcp.enabled')) {
-				if (isMcpTransitioning) {
+			const enabledChanged = e.affectsConfiguration('ollama-code-review.mcp.enabled');
+			const writeToolsChanged = e.affectsConfiguration('ollama-code-review.mcp.allowWriteTools');
+			if (!enabledChanged && !writeToolsChanged) {
+				return;
+			}
+			if (isMcpTransitioning) {
+				return;
+			}
+			isMcpTransitioning = true;
+			try {
+				const config = vscode.workspace.getConfiguration('ollama-code-review');
+				const enabled = config.get<boolean>('mcp.enabled', false);
+				const isRunning = !!mcpServerInstance?.isRunning();
+
+				if (!writeToolsChanged && enabled === isRunning) {
 					return;
 				}
-				isMcpTransitioning = true;
-				try {
-					const config = vscode.workspace.getConfiguration('ollama-code-review');
-					const enabled = config.get<boolean>('mcp.enabled', false);
-					const isRunning = !!mcpServerInstance?.isRunning();
 
-					// Idempotency check: only act if setting differs from current state
-					if (enabled === isRunning) {
-						return;
-					}
-
-					if (enabled) {
-						await startMcpServer();
-					} else {
-						await stopMcpServer();
-					}
-				} catch (err: unknown) {
-					const msg = err instanceof Error ? err.message : String(err);
-					outputChannel.appendLine(`[MCP] Error handling configuration change: ${msg}`);
-					vscode.window.showErrorMessage(`MCP Server configuration sync failed: ${msg}`);
-				} finally {
-					isMcpTransitioning = false;
+				if (writeToolsChanged && isRunning) {
+					await stopMcpServer();
 				}
+				if (enabled) {
+					await startMcpServer();
+				} else {
+					await stopMcpServer();
+				}
+			} catch (err: unknown) {
+				const msg = err instanceof Error ? err.message : String(err);
+				outputChannel.appendLine(`[MCP] Error handling configuration change: ${msg}`);
+				vscode.window.showErrorMessage(`MCP Server configuration sync failed: ${msg}`);
+			} finally {
+				isMcpTransitioning = false;
 			}
 		})
 	);
@@ -4631,7 +4661,7 @@ async function getOllamaFileReview(content: string, label: string, context?: vsc
 
 	// F-032: Build Contentstack schema validation context for file reviews
 	let csContext = '';
-	const fileCsConfig = getContentstackConfig();
+	const fileCsConfig = await getContentstackConfig();
 	if (fileCsConfig.enabled) {
 		try {
 			const schemas = await loadContentstackSchemas(outputChannel);
@@ -4887,7 +4917,7 @@ async function buildReviewPrompt({
 		}
 	}
 
-	const csConfig = getContentstackConfig();
+	const csConfig = await getContentstackConfig();
 	if (csConfig.enabled) {
 		try {
 			const schemas = await loadContentstackSchemas(outputChannel);

@@ -30,6 +30,9 @@ export function createMcpServer(port: number): McpServerInstance {
 			if (running) { return; }
 			const config = mcpBridge.getConfig();
 			const autoKillPortConflicts = config.get<boolean>('mcp.autoKillPortConflicts', false);
+			if (config.get<boolean>('mcp.allowWriteTools', false) && !await mcpBridge.getMcpAuthToken()) {
+				throw new Error('MCP write tools require an auth token. Configure ollama-code-review.mcp.authToken securely first.');
+			}
 
 			// Per-request handler: SDK stateless mode requires a fresh transport per request
 			async function handleMcpRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {

@@ -52,7 +52,8 @@ export function registerAllResources(server: McpServer): void {
 					port: config.get('mcp.port'),
 					autoKillPortConflicts: config.get('mcp.autoKillPortConflicts'),
 					allowedOrigins: config.get('mcp.allowedOrigins'),
-					authTokenConfigured: !!config.get('mcp.authToken'),
+					authTokenConfigured: !!(await mcpBridge.getMcpAuthToken()),
+					allowWriteTools: config.get('mcp.allowWriteTools', false),
 					semblePythonPathConfigured: !!config.get('mcp.semble.pythonPath'),
 				},
 			};
