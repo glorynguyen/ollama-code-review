@@ -42,6 +42,12 @@ Jobs can be inspected through MCP (`list_agent_jobs`, `get_agent_job`, and `get_
 
 Observability includes job status and duration, verification pass, approval, and apply-failure rates, weighted recall, false-positive rate, anchor accuracy, and per-provider/model evaluation history. Transport authentication and write-access checks remain mandatory. Set `ollama-code-review.agentPersistence.enabled` to `true` to persist terminal job history and successful benchmark evaluation runs in VS Code global storage. Generated fix content is omitted, and active or `approval_required` jobs are not restored after a restart because their pending execution or approval cannot survive safely.
 
+## CI remediation from SARIF
+
+The agent runtime can turn CI SARIF results into normal verified agent jobs. With MCP write tools enabled, call `create_ci_remediation_jobs` with `sarif`, `candidate_workspace_root`, and optional `max_jobs` (default `5`, maximum `20`) or `include_notes`. The loopback HTTP equivalent is `POST /api/agent/ci-remediation` with `sarif`, `candidateWorkspaceRoot`, and optional `maxJobs` or `includeNotes`; it uses the same token authentication as the other job routes.
+
+Only error and warning results with a workspace-relative artifact URI and a positive `startLine` are eligible. Notes are excluded unless `includeNotes` is enabled. Absolute paths, path traversal, missing anchors, and duplicate findings are skipped. Each eligible result becomes a regular agent job: generation happens first, verification must pass, and source apply still requires explicit approval. The feature does not commit, push, deploy, or rerun CI automatically.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

@@ -1,6 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AgentJobManager } from '../../core/agentJobs';
+import {
+	createCiRemediationJobs,
+	DEFAULT_CI_REMEDIATION_MAX_JOBS,
+	MAX_CI_REMEDIATION_JOBS,
+} from '../../agent/ciRemediation';
 import { buildAgentObservabilitySnapshot, type EvaluationRunProvider } from '../../core/observability';
 import { mcpBridge } from '../context';
 
@@ -104,6 +109,32 @@ export function registerJobTools(
 			return runJobTool(manager, async current => {
 				const candidateWorkspaceRoot = await mcpBridge.resolveRepositoryPath(candidate_workspace_root);
 				return current.createJob(finding, { candidateWorkspaceRoot });
+			});
+		},
+	);
+
+	server.registerTool(
+		'create_ci_remediation_jobs',
+		{
+			description: `Create verified agent jobs from SARIF error and warning results. Defaults to ${DEFAULT_CI_REMEDIATION_MAX_JOBS} jobs and requires verification plus explicit approval before apply.`,
+			inputSchema: {
+				sarif: z.string().min(1).describe('SARIF JSON text with workspace-relative artifact URIs and source lines.'),
+				candidate_workspace_root: z.string().min(1).describe('Workspace root used as the source for disposable candidate verification workspaces.'),
+				max_jobs: z.number().int().min(1).max(MAX_CI_REMEDIATION_JOBS).optional().describe(`Maximum jobs to create; defaults to ${DEFAULT_CI_REMEDIATION_MAX_JOBS}.`),
+				include_notes: z.boolean().optional().describe('Include SARIF note results in addition to errors and warnings.'),
+			},
+		},
+		async ({ sarif, candidate_workspace_root, max_jobs, include_notes }) => {
+			const disabled = writeAccessResult();
+			if (disabled) {
+				return disabled;
+			}
+			return runJobTool(manager, async current => {
+				const candidateWorkspaceRoot = await mcpBridge.resolveRepositoryPath(candidate_workspace_root);
+				return createCiRemediationJobs(current, sarif, { candidateWorkspaceRoot }, {
+					maxJobs: max_jobs,
+					includeNotes: include_notes,
+				});
 			});
 		},
 	);

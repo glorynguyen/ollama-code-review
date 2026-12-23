@@ -19,6 +19,17 @@ const finding: AgentLoopFinding = {
 	line: 2,
 };
 
+const ciSarif = {
+	runs: [{
+		results: [{
+			ruleId: 'OCR-HIGH',
+			level: 'error',
+			message: { text: 'SQL injection' },
+			locations: [{ physicalLocation: { artifactLocation: { uri: 'src/db.ts' }, region: { startLine: 2 } } }],
+		}],
+	}],
+};
+
 function request(
 	port: number,
 	method: string,
@@ -118,6 +129,30 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(approved.status, 200);
 		const applied = await waitForHttpStatus(server!.port, id, 'applied');
 		assert.strictEqual(applied.body.approved, true);
+	});
+
+	test('creates and approves CI remediation jobs through the HTTP API', async () => {
+		const created = await request(server!.port, 'POST', '/api/agent/ci-remediation', {
+			sarif: ciSarif,
+			candidateWorkspaceRoot: '/tmp/candidate',
+		});
+		assert.strictEqual(created.status, 202);
+		assert.strictEqual(created.body.jobs.length, 1);
+		const id = created.body.jobs[0].id as string;
+		await waitForHttpStatus(server!.port, id, 'approval_required');
+		const approved = await request(server!.port, 'POST', `/api/agent/jobs/${id}/approve`);
+		assert.strictEqual(approved.status, 200);
+		const applied = await waitForHttpStatus(server!.port, id, 'applied');
+		assert.strictEqual(applied.body.approved, true);
+	});
+
+	test('rejects malformed CI remediation input without creating jobs', async () => {
+		const response = await request(server!.port, 'POST', '/api/agent/ci-remediation', {
+			sarif: '{',
+			candidateWorkspaceRoot: '/tmp/candidate',
+		});
+		assert.strictEqual(response.status, 400);
+		assert.strictEqual(manager.listJobs().length, 0);
 	});
 
 	test('exposes observability JSON and an HTML dashboard', async () => {

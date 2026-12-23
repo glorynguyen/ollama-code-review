@@ -2,6 +2,11 @@ import * as http from 'http';
 import type { AddressInfo } from 'net';
 import { AgentJobError, type AgentJobManager } from '../core/agentJobs';
 import type { AgentLoopFinding } from '../core/agentLoop';
+import {
+	createCiRemediationJobs,
+	MAX_CI_REMEDIATION_JOBS,
+} from '../agent/ciRemediation';
+import { CiRemediationInputError } from '../core/ciRemediation';
 import { buildAgentObservabilitySnapshot, type EvaluationRunProvider } from '../core/observability';
 import { renderObservabilityDashboardHtml } from '../analytics/observabilityHtml';
 
@@ -21,6 +26,13 @@ export interface AgentJobHttpServerInstance {
 interface CreateJobRequest {
 	finding: AgentLoopFinding;
 	candidateWorkspaceRoot: string;
+}
+
+interface CreateCiRemediationRequest {
+	sarif: unknown;
+	candidateWorkspaceRoot: string;
+	maxJobs?: number;
+	includeNotes?: boolean;
 }
 
 class HttpBadRequest extends Error {}
@@ -49,7 +61,8 @@ export function createAgentJobHttpServer(
 		try {
 			const pathname = new URL(req.url || '/', 'http://127.0.0.1').pathname;
 			const isObservabilityRoute = pathname === '/api/agent/observability' || pathname === '/api/agent/observability/dashboard';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute) {
+			const isCiRemediationRoute = pathname === '/api/agent/ci-remediation';
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -71,6 +84,24 @@ export function createAgentJobHttpServer(
 				} else {
 					sendJson(res, 200, snapshot);
 				}
+				return;
+			}
+
+			if (isCiRemediationRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseCreateCiRemediationRequest(await readJsonBody(req));
+				const candidateWorkspaceRoot = await options.resolveCandidateWorkspaceRoot(request.candidateWorkspaceRoot);
+				if (!candidateWorkspaceRoot.trim()) {
+					throw new HttpBadRequest('Resolved candidate workspace root is empty.');
+				}
+				const result = createCiRemediationJobs(manager, request.sarif, { candidateWorkspaceRoot }, {
+					maxJobs: request.maxJobs,
+					includeNotes: request.includeNotes,
+				});
+				sendJson(res, 202, result);
 				return;
 			}
 
@@ -200,6 +231,34 @@ function parseCreateJobRequest(value: unknown): CreateJobRequest {
 	return { finding, candidateWorkspaceRoot };
 }
 
+function parseCreateCiRemediationRequest(value: unknown): CreateCiRemediationRequest {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		throw new HttpBadRequest('Request body must be a JSON object.');
+	}
+	const body = value as Record<string, unknown>;
+	if (!('sarif' in body)) {
+		throw new HttpBadRequest('sarif is required.');
+	}
+	const candidateWorkspaceRoot = body.candidateWorkspaceRoot ?? body.candidate_workspace_root;
+	if (typeof candidateWorkspaceRoot !== 'string' || !candidateWorkspaceRoot.trim()) {
+		throw new HttpBadRequest('candidateWorkspaceRoot is required.');
+	}
+	const maxJobs = body.maxJobs ?? body.max_jobs;
+	if (maxJobs !== undefined && (typeof maxJobs !== 'number' || !Number.isInteger(maxJobs) || maxJobs < 1 || maxJobs > MAX_CI_REMEDIATION_JOBS)) {
+		throw new HttpBadRequest(`maxJobs must be an integer between 1 and ${MAX_CI_REMEDIATION_JOBS}.`);
+	}
+	const includeNotes = body.includeNotes ?? body.include_notes;
+	if (includeNotes !== undefined && typeof includeNotes !== 'boolean') {
+		throw new HttpBadRequest('includeNotes must be a boolean.');
+	}
+	return {
+		sarif: body.sarif,
+		candidateWorkspaceRoot,
+		...(maxJobs !== undefined ? { maxJobs } : {}),
+		...(includeNotes !== undefined ? { includeNotes } : {}),
+	};
+}
+
 function parseFinding(value: unknown): AgentLoopFinding {
 	if (!value || typeof value !== 'object') {
 		throw new HttpBadRequest('finding is required.');
@@ -258,7 +317,7 @@ function errorStatus(error: unknown): number {
 		}
 		return 409;
 	}
-	if (error instanceof HttpBadRequest || error instanceof SyntaxError) {
+	if (error instanceof HttpBadRequest || error instanceof CiRemediationInputError || error instanceof SyntaxError) {
 		return 400;
 	}
 	return 500;
