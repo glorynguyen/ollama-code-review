@@ -31,3 +31,23 @@ ollama-review --baseline .ollama-review/baseline.json --fail-on-new --fail-on-se
 ```
 
 JSON output includes a structured `findings` array with severity, file, line, category, fingerprint, and suggestion fields.
+
+## Live review benchmark (opt-in)
+
+The live benchmark reuses this package's provider clients and labeled cases. It is intentionally separate from CI; the deterministic `benchmark:quality` check remains the CI gate.
+
+```sh
+# Run a live benchmark (provider credentials/endpoint required)
+npm --prefix packages/cli run benchmark:live -- --model your-model --provider ollama
+
+# Create a baseline for the current model/provider/prompt version
+npm --prefix packages/cli run benchmark:live -- --model your-model --provider ollama --update-baseline benchmark/baselines/your-model.json
+
+# Compare with a baseline and fail when quality regresses
+npm --prefix packages/cli run benchmark:live -- --model your-model --provider ollama --baseline benchmark/baselines/your-model.json --fail-on-regression
+
+# Machine-readable output
+npm --prefix packages/cli run benchmark:live -- --model your-model --provider ollama --json
+```
+
+Use `--prompt-file` when benchmarking a custom prompt; the baseline metadata includes the model, provider, and a SHA-256 hash of the prompt contents as the prompt version. Live requests can incur provider costs, so run them only intentionally. The root command `yarn run benchmark:live -- --model your-model` delegates to this package.
