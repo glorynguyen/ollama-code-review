@@ -7,9 +7,9 @@ Review any file, folder, or selected text without needing a Git diff — perfect
 Get a comprehensive AI review of an entire file.
 
 - **How to trigger:**
-    - Right-click a file in the **Explorer** and select `Ollama Code Review: Review File`.
-    - Right-click anywhere in an open **Editor** and select `Ollama Code Review: Review File`.
-    - Run the command `Ollama Code Review: Review File` from the Command Palette.
+    - Right-click a file in the **Explorer** and select `Ollama Code Review: Review File (No Git Required)`.
+    - Right-click anywhere in an open **Editor** and select `Ollama Code Review: Review File (No Git Required)`.
+    - Run the command `Ollama Code Review: Review File (No Git Required)` from the Command Palette.
 - **Workflow:** The extension reads the full content of the file (up to the `maxFileSizeKb` limit) and generates a review as if the entire file were a new addition.
 
 ## Review Folder
@@ -17,8 +17,8 @@ Get a comprehensive AI review of an entire file.
 Batch-review all files within a specific directory.
 
 - **How to trigger:**
-    - Right-click a folder in the **Explorer** and select `Ollama Code Review: Review Folder`.
-    - Run the command `Ollama Code Review: Review Folder` from the Command Palette.
+    - Right-click a folder in the **Explorer** and select `Ollama Code Review: Review Folder (No Git Required)`.
+    - Run the command `Ollama Code Review: Review Folder (No Git Required)` from the Command Palette.
 - **Workflow:** The extension recursively scans the folder for files matching your `batch.includeGlob` and excluding `batch.excludeGlob`. Each file is analyzed, and the results are aggregated into the review panel.
 - **Configuration:** You can fine-tune which files are included or excluded via the `ollama-code-review.batch` settings.
 
@@ -27,7 +27,7 @@ Batch-review all files within a specific directory.
 Focus the AI on a specific snippet of code.
 
 - **How to trigger:**
-    - Select a block of code, right-click, and select `Ollama Code Review: Review Selection`.
+    - Select a block of code, right-click, and select `Ollama Code Review: Review Selected Code`.
 - **Workflow:** Only the selected text is sent to the AI. This is ideal for getting a quick sanity check on a complex function or a specific logic block without reviewing the entire file.
 
 ## Configuration

@@ -2,6 +2,25 @@
 
 The headless CLI runs AI-powered reviews in CI/CD pipelines.
 
+## Quick start
+
+Requires Node.js 18 or newer and a configured provider. The default provider is Ollama.
+
+```sh
+npm install -g @ollama-code-review/cli
+
+# Review the diff from origin/main (replace with your base branch)
+git diff origin/main...HEAD > /tmp/pr.diff
+ollama-review --diff-file /tmp/pr.diff --fail-on-severity high
+
+# Or pipe the diff directly
+git diff origin/main...HEAD | ollama-review --fail-on-severity high
+```
+
+The CLI reads `--diff-file`, piped stdin, `--diff-base`, and local git diff in that order. Set `OCR_PROVIDER` and `OCR_MODEL` to change the defaults, or use the provider environment variables below.
+
+See the [CI/CD integration guide](https://ollama-code-review.netlify.app/docs/features/ci-cd) for pipeline examples and the animated review flow.
+
 ## Development
 
 This package uses npm and its own committed `package-lock.json`. From the repository root:

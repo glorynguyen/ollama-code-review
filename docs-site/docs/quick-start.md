@@ -44,14 +44,14 @@ Depending on your preference, follow the setup for either local or cloud models:
 
 1.  Stage some changes in your Git repository.
 2.  Open the **Source Control** panel.
-3.  Click the **Ollama: Review Staged Changes** button (chat icon) in the title bar.
+3.  Click the **Ollama Code Review: Review Staged Changes** button (chat icon) in the title bar.
 4.  Wait a few seconds for the AI feedback to appear in the "Ollama Code Review" panel!
 
 ## Useful Commands
 
 Press `Cmd+Shift+P` (Mac) or `Ctrl+Shift+P` (Windows/Linux) and type `Ollama` to see all available commands:
 
-- `Ollama: Review Staged Changes`
-- `Ollama: Generate Commit Message`
-- `Ollama: Suggestion` (right-click on selected code)
-- `Ollama Code Review: Select AI Model`
+- `Ollama Code Review: Review Staged Changes`
+- `Ollama Code Review: Generate Commit Message`
+- `Ollama Code Review: Suggestion` (right-click on selected code)
+- `Ollama Code Review: Select Ollama Model`

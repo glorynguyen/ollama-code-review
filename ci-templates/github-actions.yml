@@ -59,6 +59,7 @@ jobs:
             --profile security \
             --fail-on-severity high \
             --output-format markdown \
+            --output-file /tmp/review-output.md \
             --post-to-github \
             --diff-file /tmp/pr.diff
 
@@ -82,6 +83,7 @@ jobs:
       #       --profile general \
       #       --fail-on-severity critical \
       #       --output-format markdown \
+      #       --output-file /tmp/review-output.md \
       #       --post-to-github \
       #       --diff-file /tmp/pr.diff
 
