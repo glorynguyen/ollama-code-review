@@ -31,7 +31,7 @@ This directory contains ready-to-use CI/CD templates for running Ollama Code Rev
 
 ## CLI Reference
 
-After installing the CLI (`npm install -g @ollama-code-review/cli`):
+After installing the CLI (`npm install -g @ollama-code-review/cli`), the CLI supports `ollama`, `claude`, `gemini`, `mistral`, `glm`, `minimax`, and `openai-compatible`:
 
 ```bash
 # Review staged changes with Claude
@@ -39,6 +39,9 @@ ANTHROPIC_API_KEY=sk-... ollama-review --provider claude --profile security
 
 # Review a specific diff file and output JSON
 ollama-review --provider gemini --diff-file pr.diff --output-format json
+
+# Review with Mistral
+MISTRAL_API_KEY=sk-... ollama-review --provider mistral --model codestral-latest
 
 # Fail the pipeline if critical/high findings are found
 ollama-review --provider ollama --model qwen2.5-coder:14b-instruct-q4_0 \
@@ -50,7 +53,7 @@ git diff origin/main...HEAD | ollama-review --provider claude
 
 ## Environment Variables
 
-All CLI flags can also be set via environment variables:
+Provider credentials and common review settings can also be set through environment variables:
 
 | Variable | Flag | Description |
 |----------|------|-------------|
@@ -64,4 +67,9 @@ All CLI flags can also be set via environment variables:
 | `ANTHROPIC_API_KEY` | — | Claude API key |
 | `GEMINI_API_KEY` | — | Gemini API key |
 | `MISTRAL_API_KEY` | — | Mistral API key |
+| `GLM_API_KEY` | — | GLM API key |
+| `MINIMAX_API_KEY` | — | MiniMax API key |
+| `OCR_OPENAI_COMPATIBLE_ENDPOINT` | `--openai-compatible-endpoint` | OpenAI-compatible API base URL |
+| `OCR_OPENAI_COMPATIBLE_API_KEY` | — | OpenAI-compatible API key |
+| `OCR_OPENAI_COMPATIBLE_MODEL` | `--openai-compatible-model` | OpenAI-compatible model name |
 | `GITHUB_TOKEN` | — | GitHub token for PR comments |
