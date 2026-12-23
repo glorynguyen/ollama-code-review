@@ -1,3 +1,10 @@
+# [7.18.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.17.0...v7.18.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** verify fixes after apply ([72d8de5](https://github.com/glorynguyen/ollama-code-review/commit/72d8de5238664860df8eaa7a48ea395d0300b848))
+
 # [7.17.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.16.0...v7.17.0) (2026-12-23)
 
 
