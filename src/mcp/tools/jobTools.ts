@@ -14,7 +14,7 @@ const findingSchema = z.object({
 	id: z.string().min(1),
 	message: z.string().min(1),
 	file: z.string().optional(),
-	line: z.number().int().optional(),
+	line: z.number().int().optional().describe('Source line; required by the VS Code job runtime.'),
 });
 
 function jsonResult(value: unknown): ToolResult {
@@ -93,7 +93,7 @@ export function registerJobTools(
 			description: 'Start a verified agent job through the configured runtime. Verification and explicit approval are required before the host apply callback.',
 			inputSchema: {
 				finding: findingSchema,
-				candidate_workspace_root: z.string().min(1).describe('Candidate workspace used by the runtime verification adapter.'),
+				candidate_workspace_root: z.string().min(1).describe('Workspace root used as the source for a disposable candidate verification workspace.'),
 			},
 		},
 		async ({ finding, candidate_workspace_root }) => {

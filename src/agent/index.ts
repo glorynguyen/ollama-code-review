@@ -8,6 +8,8 @@ export { createVerifiedFixLoopVerification } from './verifiedFixLoop';
 export type { VerifiedFixLoopContext, VerifiedFixLoopVerificationOptions } from './verifiedFixLoop';
 export { createAgentJobRuntime } from './jobRuntime';
 export type { AgentJobRuntimeOptions, AgentJobRuntimeContext } from './jobRuntime';
+export { createVsCodeAgentJobRuntime } from './vsCodeJobRuntime';
+export type { VsCodeAgentJobFix, VsCodeAgentJobRuntimeOptions } from './vsCodeJobRuntime';
 export type {
 	AgentModeConfig,
 	AgentContext,

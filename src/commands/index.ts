@@ -52,6 +52,8 @@ import {
 	type ReviewScore,
 } from '../reviewScore';
 import { runAgentReview } from '../agent';
+import { createVsCodeAgentJobRuntime } from '../agent/vsCodeJobRuntime';
+import type { AgentJobManager } from '../core/agentJobs';
 import { generateMermaidDiagram } from '../diagramGenerator';
 import { parseIssueCategories, extractFilesFromDiff } from '../analytics';
 import {
@@ -172,6 +174,7 @@ let ragUseOllamaEmbeddings: boolean | undefined;
 
 // MCP Server instance (initialised in activate() if enabled)
 let mcpServerInstance: McpServerInstance | undefined;
+let agentJobManager: AgentJobManager | undefined;
 
 /** F-050: Code Health — check for regressions after each scored review. */
 function checkCodeHealthRegression(scoreEntry: ReviewScore, store: ReviewScoreStore): void {
@@ -1520,13 +1523,20 @@ export async function activate(context: vscode.ExtensionContext) {
 		mcpStatusBarItem.show();
 	}
 
+	function getAgentJobManager(): AgentJobManager {
+		if (!agentJobManager) {
+			agentJobManager = createVsCodeAgentJobRuntime();
+		}
+		return agentJobManager;
+	}
+
 	async function startMcpServer(): Promise<void> {
 		if (mcpServerInstance) {
 			return;
 		}
 		const config = vscode.workspace.getConfiguration('ollama-code-review');
 		const port = config.get<number>('mcp.port', 19840);
-		mcpServerInstance = createMcpServer(port);
+		mcpServerInstance = createMcpServer(port, { agentJobs: getAgentJobManager() });
 		try {
 			await mcpServerInstance.start();
 			updateMcpStatusBar(true, port);
