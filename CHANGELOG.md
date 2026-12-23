@@ -1,3 +1,10 @@
+# [7.14.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.13.0...v7.14.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** persist terminal job history ([7e2aca0](https://github.com/glorynguyen/ollama-code-review/commit/7e2aca0c25030855d7009d270174b7e07a5509a9))
+
 # [7.13.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.12.1...v7.13.0) (2026-12-23)
 
 
