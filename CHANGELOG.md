@@ -1,3 +1,10 @@
+# [7.8.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.7.0...v7.8.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** add verified review fix loop ([66c2f04](https://github.com/glorynguyen/ollama-code-review/commit/66c2f0486eea5debc07f74f98c974f286e04944e))
+
 # [7.7.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.6.0...v7.7.0) (2026-12-23)
 
 
