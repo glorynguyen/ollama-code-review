@@ -1,3 +1,10 @@
+# [7.19.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.18.0...v7.19.0) (2026-12-23)
+
+
+### Features
+
+* **ci:** add remediation feedback analysis ([7c07456](https://github.com/glorynguyen/ollama-code-review/commit/7c07456697e9dfb6a52b828613f26b8dbd965ab2))
+
 # [7.18.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.17.0...v7.18.0) (2026-12-23)
 
 
