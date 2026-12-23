@@ -1,0 +1,237 @@
+import {
+	runVerifiedAgentLoop,
+	type AgentLoopFinding,
+	type AgentLoopStatus,
+	type AgentLoopStep,
+	type AgentLoopVerificationResult,
+} from './agentLoop';
+
+export interface AgentJobContext {
+	candidateWorkspaceRoot: string;
+}
+
+export type AgentJobStatus = AgentLoopStatus | 'queued' | 'running';
+
+export interface AgentJob {
+	id: string;
+	finding: AgentLoopFinding;
+	status: AgentJobStatus;
+	fix?: unknown;
+	verification?: AgentLoopVerificationResult;
+	approved?: boolean;
+	steps: AgentLoopStep[];
+	error?: string;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface AgentJobDependencies {
+	generateFix(finding: AgentLoopFinding, context: AgentJobContext): Promise<unknown>;
+	verifyFix(fix: unknown, context: AgentJobContext): Promise<AgentLoopVerificationResult>;
+	applyFix?(fix: unknown, context: AgentJobContext): Promise<void>;
+	isCancelled?(context: AgentJobContext): boolean | Promise<boolean>;
+}
+
+export interface AgentJobManagerOptions {
+	createId?: () => string;
+	now?: () => Date;
+}
+
+export type AgentJobErrorCode = 'NOT_FOUND' | 'NOT_WAITING_FOR_APPROVAL' | 'ALREADY_FINISHED';
+
+export class AgentJobError extends Error {
+	constructor(public readonly code: AgentJobErrorCode, message: string) {
+		super(message);
+		this.name = 'AgentJobError';
+	}
+}
+
+interface PendingApproval {
+	resolve(approved: boolean): void;
+}
+
+interface InternalAgentJob {
+	job: AgentJob;
+	context: AgentJobContext;
+	cancelRequested: boolean;
+	pendingApproval?: PendingApproval;
+}
+
+export class AgentJobManager {
+	private readonly jobs = new Map<string, InternalAgentJob>();
+	private nextId = 0;
+	private readonly createId: () => string;
+	private readonly now: () => Date;
+
+	constructor(private readonly dependencies: AgentJobDependencies, options: AgentJobManagerOptions = {}) {
+		this.createId = options.createId ?? (() => `job-${++this.nextId}`);
+		this.now = options.now ?? (() => new Date());
+	}
+
+	createJob(finding: AgentLoopFinding, context: AgentJobContext): AgentJob {
+		const id = this.createId();
+		if (this.jobs.has(id)) {
+			throw new Error(`Agent job ID already exists: ${id}`);
+		}
+		const timestamp = this.now().toISOString();
+		const internal: InternalAgentJob = {
+			job: {
+				id,
+				finding: { ...finding },
+				status: 'queued',
+				steps: [],
+				createdAt: timestamp,
+				updatedAt: timestamp,
+			},
+			context: { ...context },
+			cancelRequested: false,
+		};
+		this.jobs.set(id, internal);
+		internal.job.status = 'running';
+		internal.job.updatedAt = this.now().toISOString();
+		void this.execute(internal);
+		return this.snapshot(internal);
+	}
+
+	getJob(id: string): AgentJob {
+		return this.snapshot(this.requireJob(id));
+	}
+
+	listJobs(): AgentJob[] {
+		return [...this.jobs.values()].map(job => this.snapshot(job));
+	}
+
+	approveJob(id: string): AgentJob {
+		return this.resolveApproval(id, true);
+	}
+
+	denyJob(id: string): AgentJob {
+		return this.resolveApproval(id, false);
+	}
+
+	cancelJob(id: string): AgentJob {
+		const internal = this.requireJob(id);
+		if (isTerminalStatus(internal.job.status)) {
+			throw new AgentJobError('ALREADY_FINISHED', `Agent job ${id} is already finished`);
+		}
+		internal.cancelRequested = true;
+		internal.job.status = 'cancelled';
+		this.touch(internal);
+		const pending = internal.pendingApproval;
+		internal.pendingApproval = undefined;
+		pending?.resolve(false);
+		return this.snapshot(internal);
+	}
+
+	private async execute(internal: InternalAgentJob): Promise<void> {
+		try {
+			const result = await runVerifiedAgentLoop<unknown, AgentJobContext>(
+				internal.job.finding,
+				internal.context,
+				{
+					generateFix: async (finding, context) => {
+						if (internal.cancelRequested) {
+							return undefined;
+						}
+						const fix = await this.dependencies.generateFix(finding, context);
+						if (fix !== undefined && fix !== null) {
+							internal.job.fix = fix;
+							this.touch(internal);
+						}
+						return fix;
+					},
+					verifyFix: async (fix, context) => {
+						if (internal.cancelRequested) {
+							return { ran: false, passed: false, summary: 'Cancelled' };
+						}
+						const verification = await this.dependencies.verifyFix(fix, context);
+						internal.job.verification = verification;
+						this.touch(internal);
+						return verification;
+					},
+					requestApproval: (fix, verification) => this.requestApproval(internal, fix, verification),
+					applyFix: this.dependencies.applyFix
+						? async (fix, context) => {
+							if (internal.cancelRequested) {
+								throw new Error('Agent job cancelled');
+							}
+							internal.job.status = 'running';
+							this.touch(internal);
+							await this.dependencies.applyFix!(fix, context);
+						}
+						: undefined,
+					isCancelled: async context => internal.cancelRequested || await this.dependencies.isCancelled?.(context) === true,
+				},
+			);
+			if (result.fix !== undefined) {
+				internal.job.fix = result.fix;
+			}
+			internal.job.verification = result.verification;
+			internal.job.approved = result.approved;
+			internal.job.steps = result.steps;
+			internal.job.error = result.error;
+			internal.job.status = internal.cancelRequested ? 'cancelled' : result.status;
+		} catch (error) {
+			internal.job.status = internal.cancelRequested ? 'cancelled' : 'error';
+			internal.job.error = errorMessage(error);
+		} finally {
+			internal.pendingApproval = undefined;
+			this.touch(internal);
+		}
+	}
+
+	private requestApproval(internal: InternalAgentJob, fix: unknown, verification: AgentLoopVerificationResult): Promise<boolean> {
+		internal.job.fix = fix;
+		internal.job.verification = verification;
+		internal.job.status = 'approval_required';
+		this.touch(internal);
+		if (internal.cancelRequested) {
+			return Promise.resolve(false);
+		}
+		return new Promise<boolean>(resolve => {
+			internal.pendingApproval = { resolve };
+		});
+	}
+
+	private resolveApproval(id: string, approved: boolean): AgentJob {
+		const internal = this.requireJob(id);
+		const pending = internal.pendingApproval;
+		if (!pending) {
+			throw new AgentJobError('NOT_WAITING_FOR_APPROVAL', `Agent job ${id} is not waiting for approval`);
+		}
+		internal.pendingApproval = undefined;
+		internal.job.approved = approved;
+		internal.job.status = 'running';
+		this.touch(internal);
+		pending.resolve(approved);
+		return this.snapshot(internal);
+	}
+
+	private requireJob(id: string): InternalAgentJob {
+		const internal = this.jobs.get(id);
+		if (!internal) {
+			throw new AgentJobError('NOT_FOUND', `Agent job not found: ${id}`);
+		}
+		return internal;
+	}
+
+	private snapshot(internal: InternalAgentJob): AgentJob {
+		return {
+			...internal.job,
+			finding: { ...internal.job.finding },
+			steps: internal.job.steps.map(step => ({ ...step })),
+		};
+	}
+
+	private touch(internal: InternalAgentJob): void {
+		internal.job.updatedAt = this.now().toISOString();
+	}
+}
+
+function isTerminalStatus(status: AgentJobStatus): boolean {
+	return !['queued', 'running', 'approval_required'].includes(status);
+}
+
+function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}

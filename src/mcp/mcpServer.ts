@@ -5,6 +5,11 @@ import { registerAllTools } from './tools';
 import { registerAllResources } from './resources';
 import { createHttpServer, listen } from './transport';
 import { mcpBridge } from './context';
+import type { AgentJobManager } from '../core/agentJobs';
+
+export interface McpServerOptions {
+	agentJobs?: AgentJobManager;
+}
 
 export interface McpServerInstance {
 	start(): Promise<void>;
@@ -19,7 +24,7 @@ export interface McpServerInstance {
  * a fresh transport + McpServer pair (required by SDK v1.29+).
  * The server is NOT started until `.start()` is called.
  */
-export function createMcpServer(port: number): McpServerInstance {
+export function createMcpServer(port: number, options: McpServerOptions = {}): McpServerInstance {
 	let httpServer: http.Server | null = null;
 	let running = false;
 
@@ -46,7 +51,7 @@ export function createMcpServer(port: number): McpServerInstance {
 				);
 
 				try {
-					registerAllTools(mcp);
+					registerAllTools(mcp, { agentJobs: options.agentJobs });
 					registerAllResources(mcp);
 
 					await mcp.connect(transport);

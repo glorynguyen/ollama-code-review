@@ -6,6 +6,8 @@ export { runAgentReview, getAgentModeConfig, DEFAULT_AGENT_CONFIG } from './orch
 export { isAICallerFn } from './types';
 export { createVerifiedFixLoopVerification } from './verifiedFixLoop';
 export type { VerifiedFixLoopContext, VerifiedFixLoopVerificationOptions } from './verifiedFixLoop';
+export { createAgentJobRuntime } from './jobRuntime';
+export type { AgentJobRuntimeOptions, AgentJobRuntimeContext } from './jobRuntime';
 export type {
 	AgentModeConfig,
 	AgentContext,
