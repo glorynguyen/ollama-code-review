@@ -1,3 +1,10 @@
+# [7.6.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.5.0...v7.6.0) (2026-12-23)
+
+
+### Features
+
+* **cli:** add agent review handoff output ([93a2baf](https://github.com/glorynguyen/ollama-code-review/commit/93a2baf50c087859af242559d60914f5200a6e10))
+
 # [7.5.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.4.0...v7.5.0) (2026-12-23)
 
 
