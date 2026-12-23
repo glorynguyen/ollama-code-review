@@ -1,5 +1,15 @@
 import * as assert from 'assert';
-import { evaluateBenchmark, formatBenchmarkReport, loadBenchmarkCases, runBenchmark, type BenchmarkCase } from '../benchmark';
+import {
+	evaluateBenchmark,
+	evaluateQualityGate,
+	formatBenchmarkReport,
+	formatQualityGateReport,
+	loadBenchmarkCases,
+	runBenchmark,
+	runQualityGate,
+	qualityGateFixtures,
+	type BenchmarkCase,
+} from '../benchmark';
 
 const cases: BenchmarkCase[] = [
 	{
@@ -73,5 +83,65 @@ suite('F-059 Review Quality Lab Test Suite', () => {
 		assert.match(report, /model-x/);
 		assert.match(report, /Recall/);
 		assert.match(report, /sql/);
+	});
+
+	test('matches expected severity and line when provided', () => {
+		const benchmarkCases: BenchmarkCase[] = [
+			{
+				id: 'severity',
+				diff: '',
+				expected: [{ severity: 'high', file: 'src/a.ts', line: 4, keywords: ['bug'] }],
+			},
+			{
+				id: 'line',
+				diff: '',
+				expected: [{ severity: 'high', file: 'src/a.ts', line: 4, keywords: ['bug'] }],
+			},
+		];
+		const summary = evaluateBenchmark(benchmarkCases, {
+			severity: { findings: [{ severity: 'medium', message: 'bug', file: 'src/a.ts', line: 4 }] },
+			line: { findings: [{ severity: 'high', message: 'bug', file: 'src/a.ts', line: 5 }] },
+		});
+		assert.strictEqual(summary.recall, 0);
+		assert.strictEqual(summary.severityMetrics?.high?.expected, 2);
+		assert.strictEqual(summary.severityMetrics?.high?.matched, 0);
+	});
+
+	test('quality gate passes deterministic fixtures', async () => {
+		const result = await runQualityGate(
+			qualityGateFixtures.map(fixture => fixture.benchmarkCase),
+			'mock',
+			async benchmarkCase => {
+				const fixture = qualityGateFixtures.find(item => item.benchmarkCase.id === benchmarkCase.id);
+				if (!fixture) { throw new Error('Missing fixture'); }
+				return fixture.mock;
+			},
+		);
+		assert.strictEqual(result.passed, true);
+		assert.strictEqual(result.summary.totalCases, 10);
+		assert.match(formatQualityGateReport(result), /PASS/);
+	});
+
+	test('quality gate rejects critical severity regressions', async () => {
+		const result = await runQualityGate(
+			qualityGateFixtures.map(fixture => fixture.benchmarkCase),
+			'mock',
+			async () => ({ findings: [] }),
+		);
+		assert.strictEqual(result.passed, false);
+		assert.ok(result.failures.some(failure => failure.metric === 'severityRecall' && failure.severity === 'critical'));
+		assert.match(formatQualityGateReport(result), /FAIL/);
+	});
+
+	test('quality gate rejects missing anchors', () => {
+		const fixture = qualityGateFixtures[0];
+		const summary = evaluateBenchmark([fixture.benchmarkCase], {
+			[fixture.benchmarkCase.id]: {
+				findings: [{ severity: 'critical', message: 'SQL injection', file: 'src/db.ts' }],
+			},
+		});
+		const result = evaluateQualityGate(summary);
+		assert.strictEqual(result.passed, false);
+		assert.ok(result.failures.some(failure => failure.metric === 'anchorAccuracy'));
 	});
 });
