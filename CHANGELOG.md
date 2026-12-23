@@ -1,3 +1,10 @@
+# [7.10.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.9.0...v7.10.0) (2026-12-23)
+
+
+### Features
+
+* **analytics:** add agent observability dashboard ([a21d1b3](https://github.com/glorynguyen/ollama-code-review/commit/a21d1b3e4c6cf3574e3c212c15894bc7cf299e6e))
+
 # [7.9.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.8.0...v7.9.0) (2026-12-23)
 
 
