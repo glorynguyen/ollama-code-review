@@ -51,7 +51,8 @@ Ranked by **impact x feasibility**, building on existing infrastructure:
 **Implemented with:**
 - `src/reviewCache.ts` — hash-based cache with TTL and max-entry pruning
 - `src/commands/index.ts` — cache lookup/storage around structured review generation
-- `src/reviewProvider.ts` — "Cached" badge and cache metadata in System Info
+- `src/reviewProvider.ts` — metrics data and cache state
+- `src/reviewPanelHtml.ts` — "Cached" badge and cache metadata in System Info
 - `package.json` — `cache.enabled`, `cache.ttlMinutes`, and `cache.maxEntries` settings
 
 ---

@@ -42,7 +42,7 @@ Seven cloud/local providers fully integrated with dedicated API callers, model d
 | Mistral AI | mistral-large, mistral-small, codestral | `mistralApiKey` |
 | MiniMax | MiniMax-M2.5 | `minimaxApiKey` |
 
-**Implementation:** Model detection functions (`isClaudeModel()`, etc.) and dedicated API callers (`callClaudeAPI()`, etc.) in `src/extension.ts`.
+**Implementation:** Model detection functions (`isClaudeModel()`, etc.) in `src/commands/providerModelUtils.ts` and dedicated API callers (`callClaudeAPI()`, etc.) in `src/commands/cloudProviderClients.ts`, re-exported by `src/commands/providerClients.ts`.
 
 ---
 
@@ -80,7 +80,7 @@ Captures and displays per-provider performance metrics in a collapsible "System 
 
 **Metrics by provider:** Token counts (input/output), duration, tokens/sec (Ollama), VRAM usage (Ollama), rate limit info (HF).
 
-**Implementation:** `PerformanceMetrics` interface in `src/extension.ts`, display logic in `src/reviewProvider.ts`.
+**Implementation:** `PerformanceMetrics` interface in `src/commands/providerMetrics.ts`, display logic in `src/reviewProvider.ts` and `src/reviewPanelHtml.ts`.
 
 ---
 
@@ -273,13 +273,14 @@ Add export button to review webview panel with dropdown:
 
 #### Implementation Notes
 
-1. Add export buttons to `reviewProvider.ts` webview
+1. Add export buttons to the review webview; keep handlers in `reviewProvider.ts` and template markup in `reviewPanelHtml.ts`
 2. Handle export actions via webview messaging
 3. For Gist: Use existing `@octokit/rest` dependency
 
 #### Files to Modify
 
-- `src/reviewProvider.ts` - Add export UI and handlers
+- `src/reviewProvider.ts` - Add export handlers
+- `src/reviewPanelHtml.ts` - Add export UI template
 - `src/extension.ts` - Add export command handlers
 - `package.json` - Add commands
 
@@ -1408,8 +1409,9 @@ Current reviews show a loading spinner for 10-60 seconds before any content appe
 #### Files to Modify
 
 - `src/extension.ts` — Update all `callXxxAPI()` functions to support `stream: true`
-- `src/reviewProvider.ts` — Add `StreamRenderer` for incremental DOM updates
-- `src/chat/sidebarProvider.ts` — Stream into sidebar chat
+- `src/reviewPanelHtml.ts` — Add incremental DOM updates for the review panel
+- `src/chat/sidebarProvider.ts` — Stream messages into sidebar chat
+- `src/chat/sidebarHtml.ts` — Render incremental sidebar updates
 
 #### Acceptance Criteria
 
@@ -1674,7 +1676,12 @@ src/
 ├── extension.ts              # thin wrapper: lazy-loads commands module
 ├── commands/
 │   ├── index.ts              # activation logic + command registration + workflows
-│   ├── providerClients.ts    # provider detection, API clients, streaming, metrics
+│   ├── providerClients.ts    # public provider API barrel + active-model lookup
+│   ├── providerMetrics.ts    # shared performance metrics state
+│   ├── providerModelUtils.ts # model detection helpers
+│   ├── cloudProviderClients.ts # cloud provider API callers
+│   ├── chatClients.ts        # chat provider clients
+│   ├── streamingClients.ts   # streaming provider clients
 │   ├── aiActions.ts          # explain/tests/fix/docs/suggestion helpers
 │   └── uiHelpers.ts          # status bar, QuickPick, and shared UI utilities
 ```
@@ -1683,9 +1690,10 @@ src/
 
 1. Extracted command/runtime logic from `extension.ts` into `src/commands/*`.
 2. `extension.ts` now delegates through lazy module loading.
-3. Provider routing and metrics logic moved to `src/commands/providerClients.ts`.
+3. Provider routing and metrics logic are split across `providerModelUtils.ts`, `providerMetrics.ts`, `cloudProviderClients.ts`, `chatClients.ts`, and `streamingClients.ts`; `providerClients.ts` remains the compatibility barrel.
 4. Shared UI helpers and AI code-action helpers moved to `uiHelpers.ts` and `aiActions.ts`.
-5. Behavior remains unchanged for end users (structural refactor only).
+5. Webview HTML templates are separated into dedicated `*Html.ts` modules while their providers retain behavior and message handling.
+6. Behavior remains unchanged for end users (structural refactor only).
 
 #### Acceptance Criteria
 
