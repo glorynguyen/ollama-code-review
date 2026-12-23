@@ -32,9 +32,15 @@ export interface AgentJobDependencies {
 	isCancelled?(context: AgentJobContext): boolean | Promise<boolean>;
 }
 
+export interface AgentJobStore {
+	loadJobs(): AgentJob[];
+	saveJobs(jobs: readonly AgentJob[]): void;
+}
+
 export interface AgentJobManagerOptions {
 	createId?: () => string;
 	now?: () => Date;
+	jobStore?: AgentJobStore;
 }
 
 export type AgentJobErrorCode = 'NOT_FOUND' | 'NOT_WAITING_FOR_APPROVAL' | 'ALREADY_FINISHED';
@@ -62,10 +68,23 @@ export class AgentJobManager {
 	private nextId = 0;
 	private readonly createId: () => string;
 	private readonly now: () => Date;
+	private jobStore?: AgentJobStore;
 
 	constructor(private readonly dependencies: AgentJobDependencies, options: AgentJobManagerOptions = {}) {
 		this.createId = options.createId ?? (() => `job-${++this.nextId}`);
 		this.now = options.now ?? (() => new Date());
+		this.jobStore = options.jobStore;
+		this.restoreJobs();
+	}
+
+	setJobStore(jobStore?: AgentJobStore): void {
+		if (this.jobStore === jobStore) {
+			return;
+		}
+		this.jobStore = jobStore;
+		if (jobStore) {
+			this.restoreJobs();
+		}
 	}
 
 	createJob(finding: AgentLoopFinding, context: AgentJobContext): AgentJob {
@@ -225,10 +244,52 @@ export class AgentJobManager {
 
 	private touch(internal: InternalAgentJob): void {
 		internal.job.updatedAt = this.now().toISOString();
+		this.persist();
+	}
+
+	private restoreJobs(): void {
+		if (!this.jobStore) {
+			return;
+		}
+		let jobs: AgentJob[];
+		try {
+			jobs = this.jobStore.loadJobs();
+		} catch {
+			return;
+		}
+		for (const job of jobs) {
+			const match = /^job-(\d+)$/.exec(job.id);
+			if (match) {
+				this.nextId = Math.max(this.nextId, Number(match[1]));
+			}
+			if (!isTerminalStatus(job.status) || this.jobs.has(job.id)) {
+				continue;
+			}
+			this.jobs.set(job.id, {
+				job,
+				context: { candidateWorkspaceRoot: '' },
+				cancelRequested: true,
+			});
+		}
+	}
+
+	private persist(): void {
+		if (!this.jobStore) {
+			return;
+		}
+		const jobs = [...this.jobs.values()]
+			.map(internal => internal.job)
+			.filter(job => isTerminalStatus(job.status))
+			.map(job => ({ ...job, fix: undefined }));
+		try {
+			this.jobStore.saveJobs(jobs);
+		} catch {
+			return;
+		}
 	}
 }
 
-function isTerminalStatus(status: AgentJobStatus): boolean {
+export function isTerminalStatus(status: AgentJobStatus): boolean {
 	return !['queued', 'running', 'approval_required'].includes(status);
 }
 

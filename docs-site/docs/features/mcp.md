@@ -146,7 +146,7 @@ The verified loop requires verification and explicit approval before the VS Code
 - `GET /api/agent/observability` returns the JSON snapshot.
 - `GET /api/agent/observability/dashboard` returns the HTML dashboard.
 
-Evaluation history is supplied by the host through `getEvaluationRuns`; the in-memory job manager does not persist jobs.
+Evaluation history is supplied by the host through `getEvaluationRuns`. When `ollama-code-review.agentPersistence.enabled` is `true`, the VS Code host supplies terminal job history and successful benchmark evaluation runs from local global storage; generated fix content is not saved, and active or `approval_required` jobs are not restored after a restart. The default is in-memory-only.
 
 ### Troubleshooting
 

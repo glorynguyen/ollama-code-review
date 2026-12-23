@@ -53,7 +53,9 @@ import {
 } from '../reviewScore';
 import { runAgentReview } from '../agent';
 import { createVsCodeAgentJobRuntime } from '../agent/vsCodeJobRuntime';
+import { AgentFileStore } from '../agent/persistence';
 import type { AgentJobManager } from '../core/agentJobs';
+import { createEvaluationRunProvider } from '../core/observability';
 import { generateMermaidDiagram } from '../diagramGenerator';
 import { parseIssueCategories, extractFilesFromDiff } from '../analytics';
 import {
@@ -175,6 +177,7 @@ let ragUseOllamaEmbeddings: boolean | undefined;
 // MCP Server instance (initialised in activate() if enabled)
 let mcpServerInstance: McpServerInstance | undefined;
 let agentJobManager: AgentJobManager | undefined;
+let agentFileStore: AgentFileStore | undefined;
 
 /** F-050: Code Health — check for regressions after each scored review. */
 function checkCodeHealthRegression(scoreEntry: ReviewScore, store: ReviewScoreStore): void {
@@ -1523,9 +1526,23 @@ export async function activate(context: vscode.ExtensionContext) {
 		mcpStatusBarItem.show();
 	}
 
+	function getAgentFileStore(): AgentFileStore | undefined {
+		const config = vscode.workspace.getConfiguration('ollama-code-review');
+		if (!extensionGlobalStoragePath || !config.get<boolean>('agentPersistence.enabled', false)) {
+			return undefined;
+		}
+		if (!agentFileStore) {
+			agentFileStore = new AgentFileStore(extensionGlobalStoragePath);
+		}
+		return agentFileStore;
+	}
+
 	function getAgentJobManager(): AgentJobManager {
+		const jobStore = getAgentFileStore();
 		if (!agentJobManager) {
-			agentJobManager = createVsCodeAgentJobRuntime();
+			agentJobManager = createVsCodeAgentJobRuntime({ jobStore });
+		} else {
+			agentJobManager.setJobStore(jobStore);
 		}
 		return agentJobManager;
 	}
@@ -1536,7 +1553,13 @@ export async function activate(context: vscode.ExtensionContext) {
 		}
 		const config = vscode.workspace.getConfiguration('ollama-code-review');
 		const port = config.get<number>('mcp.port', 19840);
-		mcpServerInstance = createMcpServer(port, { agentJobs: getAgentJobManager() });
+		mcpServerInstance = createMcpServer(port, {
+			agentJobs: getAgentJobManager(),
+			getEvaluationRuns: createEvaluationRunProvider(
+				undefined,
+				() => getAgentFileStore()?.loadEvaluationRuns() ?? [],
+			),
+		});
 		try {
 			await mcpServerInstance.start();
 			updateMcpStatusBar(true, port);
@@ -1629,6 +1652,9 @@ export async function activate(context: vscode.ExtensionContext) {
 		vscode.workspace.onDidChangeConfiguration(async (e) => {
 			const enabledChanged = e.affectsConfiguration('ollama-code-review.mcp.enabled');
 			const writeToolsChanged = e.affectsConfiguration('ollama-code-review.mcp.allowWriteTools');
+			if (e.affectsConfiguration('ollama-code-review.agentPersistence')) {
+				agentJobManager?.setJobStore(getAgentFileStore());
+			}
 			if (!enabledChanged && !writeToolsChanged) {
 				return;
 			}

@@ -563,7 +563,7 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 - `deny_agent_job`
 - `cancel_agent_job`
 
-The VS Code composition root injects a production agent-job runtime into MCP. Job creation reads the finding file and generates a replacement for its `file` + `line` without editing the source or other lines; verification runs in a bounded temporary candidate workspace with `.git` and symlinks excluded. The source remains unchanged until verification passes and the caller explicitly approves the job. Generated fixes are scanned for hardcoded secrets before verification, and invalid verification timeouts use safe defaults. Apply then uses a VS Code workspace edit and aborts if the source or editor content changed. Verification is disabled by default; enable `verification.enabled` and configure trusted commands before using write-gated jobs. The standalone HTTP adapter remains opt-in, binds to `127.0.0.1`, and requires a token for job and observability routes: `GET /api/agent/observability` returns JSON and `GET /api/agent/observability/dashboard` returns HTML. Observability includes verification pass, approval, and apply-failure rates, plus evaluation quality grouped by provider and model.
+The VS Code composition root injects a production agent-job runtime into MCP. Job creation reads the finding file and generates a replacement for its `file` + `line` without editing the source or other lines; verification runs in a bounded temporary candidate workspace with `.git` and symlinks excluded. The source remains unchanged until verification passes and the caller explicitly approves the job. Generated fixes are scanned for hardcoded secrets before verification, and invalid verification timeouts use safe defaults. Apply then uses a VS Code workspace edit and aborts if the source or editor content changed. Verification is disabled by default; enable `verification.enabled` and configure trusted commands before using write-gated jobs. The standalone HTTP adapter remains opt-in, binds to `127.0.0.1`, and requires a token for job and observability routes: `GET /api/agent/observability` returns JSON and `GET /api/agent/observability/dashboard` returns HTML. Observability includes verification pass, approval, and apply-failure rates, plus evaluation quality grouped by provider and model. Set `ollama-code-review.agentPersistence.enabled` to `true` to persist terminal job history and successful benchmark evaluation runs in VS Code global storage; generated fix content is omitted, and active or `approval_required` jobs are not restored after a restart.
 
 **Current MCP resources**
 - `review://scores`
@@ -1677,6 +1677,8 @@ This extension contributes the following settings to your VS Code `settings.json
 * `ollama-code-review.mcp.restartMcp`: If `true`, the MCP server is automatically restarted when relevant settings change.
     * **Type**: `boolean`
     * **Default**: `false`
+* `ollama-code-review.agentPersistence`: Configure local agentic history persistence.
+    * `enabled`: Save terminal agent jobs and successful benchmark evaluation runs in VS Code global storage; generated fix content is omitted and active or `approval_required` jobs are not restored (default: `false`)
 
 You can configure these by opening the Command Palette (`Ctrl+Shift+P`) and searching for `Preferences: Open User Settings (JSON)`.
 

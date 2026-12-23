@@ -63,6 +63,7 @@ All settings are prefixed with `ollama-code-review.*`. API keys, tokens, app pas
 | `verification.autoDetect` | Use existing package.json scripts when explicit commands are empty | `true` |
 | `verification.commands` | Trusted shell commands to verify a fix; agent-job commands run in the candidate workspace | `[]` |
 | `verification.timeoutMs` | Timeout per verification command | `120000` |
+| `agentPersistence.enabled` | Persist terminal agent jobs and successful benchmark evaluation runs in VS Code global storage; active and approval-required jobs are not restored | `false` |
 | `reviewPlanner.enabled` | Score the diff locally and apply a review plan | `false` |
 | `reviewPlanner.autoApplyProfile` | Switch to the planner-recommended profile automatically | `true` |
 | `dependencyReview.licensePolicy.allowed` | Allowed license identifiers or substrings | `[]` |

@@ -20,6 +20,35 @@ export interface EvaluationRunMetrics {
 
 export type EvaluationRunProvider = () => readonly EvaluationRunMetrics[] | Promise<readonly EvaluationRunMetrics[]>;
 
+export function createEvaluationRunProvider(
+	primary: EvaluationRunProvider | undefined,
+	fallback: () => readonly EvaluationRunMetrics[],
+): EvaluationRunProvider {
+	return async () => {
+		let primaryRuns: readonly EvaluationRunMetrics[] = [];
+		try {
+			primaryRuns = await primary?.() ?? [];
+		} catch {
+			primaryRuns = [];
+		}
+		let fallbackRuns: readonly EvaluationRunMetrics[] = [];
+		try {
+			fallbackRuns = fallback();
+		} catch {
+			fallbackRuns = [];
+		}
+		const seen = new Set<string>();
+		return [...primaryRuns, ...fallbackRuns].filter(run => {
+			const key = JSON.stringify(run);
+			if (seen.has(key)) {
+				return false;
+			}
+			seen.add(key);
+			return true;
+		});
+	};
+}
+
 export interface EvaluationMetrics {
 	totalCases: number;
 	totalExpected: number;
