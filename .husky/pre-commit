@@ -1,1 +1,1 @@
-yarn test:unit
+yarn run compile && yarn run test:unit

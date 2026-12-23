@@ -17,11 +17,11 @@ Commit changes to the authoritative lockfile when changing that package's depend
 
 For VS Code extension changes, run `yarn test` from the repository root. It compiles, lints, runs unit and contract tests, then launches the VS Code integration suite. On Linux, run the integration suite under a virtual display with `xvfb-run -a yarn run test:extension`.
 
-For nested package changes, run its locked install and build:
+For nested package changes, run its locked install and checks:
 
 ```sh
 npm ci --prefix packages/cli
-npm run build --prefix packages/cli
+npm test --prefix packages/cli
 
 npm ci --prefix chrome-extension
 npm run build --prefix chrome-extension
