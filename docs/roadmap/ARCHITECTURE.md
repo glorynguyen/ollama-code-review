@@ -34,6 +34,7 @@ The ADRs below preserve their original decision context. The current implementat
 - `src/core/agentLoop.ts` orchestrates generate, verify, approval, and apply callbacks; `src/agent/verifiedFixLoop.ts` adapts verification to a caller-provided candidate workspace without applying changes itself.
 - `src/core/agentJobs.ts` adds the in-memory job lifecycle and explicit approval/cancellation operations. `src/agent/jobRuntime.ts` connects host-provided generate/apply callbacks to the existing verification adapter.
 - `src/mcp/jobHttpApi.ts` provides an opt-in HTTP job transport bound to `127.0.0.1` with token authentication. `src/mcp/tools/jobTools.ts` provides MCP job tools; create, approve, deny, and cancel require `mcp.allowWriteTools` and are checked again at invocation time.
+- `src/core/observability.ts` computes job lifecycle and weighted evaluation metrics from benchmark summaries. `src/analytics/observabilityHtml.ts` renders the transport-independent HTML dashboard. Hosts provide evaluation history through `getEvaluationRuns`.
 - Webview behavior remains in `src/setupGuide.ts`, `src/release/releaseWebviewPanel.ts`, `src/chat/sidebarProvider.ts`, and `src/reviewProvider.ts`.
 - Their HTML templates are separated into `src/setupGuideHtml.ts`, `src/release/releaseWebviewHtml.ts`, `src/chat/sidebarHtml.ts`, and `src/reviewPanelHtml.ts`.
 
@@ -45,7 +46,9 @@ The HTTP adapter exposes these routes under `/api/agent/jobs`:
 - `GET /` lists jobs; `GET /:id` returns one job.
 - `POST /:id/approve`, `POST /:id/deny`, and `POST /:id/cancel` control the lifecycle.
 
-The server is opt-in and binds only to `127.0.0.1`. Every job route requires `X-OCR-MCP-Token` or a Bearer token. Candidate workspace paths must be resolved by the host callback before a job starts. The in-memory manager does not persist jobs, call an AI provider, or apply changes without a host-provided apply callback.
+Observability is available at `GET /api/agent/observability` (JSON snapshot) and `GET /api/agent/observability/dashboard` (HTML). MCP exposes the same snapshot through the read-only `get_agent_observability` tool. Metrics include job status/duration, verification outcomes, weighted recall, false-positive rate, anchor accuracy, and per-model evaluation history.
+
+The server is opt-in and binds only to `127.0.0.1`. Every job and observability route requires `X-OCR-MCP-Token` or a Bearer token. Candidate workspace paths must be resolved by the host callback before a job starts. The in-memory manager does not persist jobs, call an AI provider, or apply changes without a host-provided apply callback.
 
 ---
 

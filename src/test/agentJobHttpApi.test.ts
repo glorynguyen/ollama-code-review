@@ -2,11 +2,14 @@ import * as assert from 'assert';
 import * as http from 'http';
 import { AgentJobManager } from '../core/agentJobs';
 import type { AgentLoopFinding } from '../core/agentLoop';
+import type { EvaluationRunMetrics } from '../core/observability';
 import { createAgentJobHttpServer, type AgentJobHttpServerInstance } from '../mcp/jobHttpApi';
 
 interface TestResponse {
 	status: number;
 	body: any;
+	text: string;
+	contentType?: string;
 }
 
 const finding: AgentLoopFinding = {
@@ -39,11 +42,13 @@ function request(
 				text += chunk;
 			});
 			res.on('end', () => {
+				let body: any;
 				try {
-					resolve({ status: res.statusCode ?? 0, body: text ? JSON.parse(text) : undefined });
-				} catch (error) {
-					reject(error);
+					body = text ? JSON.parse(text) : undefined;
+				} catch {
+					body = undefined;
 				}
+				resolve({ status: res.statusCode ?? 0, body, text, contentType: res.headers['content-type'] });
 			});
 		});
 		req.on('error', reject);
@@ -69,8 +74,10 @@ async function waitForHttpStatus(port: number, id: string, status: string): Prom
 suite('Agent Job HTTP API Test Suite', () => {
 	let server: AgentJobHttpServerInstance | undefined;
 	let manager: AgentJobManager;
+	let evaluationRuns: EvaluationRunMetrics[];
 
 	setup(async () => {
+		evaluationRuns = [];
 		manager = new AgentJobManager({
 			generateFix: async () => ({ code: 'fixed' }),
 			verifyFix: async () => ({ ran: true, passed: true, summary: 'passed' }),
@@ -79,6 +86,7 @@ suite('Agent Job HTTP API Test Suite', () => {
 		server = createAgentJobHttpServer(manager, {
 			getAuthToken: () => 'secret',
 			resolveCandidateWorkspaceRoot: async candidateWorkspaceRoot => candidateWorkspaceRoot,
+			getEvaluationRuns: () => evaluationRuns,
 		});
 		await server.start(0);
 	});
@@ -110,6 +118,26 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(approved.status, 200);
 		const applied = await waitForHttpStatus(server!.port, id, 'applied');
 		assert.strictEqual(applied.body.approved, true);
+	});
+
+	test('exposes observability JSON and an HTML dashboard', async () => {
+		evaluationRuns = [{
+			model: 'model-a',
+			totalCases: 1,
+			totalExpected: 1,
+			totalMatched: 1,
+			totalDurationMs: 1000,
+			cases: [{ totalActual: 1, anchored: 1, falsePositives: 0, score: 1, durationMs: 1000 }],
+		}];
+		const json = await request(server!.port, 'GET', '/api/agent/observability');
+		assert.strictEqual(json.status, 200);
+		assert.strictEqual(json.body.evaluation.totalRuns, 1);
+		assert.strictEqual(json.body.evaluation.recall, 1);
+
+		const dashboard = await request(server!.port, 'GET', '/api/agent/observability/dashboard');
+		assert.strictEqual(dashboard.status, 200);
+		assert.match(dashboard.contentType ?? '', /text\/html/);
+		assert.match(dashboard.text, /Agent Observability/);
 	});
 
 	test('returns not found for an unknown job', async () => {

@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AgentJobManager } from '../../core/agentJobs';
+import { buildAgentObservabilitySnapshot, type EvaluationRunProvider } from '../../core/observability';
 import { mcpBridge } from '../context';
 
 interface ToolResult {
@@ -46,7 +47,12 @@ function writeAccessResult(): ToolResult | undefined {
 	return undefined;
 }
 
-export function registerJobTools(server: McpServer, manager: AgentJobManager | undefined, allowWriteTools: boolean): void {
+export function registerJobTools(
+	server: McpServer,
+	manager: AgentJobManager | undefined,
+	allowWriteTools: boolean,
+	getEvaluationRuns?: EvaluationRunProvider,
+): void {
 	server.registerTool(
 		'list_agent_jobs',
 		{
@@ -63,6 +69,18 @@ export function registerJobTools(server: McpServer, manager: AgentJobManager | u
 			inputSchema: { job_id: z.string().min(1) },
 		},
 		async ({ job_id }) => runJobTool(manager, current => current.getJob(job_id)),
+	);
+
+	server.registerTool(
+		'get_agent_observability',
+		{
+			description: 'Get agent job lifecycle metrics and aggregated evaluation quality for dashboards. No AI calls or command execution.',
+			inputSchema: {},
+		},
+		async () => runJobTool(manager, async current => {
+			const evaluationRuns = await getEvaluationRuns?.() ?? [];
+			return buildAgentObservabilitySnapshot(current.listJobs(), evaluationRuns);
+		}),
 	);
 
 	if (!allowWriteTools) {

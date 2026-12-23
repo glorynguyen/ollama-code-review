@@ -2,10 +2,13 @@ import * as http from 'http';
 import type { AddressInfo } from 'net';
 import { AgentJobError, type AgentJobManager } from '../core/agentJobs';
 import type { AgentLoopFinding } from '../core/agentLoop';
+import { buildAgentObservabilitySnapshot, type EvaluationRunProvider } from '../core/observability';
+import { renderObservabilityDashboardHtml } from '../analytics/observabilityHtml';
 
 export interface AgentJobHttpServerOptions {
 	getAuthToken(): string | Promise<string>;
 	resolveCandidateWorkspaceRoot(candidateWorkspaceRoot: string): Promise<string>;
+	getEvaluationRuns?: EvaluationRunProvider;
 }
 
 export interface AgentJobHttpServerInstance {
@@ -45,12 +48,29 @@ export function createAgentJobHttpServer(
 	async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
 		try {
 			const pathname = new URL(req.url || '/', 'http://127.0.0.1').pathname;
-			if (!pathname.startsWith('/api/agent/jobs')) {
+			const isObservabilityRoute = pathname === '/api/agent/observability' || pathname === '/api/agent/observability/dashboard';
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
 			if (!await isAuthorized(req)) {
 				sendJson(res, 401, { error: 'Unauthorized' });
+				return;
+			}
+
+			if (isObservabilityRoute) {
+				if (req.method !== 'GET') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const evaluationRuns = await options.getEvaluationRuns?.() ?? [];
+				const snapshot = buildAgentObservabilitySnapshot(manager.listJobs(), evaluationRuns);
+				if (pathname === '/api/agent/observability/dashboard') {
+					res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+					res.end(renderObservabilityDashboardHtml(snapshot));
+				} else {
+					sendJson(res, 200, snapshot);
+				}
 				return;
 			}
 

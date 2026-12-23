@@ -6,9 +6,11 @@ import { registerAllResources } from './resources';
 import { createHttpServer, listen } from './transport';
 import { mcpBridge } from './context';
 import type { AgentJobManager } from '../core/agentJobs';
+import type { EvaluationRunProvider } from '../core/observability';
 
 export interface McpServerOptions {
 	agentJobs?: AgentJobManager;
+	getEvaluationRuns?: EvaluationRunProvider;
 }
 
 export interface McpServerInstance {
@@ -51,7 +53,10 @@ export function createMcpServer(port: number, options: McpServerOptions = {}): M
 				);
 
 				try {
-					registerAllTools(mcp, { agentJobs: options.agentJobs });
+					registerAllTools(mcp, {
+						agentJobs: options.agentJobs,
+						getEvaluationRuns: options.getEvaluationRuns,
+					});
 					registerAllResources(mcp);
 
 					await mcp.connect(transport);

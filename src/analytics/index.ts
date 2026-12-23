@@ -12,3 +12,4 @@ export {
 } from './tracker';
 
 export { AnalyticsDashboardPanel } from './dashboard';
+export { renderObservabilityDashboardHtml } from './observabilityHtml';

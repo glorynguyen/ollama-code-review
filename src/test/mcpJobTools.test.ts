@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import { AgentJobManager, type AgentJobStatus } from '../core/agentJobs';
 import type { AgentLoopFinding } from '../core/agentLoop';
+import type { EvaluationRunMetrics } from '../core/observability';
 import { mcpBridge } from '../mcp/context';
 import { registerJobTools } from '../mcp/tools/jobTools';
 
@@ -32,6 +33,15 @@ const finding: AgentLoopFinding = {
 	message: 'SQL injection',
 	file: 'src/db.ts',
 	line: 2,
+};
+
+const evaluationRun: EvaluationRunMetrics = {
+	model: 'model-a',
+	totalCases: 1,
+	totalExpected: 1,
+	totalMatched: 1,
+	totalDurationMs: 1000,
+	cases: [{ totalActual: 1, anchored: 1, falsePositives: 0, score: 1, durationMs: 1000 }],
 };
 
 suite('MCP Agent Job Tools Test Suite', () => {
@@ -67,7 +77,7 @@ suite('MCP Agent Job Tools Test Suite', () => {
 	test('registers read-only job tools by default', () => {
 		const { tools, server } = createServer();
 		registerJobTools(server, manager, false);
-		assert.deepStrictEqual([...tools.keys()], ['list_agent_jobs', 'get_agent_job']);
+		assert.deepStrictEqual([...tools.keys()], ['list_agent_jobs', 'get_agent_job', 'get_agent_observability']);
 	});
 
 	test('registers lifecycle mutation tools only with write access', () => {
@@ -76,6 +86,16 @@ suite('MCP Agent Job Tools Test Suite', () => {
 		for (const name of ['create_agent_job', 'approve_agent_job', 'deny_agent_job', 'cancel_agent_job']) {
 			assert.strictEqual(tools.has(name), true, name);
 		}
+	});
+
+	test('returns observability metrics through MCP', async () => {
+		const { tools, server } = createServer();
+		registerJobTools(server, manager, false, () => [evaluationRun]);
+		const result = await tools.get('get_agent_observability')!({});
+		const body = JSON.parse(result.content[0].text);
+		assert.strictEqual(body.evaluation.totalRuns, 1);
+		assert.strictEqual(body.evaluation.recall, 1);
+		assert.strictEqual(body.jobs.totalJobs, 0);
 	});
 
 	test('creates and approves a job through MCP', async () => {
