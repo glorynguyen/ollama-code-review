@@ -2,6 +2,7 @@ export type AgentLoopStatus =
 	| 'applied'
 	| 'no_fix'
 	| 'verification_failed'
+	| 'post_apply_verification_failed'
 	| 'verification_unavailable'
 	| 'approval_required'
 	| 'approval_denied'
@@ -23,7 +24,7 @@ export interface AgentLoopVerificationResult {
 }
 
 export interface AgentLoopStep {
-	stage: 'generate' | 'verify' | 'approval' | 'apply';
+	stage: 'generate' | 'verify' | 'approval' | 'apply' | 'post_apply_verify';
 	status: 'completed' | 'failed' | 'skipped';
 }
 
@@ -32,6 +33,7 @@ export interface AgentLoopResult<TFix> {
 	finding: AgentLoopFinding;
 	fix?: TFix;
 	verification?: AgentLoopVerificationResult;
+	postApplyVerification?: AgentLoopVerificationResult;
 	approved?: boolean;
 	steps: AgentLoopStep[];
 	error?: string;
@@ -42,6 +44,7 @@ export interface AgentLoopDependencies<TFix, TContext> {
 	verifyFix(fix: TFix, context: TContext): Promise<AgentLoopVerificationResult>;
 	requestApproval?(fix: TFix, verification: AgentLoopVerificationResult, context: TContext): Promise<boolean>;
 	applyFix?(fix: TFix, context: TContext): Promise<void>;
+	verifyAppliedFix?(fix: TFix, context: TContext): Promise<AgentLoopVerificationResult>;
 	isCancelled?(context: TContext): boolean | Promise<boolean>;
 }
 
@@ -57,6 +60,7 @@ export async function runVerifiedAgentLoop<TFix, TContext>(
 	const steps: AgentLoopStep[] = [];
 	let fix: TFix | undefined;
 	let verification: AgentLoopVerificationResult | undefined;
+	let postApplyVerification: AgentLoopVerificationResult | undefined;
 	let approved: boolean | undefined;
 
 	const makeResult = (status: AgentLoopStatus, error?: string): AgentLoopResult<TFix> => ({
@@ -64,6 +68,7 @@ export async function runVerifiedAgentLoop<TFix, TContext>(
 		finding,
 		fix,
 		verification,
+		...(postApplyVerification ? { postApplyVerification } : {}),
 		approved,
 		steps,
 		...(error ? { error } : {}),
@@ -140,6 +145,31 @@ export async function runVerifiedAgentLoop<TFix, TContext>(
 			return makeResult('error', errorMessage(error));
 		}
 		steps.push({ stage: 'apply', status: 'completed' });
+		if (await isCancelled()) {
+			return makeResult('cancelled');
+		}
+		if (typeof dependencies.verifyAppliedFix === 'function') {
+			try {
+				postApplyVerification = await dependencies.verifyAppliedFix(fix, context);
+			} catch (error) {
+				const message = errorMessage(error);
+				postApplyVerification = { ran: false, passed: false, summary: message };
+				steps.push({ stage: 'post_apply_verify', status: 'failed' });
+				return makeResult('error', message);
+			}
+			if (!postApplyVerification || typeof postApplyVerification.ran !== 'boolean' || typeof postApplyVerification.passed !== 'boolean') {
+				steps.push({ stage: 'post_apply_verify', status: 'skipped' });
+				return makeResult('applied');
+			}
+			if (!postApplyVerification.ran) {
+				steps.push({ stage: 'post_apply_verify', status: 'skipped' });
+				return makeResult('applied');
+			}
+			steps.push({ stage: 'post_apply_verify', status: postApplyVerification.passed ? 'completed' : 'failed' });
+			if (!postApplyVerification.passed) {
+				return makeResult('post_apply_verification_failed');
+			}
+		}
 		return makeResult('applied');
 	} catch (error) {
 		return makeResult('error', errorMessage(error));

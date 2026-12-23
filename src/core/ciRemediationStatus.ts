@@ -9,6 +9,8 @@ export interface CiRemediationStatus {
 	approvalRequired: number;
 	verificationPassed: number;
 	verificationFailed: number;
+	postApplyVerificationPassed: number;
+	postApplyVerificationFailed: number;
 	unsuccessful: number;
 	pending: number;
 	jobs: AgentJob[];
@@ -17,6 +19,7 @@ export interface CiRemediationStatus {
 const UNSUCCESSFUL_STATUSES = new Set<AgentJobStatus>([
 	'no_fix',
 	'verification_failed',
+	'post_apply_verification_failed',
 	'verification_unavailable',
 	'approval_denied',
 	'apply_unavailable',
@@ -28,6 +31,8 @@ export function buildCiRemediationStatus(jobs: readonly AgentJob[]): CiRemediati
 	const approvalRequired = jobs.filter(job => job.status === 'approval_required').length;
 	const verificationPassed = jobs.filter(job => job.verification?.ran === true && job.verification.passed).length;
 	const verificationFailed = jobs.filter(job => job.verification?.ran === true && !job.verification.passed).length;
+	const postApplyVerificationPassed = jobs.filter(job => job.postApplyVerification?.ran === true && job.postApplyVerification.passed).length;
+	const postApplyVerificationFailed = jobs.filter(job => job.postApplyVerification?.ran === true && !job.postApplyVerification.passed).length;
 	const unsuccessful = jobs.filter(job => UNSUCCESSFUL_STATUSES.has(job.status)).length;
 	const pending = jobs.filter(job => job.status === 'queued' || job.status === 'running').length;
 	const cancelled = jobs.filter(job => job.status === 'cancelled').length;
@@ -52,6 +57,8 @@ export function buildCiRemediationStatus(jobs: readonly AgentJob[]): CiRemediati
 		approvalRequired,
 		verificationPassed,
 		verificationFailed,
+		postApplyVerificationPassed,
+		postApplyVerificationFailed,
 		unsuccessful,
 		pending,
 		jobs: [...jobs],
@@ -66,7 +73,10 @@ export function formatCiRemediationSummary(status: CiRemediationStatus): string 
 		const verification = job.verification?.ran
 			? job.verification.passed ? 'passed' : 'failed'
 			: 'not run';
-		return `| ${escapeTable(job.id)} | ${escapeTable(location)} | ${job.status} | ${verification} |`;
+		const postApplyVerification = job.postApplyVerification?.ran
+			? job.postApplyVerification.passed ? 'passed' : 'failed'
+			: 'not run';
+		return `| ${escapeTable(job.id)} | ${escapeTable(location)} | ${job.status} | ${verification} | ${postApplyVerification} |`;
 	});
 	return [
 		'## CI Remediation',
@@ -74,10 +84,11 @@ export function formatCiRemediationSummary(status: CiRemediationStatus): string 
 		`**Status:** ${status.state}`,
 		`**Jobs:** ${status.totalJobs} total | ${status.applied} applied | ${status.approvalRequired} awaiting approval | ${status.unsuccessful} unsuccessful`,
 		`**Verification:** ${status.verificationPassed} passed | ${status.verificationFailed} failed`,
+		`**Post-apply verification:** ${status.postApplyVerificationPassed} passed | ${status.postApplyVerificationFailed} failed`,
 		'',
-		'| Job | Finding | Status | Verification |',
-		'|---|---|---|---|',
-		...(rows.length > 0 ? rows : ['| — | — | — | — |']),
+		'| Job | Finding | Status | Verification | Post-apply |',
+		'|---|---|---|---|---|',
+		...(rows.length > 0 ? rows : ['| — | — | — | — | — |']),
 	].join('\n');
 }
 

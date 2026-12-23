@@ -1540,7 +1540,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	function getAgentJobManager(): AgentJobManager {
 		const jobStore = getAgentFileStore();
 		if (!agentJobManager) {
-			agentJobManager = createVsCodeAgentJobRuntime({ jobStore });
+			agentJobManager = createVsCodeAgentJobRuntime({ jobStore, postApplyVerificationEnabled: true });
 		} else {
 			agentJobManager.setJobStore(jobStore);
 		}

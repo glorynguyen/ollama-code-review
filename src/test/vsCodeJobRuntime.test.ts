@@ -42,31 +42,36 @@ function readSource(root: string): string {
 }
 
 function fakeSpawn(
-	exitCode: number,
+	exitCode: number | readonly number[],
 	observations: RuntimeHarness['observations'],
 	events: string[],
 ): SpawnFunction {
+	const exitCodes = typeof exitCode === 'number' ? [exitCode] : exitCode;
+	let invocation = 0;
 	return ((_command: string, _args: readonly string[], options: { cwd: string }) => {
 		events.push('verify');
 		observations.push({
 			cwd: options.cwd,
 			code: fs.readFileSync(path.join(options.cwd, 'src', 'file.ts'), 'utf8'),
 		});
+		const currentExitCode = exitCodes[Math.min(invocation, exitCodes.length - 1)] ?? 0;
+		invocation += 1;
 		const child = new EventEmitter() as unknown as ChildProcess;
 		(child as unknown as { stdout: EventEmitter }).stdout = new EventEmitter();
 		(child as unknown as { stderr: EventEmitter }).stderr = new EventEmitter();
 		child.kill = () => true;
-		setImmediate(() => child.emit('close', exitCode));
+		setImmediate(() => child.emit('close', currentExitCode));
 		return child;
 	}) as SpawnFunction;
 }
 
 function createHarness(
 	root: string,
-	exitCode = 0,
+	exitCode: number | readonly number[] = 0,
 	verificationEnabled = true,
 	generatedCode = fixedCode,
 	spawn?: SpawnFunction,
+	postApplyVerificationEnabled = false,
 ): RuntimeHarness {
 	const events: string[] = [];
 	const observations: RuntimeHarness['observations'] = [];
@@ -84,6 +89,7 @@ function createHarness(
 		}),
 		configuredCommands: ['fake-check'],
 		spawnFn: spawn ?? fakeSpawn(exitCode, observations, events),
+		postApplyVerificationEnabled,
 		applyEdit: async (fix: VsCodeAgentJobFix) => {
 			events.push('apply');
 			const updatedCode = fix.originalFileCode.slice(0, fix.startOffset)
@@ -127,6 +133,54 @@ suite('VS Code Agent Job Runtime Test Suite', () => {
 			await waitForStatus(manager, created.id, 'applied');
 			assert.strictEqual(readSource(root), fixedFileCode);
 			assert.deepStrictEqual(events, ['generate', 'verify', 'apply']);
+		} finally {
+			fs.rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test('verifies the applied source again in a fresh candidate without changing the source', async () => {
+		const root = createWorkspace();
+		try {
+			const { manager, events, observations } = createHarness(root, [0, 0], true, fixedCode, undefined, true);
+			const created = manager.createJob(finding, { candidateWorkspaceRoot: root });
+			await waitForStatus(manager, created.id, 'approval_required');
+			assert.strictEqual(observations.length, 1);
+			manager.approveJob(created.id);
+			await waitForStatus(manager, created.id, 'applied');
+			assert.strictEqual(readSource(root), fixedFileCode);
+			assert.deepStrictEqual(events, ['generate', 'verify', 'apply', 'verify']);
+			assert.strictEqual(observations.length, 2);
+			assert.notStrictEqual(observations[0].cwd, root);
+			assert.notStrictEqual(observations[1].cwd, root);
+			assert.notStrictEqual(observations[0].cwd, observations[1].cwd);
+			assert.strictEqual(observations[0].code, fixedFileCode);
+			assert.strictEqual(observations[1].code, fixedFileCode);
+			assert.throws(() => fs.statSync(observations[0].cwd), /ENOENT/);
+			assert.throws(() => fs.statSync(observations[1].cwd), /ENOENT/);
+			assert.strictEqual(manager.getJob(created.id).postApplyVerification?.passed, true);
+		} finally {
+			fs.rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test('keeps the applied source when post-apply verification fails', async () => {
+		const root = createWorkspace();
+		try {
+			const { manager, events, observations } = createHarness(root, [0, 1], true, fixedCode, undefined, true);
+			const created = manager.createJob(finding, { candidateWorkspaceRoot: root });
+			await waitForStatus(manager, created.id, 'approval_required');
+			manager.approveJob(created.id);
+			await waitForStatus(manager, created.id, 'post_apply_verification_failed');
+			assert.strictEqual(readSource(root), fixedFileCode);
+			assert.deepStrictEqual(events, ['generate', 'verify', 'apply', 'verify']);
+			assert.strictEqual(observations.length, 2);
+			assert.strictEqual(observations[1].code, fixedFileCode);
+			assert.notStrictEqual(observations[1].cwd, root);
+			assert.throws(() => fs.statSync(observations[1].cwd), /ENOENT/);
+			const job = manager.getJob(created.id);
+			assert.deepStrictEqual(job.postApplyVerification?.ran, true);
+			assert.deepStrictEqual(job.postApplyVerification?.passed, false);
+			assert.deepStrictEqual(job.steps.at(-1), { stage: 'post_apply_verify', status: 'failed' });
 		} finally {
 			fs.rmSync(root, { recursive: true, force: true });
 		}

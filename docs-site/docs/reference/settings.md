@@ -23,7 +23,7 @@ This page groups common settings by workflow. For the complete list, current def
 | `restoreLastReview` | Auto-restore the last review's findings and annotations on startup | `true` |
 | `streaming.enabled` | Enable token-by-token output | `true` |
 | `findingLifecycle.enabled` | Track findings across reviews and apply learned suppressions | `true` |
-| `verification.enabled` | Run build/lint/test checks in the fix verification workspace | `false` |
+| `verification.enabled` | Run build/lint/test checks in disposable candidate workspaces before apply and, when enabled by the host, again on the applied result | `false` |
 | `verification.autoDetect` | Use existing package.json scripts when explicit commands are empty | `true` |
 | `verification.commands` | Trusted shell commands used to verify a fix | `[]` |
 | `verification.timeoutMs` | Timeout per verification command | `120000` |

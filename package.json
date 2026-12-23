@@ -2014,12 +2014,12 @@
             "commands": [],
             "timeoutMs": 120000
           },
-          "markdownDescription": "**F-056** - Verified Fix Loop. Run typecheck/lint/tests for manual fixes, or in a temporary candidate workspace for verified agent jobs. Agent jobs require passing checks and explicit approval before applying an edit.",
+          "markdownDescription": "**F-056** - Verified Fix Loop. Run typecheck/lint/tests for manual fixes, or in temporary candidate workspaces for verified agent jobs. Agent jobs require passing checks and explicit approval before applying an edit, then verify the applied result again in a fresh candidate copy.",
           "properties": {
             "enabled": {
               "type": "boolean",
               "default": false,
-              "description": "Run verification commands for fixes. Disabled by default; agent jobs run trusted commands only in a temporary candidate workspace and require approval before editing."
+              "description": "Run verification commands for fixes. Disabled by default; agent jobs run trusted commands only in temporary candidate workspaces, require approval before editing, and can verify the applied result again afterward."
             },
             "autoDetect": {
               "type": "boolean",
@@ -2032,7 +2032,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "Trusted shell commands to run for fix verification. Leave empty to auto-detect package scripts; agent jobs execute them in the candidate workspace."
+              "description": "Trusted shell commands to run for fix verification. Leave empty to auto-detect package scripts; agent jobs execute them only in disposable candidate workspaces before and after apply."
             },
             "timeoutMs": {
               "type": "number",

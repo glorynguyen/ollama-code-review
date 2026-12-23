@@ -81,6 +81,8 @@ export interface AgentJobMetrics {
 	cancelledJobs: number;
 	verificationPassedJobs: number;
 	verificationFailedJobs: number;
+	postApplyVerificationPassedJobs: number;
+	postApplyVerificationFailedJobs: number;
 	approvalDecisionJobs: number;
 	approvedJobs: number;
 	applyAttemptedJobs: number;
@@ -99,7 +101,7 @@ export interface AgentObservabilitySnapshot {
 }
 
 const ACTIVE_STATUSES: AgentJobStatus[] = ['queued', 'running', 'approval_required'];
-const FAILED_STATUSES: AgentJobStatus[] = ['verification_failed', 'verification_unavailable', 'apply_unavailable', 'error'];
+const FAILED_STATUSES: AgentJobStatus[] = ['verification_failed', 'post_apply_verification_failed', 'verification_unavailable', 'apply_unavailable', 'error'];
 
 export function computeAgentJobMetrics(jobs: readonly AgentJob[], now = new Date()): AgentJobMetrics {
 	const nowMs = now.getTime();
@@ -112,6 +114,8 @@ export function computeAgentJobMetrics(jobs: readonly AgentJob[], now = new Date
 	let cancelledJobs = 0;
 	let verificationPassedJobs = 0;
 	let verificationFailedJobs = 0;
+	let postApplyVerificationPassedJobs = 0;
+	let postApplyVerificationFailedJobs = 0;
 	let approvalDecisionJobs = 0;
 	let approvedJobs = 0;
 	let applyAttemptedJobs = 0;
@@ -149,6 +153,12 @@ export function computeAgentJobMetrics(jobs: readonly AgentJob[], now = new Date
 		if (job.verification?.ran === true && job.verification.passed === false) {
 			verificationFailedJobs++;
 		}
+		if (job.postApplyVerification?.ran === true && job.postApplyVerification.passed === true) {
+			postApplyVerificationPassedJobs++;
+		}
+		if (job.postApplyVerification?.ran === true && job.postApplyVerification.passed === false) {
+			postApplyVerificationFailedJobs++;
+		}
 		if (typeof job.approved === 'boolean') {
 			approvalDecisionJobs++;
 			if (job.approved) {
@@ -176,6 +186,8 @@ export function computeAgentJobMetrics(jobs: readonly AgentJob[], now = new Date
 		cancelledJobs,
 		verificationPassedJobs,
 		verificationFailedJobs,
+		postApplyVerificationPassedJobs,
+		postApplyVerificationFailedJobs,
 		approvalDecisionJobs,
 		approvedJobs,
 		applyAttemptedJobs,
@@ -246,6 +258,8 @@ export function formatObservabilityReport(snapshot: AgentObservabilitySnapshot):
 		'| Verification pass rate | Approval rate | Apply failure rate |',
 		'|---:|---:|---:|',
 		`| ${percent(jobs.verificationPassRate)} | ${percent(jobs.approvalRate)} | ${percent(jobs.applyFailureRate)} |`,
+		'',
+		`Post-apply verification: ${jobs.postApplyVerificationPassedJobs} passed | ${jobs.postApplyVerificationFailedJobs} failed`,
 		'',
 		'| Evaluation runs | Cases | Recall | False-positive rate | Anchor accuracy | Avg score |',
 		'|---:|---:|---:|---:|---:|---:|',

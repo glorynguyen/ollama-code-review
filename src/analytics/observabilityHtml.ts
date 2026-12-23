@@ -38,6 +38,7 @@ export function renderObservabilityDashboardHtml(snapshot: AgentObservabilitySna
     ${card('Approval rate', percent(jobs.approvalRate))}
     ${card('Apply failure rate', percent(jobs.applyFailureRate))}
     ${card('Failed', String(jobs.failedJobs))}
+    ${card('Post-apply failed', String(jobs.postApplyVerificationFailedJobs))}
     ${card('Cancelled', String(jobs.cancelledJobs))}
   </div>
   <div class="panel">

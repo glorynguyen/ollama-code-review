@@ -111,6 +111,8 @@ function summarizeStatus(status: CiRemediationStatusResponse): unknown {
     approvalRequired: status.approvalRequired,
     verificationPassed: status.verificationPassed,
     verificationFailed: status.verificationFailed,
+    postApplyVerificationPassed: status.postApplyVerificationPassed,
+    postApplyVerificationFailed: status.postApplyVerificationFailed,
     unsuccessful: status.unsuccessful,
     pending: status.pending,
     summary: status.summary,

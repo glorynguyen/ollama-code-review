@@ -55,6 +55,75 @@ suite('Verified Agent Loop Test Suite', () => {
 		assert.strictEqual(result.approved, true);
 	});
 
+	test('runs post-apply verification after apply with separate evidence', async () => {
+		const events: string[] = [];
+		const dependencies = successfulDependencies(events);
+		dependencies.verifyAppliedFix = async () => {
+			events.push('post_apply_verify');
+			return { ran: true, passed: true, summary: 'post-apply passed' };
+		};
+		const result = await runVerifiedAgentLoop(finding, context, dependencies);
+		assert.strictEqual(result.status, 'applied');
+		assert.deepStrictEqual(events, ['generate', 'verify', 'approval', 'apply', 'post_apply_verify']);
+		assert.deepStrictEqual(result.steps.map(step => step.stage), ['generate', 'verify', 'approval', 'apply', 'post_apply_verify']);
+		assert.deepStrictEqual(result.postApplyVerification, { ran: true, passed: true, summary: 'post-apply passed' });
+		assert.deepStrictEqual(result.verification, { ran: true, passed: true, summary: 'passed' });
+	});
+
+	test('reports post-apply verification failure without rolling back the apply', async () => {
+		const events: string[] = [];
+		const dependencies = successfulDependencies(events);
+		dependencies.verifyAppliedFix = async () => {
+			events.push('post_apply_verify');
+			return { ran: true, passed: false, summary: 'post-apply failed' };
+		};
+		const result = await runVerifiedAgentLoop(finding, context, dependencies);
+		assert.strictEqual(result.status, 'post_apply_verification_failed');
+		assert.deepStrictEqual(events, ['generate', 'verify', 'approval', 'apply', 'post_apply_verify']);
+		assert.deepStrictEqual(result.steps.at(-1), { stage: 'post_apply_verify', status: 'failed' });
+		assert.deepStrictEqual(result.postApplyVerification, { ran: true, passed: false, summary: 'post-apply failed' });
+	});
+
+	test('keeps an applied result when post-apply verification did not run', async () => {
+		const dependencies = successfulDependencies([]);
+		dependencies.verifyAppliedFix = async () => ({ ran: false, passed: true, summary: 'disabled' });
+		const result = await runVerifiedAgentLoop(finding, context, dependencies);
+		assert.strictEqual(result.status, 'applied');
+		assert.deepStrictEqual(result.steps.at(-1), { stage: 'post_apply_verify', status: 'skipped' });
+		assert.deepStrictEqual(result.postApplyVerification, { ran: false, passed: true, summary: 'disabled' });
+	});
+
+	test('stores evidence and returns an error when post-apply verification throws', async () => {
+		const dependencies = successfulDependencies([]);
+		dependencies.verifyAppliedFix = async () => {
+			throw new Error('post-apply unavailable');
+		};
+		const result = await runVerifiedAgentLoop(finding, context, dependencies);
+		assert.strictEqual(result.status, 'error');
+		assert.strictEqual(result.error, 'post-apply unavailable');
+		assert.deepStrictEqual(result.steps.at(-1), { stage: 'post_apply_verify', status: 'failed' });
+		assert.deepStrictEqual(result.postApplyVerification, { ran: false, passed: false, summary: 'post-apply unavailable' });
+	});
+
+	test('does not start post-apply verification when cancelled after apply', async () => {
+		const events: string[] = [];
+		const dependencies = successfulDependencies(events);
+		let applied = false;
+		dependencies.applyFix = async () => {
+			events.push('apply');
+			applied = true;
+		};
+		dependencies.isCancelled = () => applied;
+		dependencies.verifyAppliedFix = async () => {
+			events.push('post_apply_verify');
+			return { ran: true, passed: true, summary: 'passed' };
+		};
+		const result = await runVerifiedAgentLoop(finding, context, dependencies);
+		assert.strictEqual(result.status, 'cancelled');
+		assert.deepStrictEqual(events, ['generate', 'verify', 'approval', 'apply']);
+		assert.strictEqual(result.postApplyVerification, undefined);
+	});
+
 	test('does not request approval or apply when verification fails', async () => {
 		const events: string[] = [];
 		const dependencies = successfulDependencies(events);

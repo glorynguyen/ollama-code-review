@@ -78,9 +78,9 @@ ollama-review-ci-remediate --sarif review.sarif --workspace .
 npm --prefix packages/cli run ci:remediate -- --sarif review.sarif --workspace .
 ```
 
-The adapter reads the SARIF file, creates remediation jobs, polls their status, and prints the Markdown CI summary. It accepts only literal HTTP endpoints on `127.0.0.1` (the default is `http://127.0.0.1:19840`); it does not use proxy environment variables. Use `--no-wait` to print the current status without polling, `--json` for a JSON summary without generated fix content, `--include-notes` to include SARIF notes, and `--timeout`/`--poll-interval` to tune polling.
+The adapter reads the SARIF file, creates remediation jobs, polls their status, and prints the Markdown CI summary with separate pre-apply Verification and Post-apply columns. The JSON summary includes `postApplyVerificationPassed` and `postApplyVerificationFailed` counts. It accepts only literal HTTP endpoints on `127.0.0.1` (the default is `http://127.0.0.1:19840`); it does not use proxy environment variables. Use `--no-wait` to print the current status without polling, `--json` for a JSON summary without generated fix content, `--include-notes` to include SARIF notes, and `--timeout`/`--poll-interval` to tune polling.
 
-Exit code `0` means all jobs applied or there were no actionable findings. Exit code `1` means approval is still required, polling timed out, or remediation was unsuccessful. Exit code `2` indicates input, authentication, or transport errors. The adapter never approves jobs, pushes commits, deploys, or posts PR comments; the host still requires explicit approval before applying a fix.
+Exit code `0` means all jobs applied or there were no actionable findings. Exit code `1` means approval is still required, polling timed out, remediation was unsuccessful, or post-apply verification failed. Exit code `2` indicates input, authentication, or transport errors. The adapter never approves jobs, pushes commits, deploys, posts PR comments, or independently reruns verification; the host requires explicit approval before applying a fix and performs post-apply verification in a fresh candidate copy without automatically rolling back a failed result.
 
 ## Agent Review Handoff
 

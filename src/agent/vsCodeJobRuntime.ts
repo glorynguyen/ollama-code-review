@@ -8,7 +8,7 @@ import { scanDiffForSecrets } from '../secretScanner';
 import { getVerificationConfig as readVerificationConfig } from '../verification/config';
 import { resolveVerificationCommands } from '../verification/resolver';
 import { runVerificationCommands, type SpawnFunction } from '../verification/runner';
-import type { VerificationConfig, VerificationSuiteResult } from '../verification/types';
+import type { VerificationCommand, VerificationConfig, VerificationSuiteResult } from '../verification/types';
 import {
 	createCandidateWorkspace,
 	resolveWorkspaceFile,
@@ -34,6 +34,7 @@ export interface VsCodeAgentJobRuntimeOptions extends VerifiedFixLoopVerificatio
 	getLanguageId?: (filePath: string) => string | Promise<string>;
 	getVerificationConfig?: () => VerificationConfig;
 	verificationEnabled?: boolean;
+	postApplyVerificationEnabled?: boolean;
 	candidateWorkspace?: CandidateWorkspaceOptions;
 	applyEdit?: (fix: VsCodeAgentJobFix, currentCode: string) => Promise<void>;
 }
@@ -92,26 +93,34 @@ export function createVsCodeAgentJobRuntime(
 		if (commands.length === 0) {
 			return noVerificationResult('No verification commands were configured or auto-detected.');
 		}
-		const sourceFilePath = await resolveWorkspaceFile(fix.sourceWorkspaceRoot, fix.relativeFilePath);
-		if (await fs.readFile(sourceFilePath, 'utf8') !== fix.originalFileCode) {
-			throw new Error('Source file changed before verification; regenerate the fix.');
+		return runCandidateVerification(fix.sourceWorkspaceRoot, fix.relativeFilePath, fix.originalFileCode, replaceSnippet(fix, fix.originalFileCode), {
+			commands,
+			timeoutMs: options.timeoutMs ?? config.timeoutMs,
+			candidateWorkspace: options.candidateWorkspace,
+			spawnFn: options.spawnFn,
+		});
+	};
+
+	const verifyApplied = async (fix: VsCodeAgentJobFix): Promise<VerificationSuiteResult> => {
+		const config = options.getVerificationConfig?.() ?? readVerificationConfig();
+		if (!(options.verificationEnabled ?? config.enabled)) {
+			return noVerificationResult('Post-apply verification is disabled.');
 		}
-		const candidate = await createCandidateWorkspace(fix.sourceWorkspaceRoot, options.candidateWorkspace);
-		try {
-			const candidateFilePath = await resolveWorkspaceFile(candidate.root, fix.relativeFilePath);
-			const candidateFileCode = await fs.readFile(candidateFilePath, 'utf8');
-			if (candidateFileCode !== fix.originalFileCode) {
-				throw new Error('Source file changed while staging the candidate workspace.');
-			}
-			await fs.writeFile(candidateFilePath, replaceSnippet(fix, candidateFileCode), 'utf8');
-			return await runVerificationCommands(commands, {
-				cwd: candidate.root,
-				timeoutMs: options.timeoutMs ?? config.timeoutMs,
-				env: { ...process.env, PWD: candidate.root, INIT_CWD: candidate.root },
-			}, options.spawnFn);
-		} finally {
-			await candidate.cleanup();
+		const commands = resolveVerificationCommands({
+			workspaceRoot: fix.sourceWorkspaceRoot,
+			configuredCommands: options.configuredCommands ?? config.commands,
+			autoDetect: options.autoDetect ?? config.autoDetect,
+		});
+		if (commands.length === 0) {
+			return noVerificationResult('No verification commands were configured or auto-detected.');
 		}
+		return runCandidateVerification(fix.sourceWorkspaceRoot, fix.relativeFilePath, replaceSnippet(fix, fix.originalFileCode), undefined, {
+			commands,
+			timeoutMs: options.timeoutMs ?? config.timeoutMs,
+			candidateWorkspace: options.candidateWorkspace,
+			spawnFn: options.spawnFn,
+			staleSourceMessage: 'Source file changed after apply; post-apply verification cancelled.',
+		});
 	};
 
 	const apply = async (fix: VsCodeAgentJobFix): Promise<void> => {
@@ -144,7 +153,47 @@ export function createVsCodeAgentJobRuntime(
 		generateFix: generate,
 		verifyFix: verify,
 		applyFix: apply,
+		...(options.postApplyVerificationEnabled ? { verifyAppliedFix: verifyApplied } : {}),
 	});
+}
+
+interface CandidateVerificationOptions {
+	commands: VerificationCommand[];
+	timeoutMs: number;
+	candidateWorkspace?: CandidateWorkspaceOptions;
+	spawnFn?: SpawnFunction;
+	staleSourceMessage?: string;
+}
+
+async function runCandidateVerification(
+	sourceWorkspaceRoot: string,
+	relativeFilePath: string,
+	expectedFileCode: string,
+	replacementCode: string | undefined,
+	options: CandidateVerificationOptions,
+): Promise<VerificationSuiteResult> {
+	const sourceFilePath = await resolveWorkspaceFile(sourceWorkspaceRoot, relativeFilePath);
+	if (await fs.readFile(sourceFilePath, 'utf8') !== expectedFileCode) {
+		throw new Error(options.staleSourceMessage ?? 'Source file changed before verification; regenerate the fix.');
+	}
+	const candidate = await createCandidateWorkspace(sourceWorkspaceRoot, options.candidateWorkspace);
+	try {
+		const candidateFilePath = await resolveWorkspaceFile(candidate.root, relativeFilePath);
+		const candidateFileCode = await fs.readFile(candidateFilePath, 'utf8');
+		if (candidateFileCode !== expectedFileCode) {
+			throw new Error('Source file changed while staging the candidate workspace.');
+		}
+		if (replacementCode !== undefined) {
+			await fs.writeFile(candidateFilePath, replacementCode, 'utf8');
+		}
+		return await runVerificationCommands(options.commands, {
+			cwd: candidate.root,
+			timeoutMs: options.timeoutMs,
+			env: { ...process.env, PWD: candidate.root, INIT_CWD: candidate.root },
+		}, options.spawnFn);
+	} finally {
+		await candidate.cleanup();
+	}
 }
 
 function containsHardcodedSecret(code: string): boolean {
