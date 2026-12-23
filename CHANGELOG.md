@@ -1,3 +1,10 @@
+# [7.20.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.19.0...v7.20.0) (2026-12-23)
+
+
+### Features
+
+* **ci:** add approval-gated remediation retries ([75c0d38](https://github.com/glorynguyen/ollama-code-review/commit/75c0d38d00a73f20bdafb40b49a8bd75fbe0fdb0))
+
 # [7.19.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.18.0...v7.19.0) (2026-12-23)
 
 
