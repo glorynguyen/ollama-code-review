@@ -9,6 +9,7 @@ export interface EvaluationCaseMetrics {
 }
 
 export interface EvaluationRunMetrics {
+	provider?: string;
 	model?: string;
 	totalCases: number;
 	totalExpected: number;
@@ -31,6 +32,7 @@ export interface EvaluationMetrics {
 }
 
 export interface EvaluationModelMetrics extends EvaluationMetrics {
+	provider: string;
 	model: string;
 	runs: number;
 }
@@ -50,6 +52,13 @@ export interface AgentJobMetrics {
 	cancelledJobs: number;
 	verificationPassedJobs: number;
 	verificationFailedJobs: number;
+	approvalDecisionJobs: number;
+	approvedJobs: number;
+	applyAttemptedJobs: number;
+	applyFailedJobs: number;
+	verificationPassRate: number;
+	approvalRate: number;
+	applyFailureRate: number;
 	averageDurationMs?: number;
 	statusDistribution: Record<string, number>;
 	recentJobs: Array<{ id: string; status: AgentJobStatus; durationMs?: number }>;
@@ -74,6 +83,10 @@ export function computeAgentJobMetrics(jobs: readonly AgentJob[], now = new Date
 	let cancelledJobs = 0;
 	let verificationPassedJobs = 0;
 	let verificationFailedJobs = 0;
+	let approvalDecisionJobs = 0;
+	let approvedJobs = 0;
+	let applyAttemptedJobs = 0;
+	let applyFailedJobs = 0;
 	const terminalDurations: number[] = [];
 
 	for (const job of jobs) {
@@ -107,7 +120,22 @@ export function computeAgentJobMetrics(jobs: readonly AgentJob[], now = new Date
 		if (job.verification?.ran === true && job.verification.passed === false) {
 			verificationFailedJobs++;
 		}
+		if (typeof job.approved === 'boolean') {
+			approvalDecisionJobs++;
+			if (job.approved) {
+				approvedJobs++;
+			}
+		}
+		const applyStep = job.steps.find(step => step.stage === 'apply');
+		if (applyStep && applyStep.status !== 'skipped') {
+			applyAttemptedJobs++;
+			if (applyStep.status === 'failed') {
+				applyFailedJobs++;
+			}
+		}
 	}
+
+	const verificationAttempts = verificationPassedJobs + verificationFailedJobs;
 
 	return {
 		totalJobs: jobs.length,
@@ -119,6 +147,13 @@ export function computeAgentJobMetrics(jobs: readonly AgentJob[], now = new Date
 		cancelledJobs,
 		verificationPassedJobs,
 		verificationFailedJobs,
+		approvalDecisionJobs,
+		approvedJobs,
+		applyAttemptedJobs,
+		applyFailedJobs,
+		verificationPassRate: verificationAttempts === 0 ? 0 : verificationPassedJobs / verificationAttempts,
+		approvalRate: approvalDecisionJobs === 0 ? 0 : approvedJobs / approvalDecisionJobs,
+		applyFailureRate: applyAttemptedJobs === 0 ? 0 : applyFailedJobs / applyAttemptedJobs,
 		averageDurationMs: terminalDurations.length > 0
 			? Math.round(terminalDurations.reduce((sum, duration) => sum + duration, 0) / terminalDurations.length)
 			: undefined,
@@ -134,16 +169,22 @@ export function computeAgentJobMetrics(jobs: readonly AgentJob[], now = new Date
 export function computeEvaluationObservability(runs: readonly EvaluationRunMetrics[]): EvaluationObservabilitySummary {
 	const groups = new Map<string, EvaluationRunMetrics[]>();
 	for (const run of runs) {
+		const provider = run.provider?.trim() || 'unknown';
 		const model = run.model?.trim() || 'unknown';
-		const group = groups.get(model) ?? [];
+		const key = JSON.stringify([provider, model]);
+		const group = groups.get(key) ?? [];
 		group.push(run);
-		groups.set(model, group);
+		groups.set(key, group);
 	}
-	const models = [...groups.entries()].map(([model, modelRuns]) => ({
-		model,
-		runs: modelRuns.length,
-		...summarizeEvaluationRuns(modelRuns),
-	})).sort((a, b) => b.runs - a.runs || a.model.localeCompare(b.model));
+	const models = [...groups.values()].map(modelRuns => {
+		const first = modelRuns[0];
+		return {
+			provider: first.provider?.trim() || 'unknown',
+			model: first.model?.trim() || 'unknown',
+			runs: modelRuns.length,
+			...summarizeEvaluationRuns(modelRuns),
+		};
+	}).sort((a, b) => b.runs - a.runs || a.provider.localeCompare(b.provider) || a.model.localeCompare(b.model));
 
 	return {
 		totalRuns: runs.length,
@@ -173,6 +214,10 @@ export function formatObservabilityReport(snapshot: AgentObservabilitySnapshot):
 		'|---:|---:|---:|---:|---:|---:|---:|',
 		`| ${jobs.totalJobs} | ${jobs.activeJobs} | ${jobs.approvalRequiredJobs} | ${jobs.appliedJobs} | ${jobs.failedJobs} | ${jobs.deniedJobs} | ${jobs.cancelledJobs} |`,
 		'',
+		'| Verification pass rate | Approval rate | Apply failure rate |',
+		'|---:|---:|---:|',
+		`| ${percent(jobs.verificationPassRate)} | ${percent(jobs.approvalRate)} | ${percent(jobs.applyFailureRate)} |`,
+		'',
 		'| Evaluation runs | Cases | Recall | False-positive rate | Anchor accuracy | Avg score |',
 		'|---:|---:|---:|---:|---:|---:|',
 		`| ${evaluation.totalRuns} | ${evaluation.totalCases} | ${percent(evaluation.recall)} | ${percent(evaluation.falsePositiveRate)} | ${percent(evaluation.anchorAccuracy)} | ${percent(evaluation.averageScore)} |`,
@@ -189,9 +234,9 @@ export function formatObservabilityReport(snapshot: AgentObservabilitySnapshot):
 		}
 	}
 	if (evaluation.models.length > 0) {
-		lines.push('', '### Models', '', '| Model | Runs | Recall | False-positive rate | Anchor accuracy |', '|---|---:|---:|---:|---:|');
+		lines.push('', '### Models', '', '| Provider | Model | Runs | Recall | False-positive rate | Anchor accuracy |', '|---|---|---:|---:|---:|---:|');
 		for (const model of evaluation.models) {
-			lines.push(`| ${markdownCell(model.model)} | ${model.runs} | ${percent(model.recall)} | ${percent(model.falsePositiveRate)} | ${percent(model.anchorAccuracy)} |`);
+			lines.push(`| ${markdownCell(model.provider)} | ${markdownCell(model.model)} | ${model.runs} | ${percent(model.recall)} | ${percent(model.falsePositiveRate)} | ${percent(model.anchorAccuracy)} |`);
 		}
 	}
 	return lines.join('\n') + '\n';
