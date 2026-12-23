@@ -1,7 +1,7 @@
 # Feature Specifications
 
 > **Document Version:** 4.0.0
-> **Last Updated:** 2026-02-21
+> **Last Updated:** 2026-12-23
 
 This document contains detailed specifications for each planned feature. Each feature has a unique ID for tracking and reference.
 
@@ -1910,8 +1910,8 @@ A dedicated status bar item (priority 96, between score and guard items) always 
 
 | Attribute | Value |
 |-----------|-------|
-| **Status** | ✅ Implemented; VS Code MCP runtime wired, standalone HTTP host startup remains opt-in |
-| **Scope** | Review Core, verified agent jobs, HTTP/MCP transports, observability, and benchmark scheduling |
+| **Status** | ✅ Implemented; VS Code MCP runtime wired, standalone HTTP host startup and agent persistence remain opt-in |
+| **Scope** | Review Core, verified agent jobs, HTTP/MCP transports, observability, benchmark scheduling, and opt-in terminal history persistence |
 
 ### Overview
 
@@ -1920,7 +1920,8 @@ The review and verification domain logic is separated from VS Code so it can be 
 ### Architecture
 
 - `src/core/agentLoop.ts` enforces generate → verify → approval → apply ordering.
-- `src/core/agentJobs.ts` adds in-memory job lifecycle, approval, denial, and cancellation operations.
+- `src/core/agentJobs.ts` adds job lifecycle, approval, denial, and cancellation operations, with an optional `AgentJobStore` for terminal-only persistence.
+- `src/agent/persistence.ts` provides `AgentFileStore` for terminal jobs and evaluation runs, omitting generated fix content and skipping active or `approval_required` jobs during restore.
 - `src/agent/jobRuntime.ts` injects host generate/apply callbacks and reuses the existing verification adapter.
 - `src/agent/vsCodeJobRuntime.ts` and `src/agent/candidateWorkspace.ts` provide the production VS Code runtime: source reads and AI generation do not edit files, verification uses a bounded temporary copy, and apply requires approval and a stale-source check.
 - `src/mcp/jobHttpApi.ts` provides an opt-in token-authenticated HTTP transport bound to `127.0.0.1`.
@@ -1932,6 +1933,7 @@ The review and verification domain logic is separated from VS Code so it can be 
 
 - Read-only transports do not call AI or apply changes. The write-gated VS Code MCP runtime calls the configured AI provider and applies an edit only after verification and explicit approval; standalone HTTP startup remains host-controlled.
 - HTTP job and observability routes require a token; MCP lifecycle mutations require `mcp.allowWriteTools` and are checked again at invocation. Verification is disabled by default, and candidate workspaces have file/byte limits with `.git` and symlinks excluded.
+- Agent persistence is disabled by default. When enabled, only terminal job metadata and evaluation runs are saved; generated fix content is omitted and pending jobs are not restored.
 - Benchmark schedules are dry-run planners. The CI template remains disabled until provider costs and secrets are explicitly approved.
 - Validate with deterministic unit/contract tests, loopback HTTP/MCP fixtures, the documentation build, and the Review Quality Gate.
 

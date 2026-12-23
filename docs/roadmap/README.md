@@ -1,7 +1,7 @@
 # Ollama Code Review - Product Roadmap
 
 > **Document Version:** 5.0.0
-> **Last Updated:** 2026-02-21
+> **Last Updated:** 2026-12-23
 > **Status:** Active Development
 > **Owner:** Vinh Nguyen
 
@@ -15,7 +15,7 @@ This roadmap outlines future enhancements for the Ollama Code Review VS Code ext
 |----------|-------------|
 | [FEATURES.md](./FEATURES.md) | Detailed feature specifications |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Technical architecture decisions |
-| [CHANGELOG.md](../CHANGELOG.md) | Release history |
+| [CHANGELOG.md](../../CHANGELOG.md) | Release history |
 
 ## What's Been Shipped
 
@@ -128,9 +128,11 @@ v11.0 (2026) ──── Quick Fix from Review Findings (F-033) — one-click A
 
 ## Current Status
 
-- **Current Version:** 7.2.0 + unreleased review-loop features
-- **Next Milestone:** v7.3 (Verified Review Loop)
-- **Theme:** Close the review loop — find, fix, verify, and gate changes with evidence
+- **Current Version:** 7.14.0
+- **Next Milestone:** F-039 Review Trend Alerts
+- **Theme:** Improve review usability, agent observability, and safe persistence
+
+> The phase sections above are historical context. See [CHANGELOG.md](../../CHANGELOG.md) for shipped versions and [ROADMAP.md](../../ROADMAP.md) for the current feature inventory.
 
 ---
 

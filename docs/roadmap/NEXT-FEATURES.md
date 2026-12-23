@@ -4,7 +4,7 @@
 
 All roadmap features (F-001 through F-034, F-037, F-043, F-044), plus F-045 and F-047, are shipped. The extension has comprehensive coverage of: multi-provider AI reviews, findings navigation, single-finding and batch fixes, annotations, analytics, review coverage, sidebar chat, inline edit, secret scanning, model recommendations, and more.
 
-## Completed in the current unreleased review-loop work
+## Completed review-loop and agent runtime work
 
 - **F-054 Verified Fix Loop** — build/lint/test verification after AI fixes.
 - **F-055 Finding Lifecycle** — stable fingerprints, dismiss/accept-risk suppressions.
@@ -15,6 +15,7 @@ All roadmap features (F-001 through F-034, F-037, F-043, F-044), plus F-045 and 
 - **F-035 File-Type Templates** — glob-based prompt guidance from `.ollama-review.yaml`.
 - **F-036 TODO Finder** — TODO/FIXME/HACK/XXX detection in added lines.
 - **Agent Runtime and Observability** — VS Code-independent verified loop, HTTP/MCP job adapters, dashboard metrics, benchmark history, and dry-run schedule planning.
+- **Agent Persistence** — opt-in terminal job and evaluation-run storage; generated fix content is omitted and active or approval-required jobs are not restored.
 
 The items below are kept for historical context. F-048 (Findings Persistence) is already implemented and is no longer the recommended next step.
 
@@ -74,17 +75,15 @@ Ranked by **impact x feasibility**, building on existing infrastructure:
 
 ---
 
-### 4. Findings Persistence Across Sessions (F-048)
+### 4. Findings Persistence Across Sessions (F-048) — **Implemented**
 
-**What:** Currently, findings in the Findings Explorer and inline annotations are lost when VS Code restarts. Persist the last review's findings to globalStorage and restore them on activation. Include a "Review age" indicator (e.g., "Reviewed 2h ago").
+**What:** The last review's findings and inline annotations are persisted to global storage and restored on activation, with review-age metadata.
 
-**Why:** Users lose context when they close and reopen VS Code. The scoring system already persists to JSON — findings can follow the same pattern.
+**Why:** Users retain context when they close and reopen VS Code without running the review again.
 
-**Effort:** Low (1-2 days)
-**Files to modify:**
-- `src/reviewFindings/findingsTreeProvider.ts` — add save/restore from globalStorage
-- `src/reviewDecorations.ts` — restore annotations on activation
-- `src/commands/index.ts` — trigger restore in `activate()`
+**Implemented with:**
+- `src/reviewScore.ts` — persists restorable review scores, findings, and diffs in `review-scores.json`.
+- `src/commands/index.ts` — restores the latest findings and annotations during activation.
 
 ---
 
@@ -106,7 +105,7 @@ Ranked by **impact x feasibility**, building on existing infrastructure:
 
 ## Recommendation
 
-The review loop and agent runtime architecture now include Review Core, a verified agent loop, HTTP/MCP job transports, observability, and benchmark history/schedule planning. The VS Code composition root now supplies AI generation, candidate-workspace verification, and approval-gated apply edits to MCP. The standalone HTTP server still needs an opt-in host startup, and job/evaluation persistence remains future work.
+The review loop and agent runtime architecture now include Review Core, a verified agent loop, HTTP/MCP job transports, observability, benchmark history/schedule planning, and opt-in terminal job/evaluation persistence. The VS Code composition root now supplies AI generation, candidate-workspace verification, and approval-gated apply edits to MCP. The standalone HTTP server still needs an opt-in host startup. Active and approval-required jobs are not restored after a restart.
 
 Validation priorities:
 
