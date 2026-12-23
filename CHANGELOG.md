@@ -1,3 +1,10 @@
+# [7.9.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.8.0...v7.9.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** add verified job transports ([30ad23a](https://github.com/glorynguyen/ollama-code-review/commit/30ad23aa6005efa38b094a75aced983a4632e15f))
+
 # [7.8.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.7.0...v7.8.0) (2026-12-23)
 
 
