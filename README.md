@@ -536,7 +536,7 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 - **Read-only by default**: File write/delete tools, `set_commit_message`, and agent job lifecycle mutations are not registered unless `ollama-code-review.mcp.allowWriteTools` is explicitly enabled.
 - **Browser clients require exact origins and a token**: Configure `ollama-code-review.mcp.allowedOrigins` with `chrome-extension://<extension-id>` (no wildcards), then run `Ollama Code Review: Configure MCP Security (Auth Token)`. Write-enabled servers require a token for every request.
 - **Repository boundaries**: Git and file tools only access the open workspace. Semble external repositories require `ollama-code-review.mcp.allowExternalRepositories: true`.
-- **No AI calls in MCP tools**: Current MCP tools return raw data and assembled prompts/resources only. They do not directly invoke Ollama or any cloud provider.
+- **Read-only MCP tools do not call AI**: Read-only tools return raw data and assembled prompts/resources only. The write-gated `create_agent_job` tool uses the configured VS Code runtime and still requires verification and explicit approval before any edit.
 - **Works alongside normal extension usage**: If MCP is disabled, the extension continues to work normally with the configured model/provider.
 
 **Current MCP tools**
@@ -563,7 +563,7 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 - `deny_agent_job`
 - `cancel_agent_job`
 
-Agent jobs use host-provided generate/apply callbacks, require verification and explicit approval, and never apply changes by default. The opt-in HTTP adapter binds to `127.0.0.1` and requires a token for job and observability routes: `GET /api/agent/observability` returns JSON and `GET /api/agent/observability/dashboard` returns HTML.
+The VS Code composition root injects a production agent-job runtime into MCP. Job creation reads the finding file and generates a replacement for its `file` + `line` without editing the source or other lines; verification runs in a bounded temporary candidate workspace with `.git` and symlinks excluded. The source remains unchanged until verification passes and the caller explicitly approves the job. Apply then uses a VS Code workspace edit and aborts if the source or editor content changed. Verification is disabled by default; enable `verification.enabled` and configure trusted commands before using write-gated jobs. The standalone HTTP adapter remains opt-in, binds to `127.0.0.1`, and requires a token for job and observability routes: `GET /api/agent/observability` returns JSON and `GET /api/agent/observability/dashboard` returns HTML.
 
 **Current MCP resources**
 - `review://scores`

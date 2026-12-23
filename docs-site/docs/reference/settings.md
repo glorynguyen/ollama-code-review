@@ -59,9 +59,9 @@ All settings are prefixed with `ollama-code-review.*`. API keys, tokens, app pas
 | `codeHealth.hotspotCount` | Number of worst-scoring files to display in the Code Health view | `15` |
 
 | `findingLifecycle.enabled` | Track findings across reviews and apply learned suppressions | `true` |
-| `verification.enabled` | Run build/lint/test checks after an AI fix | `false` |
+| `verification.enabled` | Run build/lint/test checks in the fix verification workspace; agent jobs use a temporary candidate copy | `false` |
 | `verification.autoDetect` | Use existing package.json scripts when explicit commands are empty | `true` |
-| `verification.commands` | Explicit shell commands to verify a fix | `[]` |
+| `verification.commands` | Trusted shell commands to verify a fix; agent-job commands run in the candidate workspace | `[]` |
 | `verification.timeoutMs` | Timeout per verification command | `120000` |
 | `reviewPlanner.enabled` | Score the diff locally and apply a review plan | `false` |
 | `reviewPlanner.autoApplyProfile` | Switch to the planner-recommended profile automatically | `true` |

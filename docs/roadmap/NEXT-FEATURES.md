@@ -106,7 +106,7 @@ Ranked by **impact x feasibility**, building on existing infrastructure:
 
 ## Recommendation
 
-The review loop and agent runtime architecture now include Review Core, a verified agent loop, HTTP/MCP job transports, observability, and benchmark history/schedule planning. These are vertical slices: host runtimes still provide AI generation and apply callbacks.
+The review loop and agent runtime architecture now include Review Core, a verified agent loop, HTTP/MCP job transports, observability, and benchmark history/schedule planning. The VS Code composition root now supplies AI generation, candidate-workspace verification, and approval-gated apply edits to MCP. The standalone HTTP server still needs an opt-in host startup, and job/evaluation persistence remains future work.
 
 Validation priorities:
 

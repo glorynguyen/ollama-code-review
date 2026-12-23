@@ -2000,12 +2000,12 @@
             "commands": [],
             "timeoutMs": 120000
           },
-          "markdownDescription": "**F-056** - Verified Fix Loop. After an AI fix is applied, run typecheck/lint/tests and only mark the finding resolved when both the model and the configured checks agree.",
+          "markdownDescription": "**F-056** - Verified Fix Loop. Run typecheck/lint/tests for manual fixes, or in a temporary candidate workspace for verified agent jobs. Agent jobs require passing checks and explicit approval before applying an edit.",
           "properties": {
             "enabled": {
               "type": "boolean",
               "default": false,
-              "description": "Run verification commands after applying a fix. Disabled by default because commands execute in your workspace."
+              "description": "Run verification commands for fixes. Disabled by default; agent jobs run trusted commands only in a temporary candidate workspace and require approval before editing."
             },
             "autoDetect": {
               "type": "boolean",
@@ -2018,7 +2018,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "Shell commands to run after a fix. Leave empty to auto-detect package scripts."
+              "description": "Trusted shell commands to run for fix verification. Leave empty to auto-detect package scripts; agent jobs execute them in the candidate workspace."
             },
             "timeoutMs": {
               "type": "number",

@@ -1,0 +1,181 @@
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import type { AgentJobManager } from '../core/agentJobs';
+import type { AgentLoopFinding } from '../core/agentLoop';
+import { generateFix as generateAiFix } from '../commands/aiActions';
+import { getVerificationConfig as readVerificationConfig } from '../verification/config';
+import { resolveVerificationCommands } from '../verification/resolver';
+import { runVerificationCommands, type SpawnFunction } from '../verification/runner';
+import type { VerificationConfig, VerificationSuiteResult } from '../verification/types';
+import {
+	createCandidateWorkspace,
+	resolveWorkspaceFile,
+	type CandidateWorkspaceOptions,
+} from './candidateWorkspace';
+import { createAgentJobRuntime } from './jobRuntime';
+import type { VerifiedFixLoopContext, VerifiedFixLoopVerificationOptions } from './verifiedFixLoop';
+
+export interface VsCodeAgentJobFix {
+	sourceWorkspaceRoot: string;
+	relativeFilePath: string;
+	originalFileCode: string;
+	originalSnippet: string;
+	fixedCode: string;
+	startOffset: number;
+	endOffset: number;
+	explanation: string;
+}
+
+export interface VsCodeAgentJobRuntimeOptions extends VerifiedFixLoopVerificationOptions {
+	generateFix?: typeof generateAiFix;
+	getLanguageId?: (filePath: string) => string | Promise<string>;
+	getVerificationConfig?: () => VerificationConfig;
+	verificationEnabled?: boolean;
+	candidateWorkspace?: CandidateWorkspaceOptions;
+	applyEdit?: (fix: VsCodeAgentJobFix, currentCode: string) => Promise<void>;
+}
+
+export function createVsCodeAgentJobRuntime(
+	options: VsCodeAgentJobRuntimeOptions = {},
+): AgentJobManager {
+	const generate = async (
+		finding: AgentLoopFinding,
+		context: VerifiedFixLoopContext,
+	): Promise<VsCodeAgentJobFix | undefined> => {
+		if (!finding.file || finding.line === undefined) {
+			throw new Error('VS Code agent jobs require finding.file and finding.line.');
+		}
+		const sourceWorkspaceRoot = await fs.realpath(context.candidateWorkspaceRoot);
+		const sourceFilePath = await resolveWorkspaceFile(sourceWorkspaceRoot, finding.file);
+		const originalFileCode = await fs.readFile(sourceFilePath, 'utf8');
+		const relativeFilePath = path.relative(sourceWorkspaceRoot, sourceFilePath);
+		if (!relativeFilePath || relativeFilePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativeFilePath)) {
+			throw new Error('The finding file must be inside the candidate workspace.');
+		}
+		const { snippet: originalSnippet, startOffset, endOffset } = getLineSnippet(originalFileCode, finding.line);
+		const languageId = options.getLanguageId
+			? await options.getLanguageId(sourceFilePath)
+			: await readLanguageId(sourceFilePath, originalFileCode);
+		const issue = `${finding.message} (line ${finding.line})`;
+		const generated = await (options.generateFix ?? generateAiFix)(originalSnippet, issue, languageId);
+		if (generated.code === originalSnippet) {
+			return undefined;
+		}
+		return {
+			sourceWorkspaceRoot,
+			relativeFilePath,
+			originalFileCode,
+			originalSnippet,
+			fixedCode: generated.code,
+			startOffset,
+			endOffset,
+			explanation: generated.explanation,
+		};
+	};
+
+	const verify = async (fix: VsCodeAgentJobFix): Promise<VerificationSuiteResult> => {
+		const config = options.getVerificationConfig?.() ?? readVerificationConfig();
+		if (!(options.verificationEnabled ?? config.enabled)) {
+			return noVerificationResult('Verification is disabled.');
+		}
+		const commands = resolveVerificationCommands({
+			workspaceRoot: fix.sourceWorkspaceRoot,
+			configuredCommands: options.configuredCommands ?? config.commands,
+			autoDetect: options.autoDetect ?? config.autoDetect,
+		});
+		if (commands.length === 0) {
+			return noVerificationResult('No verification commands were configured or auto-detected.');
+		}
+		const sourceFilePath = await resolveWorkspaceFile(fix.sourceWorkspaceRoot, fix.relativeFilePath);
+		if (await fs.readFile(sourceFilePath, 'utf8') !== fix.originalFileCode) {
+			throw new Error('Source file changed before verification; regenerate the fix.');
+		}
+		const candidate = await createCandidateWorkspace(fix.sourceWorkspaceRoot, options.candidateWorkspace);
+		try {
+			const candidateFilePath = await resolveWorkspaceFile(candidate.root, fix.relativeFilePath);
+			const candidateFileCode = await fs.readFile(candidateFilePath, 'utf8');
+			if (candidateFileCode !== fix.originalFileCode) {
+				throw new Error('Source file changed while staging the candidate workspace.');
+			}
+			await fs.writeFile(candidateFilePath, replaceSnippet(fix, candidateFileCode), 'utf8');
+			return await runVerificationCommands(commands, {
+				cwd: candidate.root,
+				timeoutMs: options.timeoutMs ?? config.timeoutMs,
+				env: { ...process.env, PWD: candidate.root, INIT_CWD: candidate.root },
+			}, options.spawnFn);
+		} finally {
+			await candidate.cleanup();
+		}
+	};
+
+	const apply = async (fix: VsCodeAgentJobFix): Promise<void> => {
+		const sourceFilePath = await resolveWorkspaceFile(fix.sourceWorkspaceRoot, fix.relativeFilePath);
+		const currentCode = await fs.readFile(sourceFilePath, 'utf8');
+		if (currentCode !== fix.originalFileCode) {
+			throw new Error('Source file changed after verification; apply cancelled.');
+		}
+		if (options.applyEdit) {
+			await options.applyEdit(fix, currentCode);
+			return;
+		}
+		const document = await vscode.workspace.openTextDocument(vscode.Uri.file(sourceFilePath));
+		if (document.getText() !== fix.originalFileCode) {
+			throw new Error('Editor content changed after verification; apply cancelled.');
+		}
+		const edit = new vscode.WorkspaceEdit();
+		edit.replace(
+			document.uri,
+			new vscode.Range(document.positionAt(fix.startOffset), document.positionAt(fix.endOffset)),
+			fix.fixedCode,
+		);
+		if (!await vscode.workspace.applyEdit(edit)) {
+			throw new Error('VS Code rejected the approved workspace edit.');
+		}
+	};
+
+	return createAgentJobRuntime<VsCodeAgentJobFix>({
+		generateFix: generate,
+		verifyFix: verify,
+		applyFix: apply,
+	});
+}
+
+async function readLanguageId(filePath: string, originalFileCode: string): Promise<string> {
+	const document = await vscode.workspace.openTextDocument(vscode.Uri.file(filePath));
+	if (document.isDirty && document.getText() !== originalFileCode) {
+		throw new Error('Save or revert unsaved editor changes before creating an agent job.');
+	}
+	return document.languageId;
+}
+
+function getLineSnippet(code: string, line: number): { snippet: string; startOffset: number; endOffset: number } {
+	if (!Number.isInteger(line) || line < 1) {
+		throw new Error('Finding line must be a positive integer.');
+	}
+	const newline = /\r\n|\n|\r/g;
+	let startOffset = 0;
+	for (let currentLine = 1; currentLine < line; currentLine += 1) {
+		const match = newline.exec(code);
+		if (!match) {
+			throw new Error(`Finding line ${line} does not exist in the source file.`);
+		}
+		startOffset = match.index + match[0].length;
+	}
+	newline.lastIndex = startOffset;
+	const nextNewline = newline.exec(code);
+	const endOffset = nextNewline ? nextNewline.index : code.length;
+	const snippet = code.slice(startOffset, endOffset);
+	if (!snippet) {
+		throw new Error(`Finding line ${line} is empty; select a non-empty source line.`);
+	}
+	return { snippet, startOffset, endOffset };
+}
+
+function replaceSnippet(fix: VsCodeAgentJobFix, fileCode: string): string {
+	return fileCode.slice(0, fix.startOffset) + fix.fixedCode + fileCode.slice(fix.endOffset);
+}
+
+function noVerificationResult(summary: string): VerificationSuiteResult {
+	return { ran: false, passed: true, results: [], summary };
+}
