@@ -18,6 +18,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as childProcess from 'child_process';
 import { buildConfig, CliConfig } from './config';
+import { PROVIDER_ID_LIST } from './providerMetadata';
 import { buildPrompt, callAIProvider } from './review';
 import { formatOutput, shouldFailFindings, toSeverityCounts } from './output';
 import { parseFindings } from './findings';
@@ -43,7 +44,7 @@ async function main(): Promise<void> {
     .name('ollama-review')
     .description('AI-powered code review for CI/CD pipelines')
     .version(VERSION)
-    .option('--provider <provider>', 'AI provider: ollama|claude|gemini|mistral|glm|minimax|openai-compatible', 'ollama')
+    .option('--provider <provider>', `AI provider: ${PROVIDER_ID_LIST}`, 'ollama')
     .option('--model <model>', 'Model name (provider-specific)')
     .option('--ollama-endpoint <url>', 'Ollama API endpoint', 'http://localhost:11434/api/generate')
     .option('--openai-compatible-endpoint <url>', 'OpenAI-compatible API endpoint')

@@ -2,14 +2,8 @@
  * F-010: CI/CD Integration — Configuration helpers
  */
 
-export type Provider =
-  | 'ollama'
-  | 'claude'
-  | 'gemini'
-  | 'mistral'
-  | 'openai-compatible'
-  | 'glm'
-  | 'minimax';
+import { PROVIDER_METADATA_LIST, type Provider } from './providerMetadata';
+export type { Provider };
 
 export type OutputFormat = 'text' | 'json' | 'markdown' | 'sarif' | 'github' | 'gitlab' | 'handoff';
 
@@ -64,6 +58,14 @@ export interface CliConfig {
   verbose: boolean;
 }
 
+type ProviderEnvironmentKey = 'apiKeyEnv' | 'endpointEnv' | 'modelEnv';
+
+function readProviderEnvironment(providerId: Provider, key: ProviderEnvironmentKey): string | undefined {
+  const provider = PROVIDER_METADATA_LIST.find(metadata => metadata.id === providerId);
+  const environmentVariable = provider?.[key];
+  return environmentVariable ? process.env[environmentVariable] : undefined;
+}
+
 /** Build CLI config by merging command-line args with environment variables. */
 export function buildConfig(args: Partial<CliConfig>): CliConfig {
   return {
@@ -71,21 +73,30 @@ export function buildConfig(args: Partial<CliConfig>): CliConfig {
     model: args.model ?? process.env.OCR_MODEL ?? 'qwen2.5-coder:14b-instruct-q4_0',
     ollamaEndpoint:
       args.ollamaEndpoint ??
-      process.env.OCR_OLLAMA_ENDPOINT ??
+      readProviderEnvironment('ollama', 'endpointEnv') ??
       'http://localhost:11434/api/generate',
-    claudeApiKey: args.claudeApiKey ?? process.env.ANTHROPIC_API_KEY ?? '',
-    geminiApiKey: args.geminiApiKey ?? process.env.GEMINI_API_KEY ?? '',
-    mistralApiKey: args.mistralApiKey ?? process.env.MISTRAL_API_KEY ?? '',
-    glmApiKey: args.glmApiKey ?? process.env.GLM_API_KEY ?? '',
-    minimaxApiKey: args.minimaxApiKey ?? process.env.MINIMAX_API_KEY ?? '',
+    claudeApiKey:
+      args.claudeApiKey ?? readProviderEnvironment('claude', 'apiKeyEnv') ?? '',
+    geminiApiKey:
+      args.geminiApiKey ?? readProviderEnvironment('gemini', 'apiKeyEnv') ?? '',
+    mistralApiKey:
+      args.mistralApiKey ?? readProviderEnvironment('mistral', 'apiKeyEnv') ?? '',
+    glmApiKey:
+      args.glmApiKey ?? readProviderEnvironment('glm', 'apiKeyEnv') ?? '',
+    minimaxApiKey:
+      args.minimaxApiKey ?? readProviderEnvironment('minimax', 'apiKeyEnv') ?? '',
     openaiCompatibleEndpoint:
       args.openaiCompatibleEndpoint ??
-      process.env.OCR_OPENAI_COMPATIBLE_ENDPOINT ??
+      readProviderEnvironment('openai-compatible', 'endpointEnv') ??
       'http://localhost:1234/v1',
     openaiCompatibleApiKey:
-      args.openaiCompatibleApiKey ?? process.env.OCR_OPENAI_COMPATIBLE_API_KEY ?? '',
+      args.openaiCompatibleApiKey ??
+      readProviderEnvironment('openai-compatible', 'apiKeyEnv') ??
+      '',
     openaiCompatibleModel:
-      args.openaiCompatibleModel ?? process.env.OCR_OPENAI_COMPATIBLE_MODEL ?? '',
+      args.openaiCompatibleModel ??
+      readProviderEnvironment('openai-compatible', 'modelEnv') ??
+      '',
     profile: args.profile ?? process.env.OCR_PROFILE ?? 'general',
     failOnSeverity: (args.failOnSeverity ??
       process.env.OCR_FAIL_ON_SEVERITY ??
