@@ -1,4 +1,5 @@
 import AgentCicdFlow from '@site/src/components/AgentCicdFlow';
+import CiRemediationFlow from '@site/src/components/CiRemediationFlow';
 
 # CI/CD Integration
 
@@ -70,6 +71,8 @@ ollama-review --baseline .ollama-review/baseline.json --fail-on-new --fail-on-se
 JSON output includes a `findings` array with severity, file, line, category, fingerprint, and suggestion fields.
 
 ## CI remediation adapter
+
+<CiRemediationFlow />
 
 With the VS Code agent host running its authenticated loopback HTTP API, the standalone CLI can create and track remediation jobs from a SARIF file:
 
