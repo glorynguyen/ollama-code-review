@@ -9,6 +9,7 @@ This document captures architectural decisions for future features. Each decisio
 
 ## Table of Contents
 
+- [Current Module Map](#current-module-map)
 - [ADR-001: Agent Architecture](#adr-001-agent-architecture)
 - [ADR-002: Local vs Cloud Processing](#adr-002-local-vs-cloud-processing)
 - [ADR-003: Data Storage Strategy](#adr-003-data-storage-strategy)
@@ -17,6 +18,19 @@ This document captures architectural decisions for future features. Each decisio
 - [ADR-006: Provider Abstraction Layer](#adr-006-provider-abstraction-layer)
 - [ADR-007: Streaming Architecture](#adr-007-streaming-architecture)
 - [ADR-008: Sidebar Chat Architecture](#adr-008-sidebar-chat-architecture)
+
+---
+
+## Current Module Map
+
+The ADRs below preserve their original decision context. The current implementation is organized as follows:
+
+- `src/commands/index.ts` is the command composition root.
+- `src/commands/providerClients.ts` is the public provider API compatibility barrel and contains `checkActiveModels()`.
+- `src/commands/providerMetrics.ts`, `providerModelUtils.ts`, `cloudProviderClients.ts`, `chatClients.ts`, and `streamingClients.ts` contain the provider implementations by responsibility.
+- `src/providers/` contains the `ModelProvider` registry and provider classes.
+- Webview behavior remains in `src/setupGuide.ts`, `src/release/releaseWebviewPanel.ts`, `src/chat/sidebarProvider.ts`, and `src/reviewProvider.ts`.
+- Their HTML templates are separated into `src/setupGuideHtml.ts`, `src/release/releaseWebviewHtml.ts`, `src/chat/sidebarHtml.ts`, and `src/reviewPanelHtml.ts`.
 
 ---
 

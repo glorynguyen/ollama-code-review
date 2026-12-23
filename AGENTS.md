@@ -4,6 +4,10 @@
 
 This repository contains a TypeScript VS Code extension for AI-assisted code review. Core extension code lives in `src/`, with modules such as `src/autoReview/`, `src/context/`, and `src/rag/`. The extension entry is `src/extension.ts` and outputs to `dist/`. Command registration is split into focused modules under `src/commands/`; use `CommandContext` for shared extension services and keep `src/commands/index.ts` as the composition root. The headless CLI is in `packages/cli/src/`. The companion Chrome extension is in `chrome-extension/`, with build output in `chrome-extension/dist/`. Static assets are split between `images/` for documentation screenshots, `media/` for webview assets, and `ci-templates/` for pipeline examples. Roadmap and architecture notes live under `docs/`.
 
+Provider code is split by responsibility: `src/commands/providerClients.ts` is the public compatibility barrel (plus `checkActiveModels()`), while `providerMetrics.ts`, `providerModelUtils.ts`, `cloudProviderClients.ts`, `chatClients.ts`, and `streamingClients.ts` contain the implementations. The `src/providers/` directory contains the `ModelProvider` registry and provider classes.
+
+Webview behavior stays in `src/setupGuide.ts`, `src/release/releaseWebviewPanel.ts`, `src/chat/sidebarProvider.ts`, and `src/reviewProvider.ts`; their large HTML templates live in `src/setupGuideHtml.ts`, `src/release/releaseWebviewHtml.ts`, `src/chat/sidebarHtml.ts`, and `src/reviewPanelHtml.ts`.
+
 ## Build, Test, and Development Commands
 
 - `yarn run compile`: type-check and compile with `tsc`.

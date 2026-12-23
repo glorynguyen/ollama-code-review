@@ -27,10 +27,25 @@ src/
 ├── extension.ts          # Thin entry wrapper (lazy-loads command module)
 ├── commands/             # Extracted command/runtime module set (F-027)
 │   ├── index.ts          # Main activation logic and command registration
-│   ├── providerClients.ts # Provider detection, API clients, streaming, metrics
+│   ├── providerClients.ts # Public provider API barrel + active-model lookup
+│   ├── providerMetrics.ts # Shared performance metrics state
+│   ├── providerModelUtils.ts # Model detection helpers
+│   ├── cloudProviderClients.ts # Cloud provider API callers
+│   ├── chatClients.ts    # Chat provider clients
+│   ├── streamingClients.ts # Streaming provider clients
 │   ├── aiActions.ts      # Explain/tests/fix/docs/suggestion AI helpers
 │   └── uiHelpers.ts      # Status bar, QuickPick, and UI utilities
-├── reviewProvider.ts     # Webview panel for review results & interactive chat
+├── providers/            # ModelProvider registry and provider implementations
+├── reviewProvider.ts     # Review panel behavior and interactive chat
+├── reviewPanelHtml.ts    # Review panel HTML template
+├── setupGuide.ts         # Setup guide behavior
+├── setupGuideHtml.ts     # Setup guide HTML template
+├── release/              # Release service and webview panel
+│   ├── releaseWebviewPanel.ts # Release webview behavior
+│   └── releaseWebviewHtml.ts  # Release webview HTML template
+├── chat/                 # Sidebar chat provider and supporting modules
+│   ├── sidebarProvider.ts # Sidebar chat behavior
+│   └── sidebarHtml.ts    # Sidebar chat HTML template
 ├── skillsService.ts      # Agent skills download/caching from GitHub
 ├── skillsBrowserPanel.ts # Skills browser UI webview
 ├── diffFilter.ts         # Diff filtering & ignore patterns (F-002)
@@ -126,10 +141,22 @@ out/                      # Compiled JavaScript output
 |------|-------|---------|
 | `src/extension.ts` | ~60 | Thin wrapper that lazy-loads `src/commands` |
 | `src/commands/index.ts` | ~3,000 | Main extension logic, command registration, review workflows |
-| `src/commands/providerClients.ts` | ~1,100 | Provider routing, API clients, streaming support, performance metrics |
+| `src/commands/providerClients.ts` | ~91 | Public provider API barrel and `checkActiveModels()` |
+| `src/commands/providerMetrics.ts` | ~47 | Shared performance metrics state and accessors |
+| `src/commands/providerModelUtils.ts` | ~60 | Model detection helpers |
+| `src/commands/cloudProviderClients.ts` | ~724 | Cloud provider API callers |
+| `src/commands/chatClients.ts` | ~411 | Chat provider clients |
+| `src/commands/streamingClients.ts` | ~306 | Streaming provider clients |
 | `src/commands/aiActions.ts` | ~290 | Shared AI code-action helper functions |
 | `src/commands/uiHelpers.ts` | ~380 | Shared VS Code UI helpers and pickers |
-| `src/reviewProvider.ts` | ~599 | Webview for displaying reviews with chat interface + export toolbar |
+| `src/reviewProvider.ts` | ~568 | Review panel behavior, chat, and export toolbar |
+| `src/reviewPanelHtml.ts` | ~649 | Review panel HTML template |
+| `src/setupGuide.ts` | ~359 | Setup guide behavior |
+| `src/setupGuideHtml.ts` | ~1,102 | Setup guide HTML template |
+| `src/release/releaseWebviewPanel.ts` | ~677 | Release webview behavior |
+| `src/release/releaseWebviewHtml.ts` | ~1,905 | Release webview HTML template |
+| `src/chat/sidebarProvider.ts` | ~644 | Sidebar chat behavior |
+| `src/chat/sidebarHtml.ts` | ~993 | Sidebar chat HTML template |
 | `src/skillsService.ts` | ~593 | Fetches/caches agent skills from GitHub repos |
 | `src/skillsBrowserPanel.ts` | ~516 | UI for browsing and downloading skills |
 | `src/diffFilter.ts` | ~245 | Diff filtering with ignore patterns and formatting detection |
@@ -487,7 +514,7 @@ Any model available in your local Ollama instance will be auto-discovered. The p
 ## Key Functions in Commands Modules
 
 ### Model Detection
-Located in `src/commands/providerClients.ts`:
+Located in `src/commands/providerModelUtils.ts` and re-exported by `src/commands/providerClients.ts`:
 - `isClaudeModel()` - Check if model is a Claude model
 - `isGlmModel()` - Check if model is a GLM model
 - `isHuggingFaceModel()` - Check if model is Hugging Face
@@ -497,7 +524,7 @@ Located in `src/commands/providerClients.ts`:
 - `isOpenAICompatibleModel()` - Check if model is OpenAI-compatible (returns `model === 'openai-compatible'`)
 
 ### API Callers
-Located in `src/commands/providerClients.ts`:
+Cloud API callers are implemented in `src/commands/cloudProviderClients.ts`; chat and streaming variants are in `src/commands/chatClients.ts` and `src/commands/streamingClients.ts`. They are re-exported through `src/commands/providerClients.ts`.
 - `callClaudeAPI()` - Call Anthropic Claude API
 - `callGlmAPI()` - Call Z.AI GLM API
 - `callHuggingFaceAPI()` - Call Hugging Face Inference API
@@ -505,7 +532,7 @@ Located in `src/commands/providerClients.ts`:
 - `callMistralAPI()` - Call Mistral AI API
 - `callMiniMaxAPI()` - Call MiniMax API
 - `callOpenAICompatibleAPI()` - Call any OpenAI-compatible endpoint (`/v1/chat/completions`)
-- `showOpenAICompatiblePicker()` - Show server preset picker + model name input for initial configuration
+- `showOpenAICompatiblePicker()` - Show server preset picker + model name input for initial configuration (`src/commands/uiHelpers.ts`)
 
 ### Core Workflow
 - `activate()` (`src/commands/index.ts`) - command registration, status bars, file watchers
@@ -525,10 +552,10 @@ Located in `src/commands/aiActions.ts`:
 - `generateDocumentation()` - Generate JSDoc/TSDoc for functions/classes
 
 ### Performance & Model Management
-Located in `src/commands/providerClients.ts` unless noted:
-- `getLastPerformanceMetrics()` - Retrieve captured metrics from last API call
-- `clearPerformanceMetrics()` - Reset metrics state
-- `checkActiveModels()` - Query Ollama's `/api/ps` for active model info (VRAM usage)
+Metrics state is implemented in `src/commands/providerMetrics.ts`; active-model lookup remains in `src/commands/providerClients.ts`:
+- `getLastPerformanceMetrics()` - Retrieve captured metrics from last API call (`src/commands/providerMetrics.ts`)
+- `clearPerformanceMetrics()` - Reset metrics state (`src/commands/providerMetrics.ts`)
+- `checkActiveModels()` - Query Ollama's `/api/ps` for active model info (VRAM usage) (`src/commands/providerClients.ts`)
 - `showHfModelPicker()` - Display HF model selection submenu with recent/popular/custom options (`src/commands/uiHelpers.ts`)
 - `addRecentHfModel()` - Add a model to recent HF models list (`src/commands/uiHelpers.ts`)
 - `updateModelStatusBar()` - Update status bar with current model name (`src/commands/uiHelpers.ts`)
@@ -866,7 +893,7 @@ class FixTracker {
 
 The extension captures and displays performance metrics from API responses in the review panel.
 
-### PerformanceMetrics Interface (src/commands/providerClients.ts)
+### PerformanceMetrics Interface (src/commands/providerMetrics.ts)
 
 ```typescript
 interface PerformanceMetrics {
@@ -930,7 +957,7 @@ interface PerformanceMetrics {
 | MiniMax | Input/output tokens |
 | OpenAI-Compatible | Input/output tokens (from `usage.prompt_tokens` / `usage.completion_tokens`) |
 
-### UI Display (reviewProvider.ts)
+### UI Display (reviewProvider.ts and reviewPanelHtml.ts)
 
 Metrics are displayed in a collapsible "System Info" panel at the bottom of the review webview:
 - Model name and provider
@@ -1003,7 +1030,9 @@ Additional Review Guidelines (N skill(s) applied):
 [skill content]
 ```
 
-## Review Panel Chat (reviewProvider.ts)
+## Review Panel Chat (reviewProvider.ts and reviewPanelHtml.ts)
+
+Conversation and export handlers remain in `reviewProvider.ts`; the HTML template is in `reviewPanelHtml.ts`.
 
 The review panel supports multi-turn interactive chat:
 - Conversation history tracked as `Array<{ role: 'user' | 'assistant' | 'system', content: string }>`
@@ -2145,7 +2174,7 @@ See [docs/roadmap/](./docs/roadmap/) for comprehensive planning documents:
 |---------|----|----------|--------|--------|-------------|
 | Streaming Responses | F-022 | P1 | Medium (3-5 days) | ✅ Complete | SSE/NDJSON streaming for Ollama, Claude, OpenAI-compatible; incremental review panel rendering |
 | Rules Directory | F-026 | P3 | Low (1-2 days) | ✅ Complete | `.ollama-review/rules/*.md` files always injected into review prompts |
-| extension.ts Decomposition | F-027 | P0 | Medium (3-5 days) | ✅ Complete | Split monolithic `extension.ts` into `commands/index.ts`, `commands/providerClients.ts`, `commands/aiActions.ts`, `commands/uiHelpers.ts` with `extension.ts` as thin loader |
+| extension.ts Decomposition | F-027 | P0 | Medium (3-5 days) | ✅ Complete | Split monolithic `extension.ts` into `commands/index.ts` and focused command modules; provider and webview implementations are separated by responsibility with `providerClients.ts` as a compatibility barrel |
 | Sidebar Chat Panel | F-021 | P1 | High (7-10 days) | ✅ Complete | Persistent `WebviewViewProvider` sidebar chat with conversation history, model switching, `/staged`, `/help` commands, and review panel "Discuss" integration |
 | @-Context Mentions in Chat | F-023 | P2 | Medium (4-5 days) | ✅ Complete | `@file` (file picker), `@diff`, `@selection`, `@review`, `@knowledge` context providers with autocomplete dropdown in sidebar chat |
 | Provider Abstraction Layer | F-025 | P0 | Medium (3-4 days) | ✅ Complete | Unified `ModelProvider` interface + `ProviderRegistry` for all 8 providers |
