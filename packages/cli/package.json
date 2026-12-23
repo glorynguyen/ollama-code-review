@@ -19,6 +19,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "benchmark:live": "npm run build && node dist/benchmarkCli.js",
     "dev": "ts-node src/index.ts",
     "test": "npm run build && node --test dist/test/*.test.js",
     "prepublishOnly": "npm run build"

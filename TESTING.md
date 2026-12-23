@@ -32,3 +32,5 @@ The contract files are listed by `test:contract`. The integration files are list
 ## Review quality gate
 
 `yarn run benchmark:quality` compiles the extension and runs 10 deterministic mock cases. It exits non-zero when recall, critical/high recall, anchor accuracy, false-positive rate, or case score violates the gate. CI runs this check in the extension job. Use `yarn --silent run benchmark:quality --json` for a clean machine-readable report.
+
+Live provider benchmarks are opt-in and are not run in CI. Use `yarn run benchmark:live -- --model your-model` and see `packages/cli/README.md` for baseline creation, comparison, credentials, and cost considerations.

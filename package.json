@@ -2071,6 +2071,7 @@
     "test:extension": "yarn run bundle && vscode-test",
     "coverage": "c8 --reports-dir=coverage --reporter=text --reporter=lcov --reporter=json-summary yarn run test:unit",
     "benchmark:quality": "tsc -p ./ && node out/benchmark/qualityGateCli.js",
+    "benchmark:live": "npm --prefix packages/cli run benchmark:live --",
     "test": "yarn run compile && yarn run lint && yarn run test:unit && yarn run test:contract && yarn run test:extension",
     "release": "semantic-release",
     "prepare": "husky"
