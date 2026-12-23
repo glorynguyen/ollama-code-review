@@ -847,6 +847,8 @@ Boost review quality by automatically retrieving the most semantically similar c
 
 Run AI-powered code reviews headlessly in your CI/CD pipelines using the standalone `@ollama-code-review/cli` package. Post review results to GitHub PRs automatically, fail pipelines based on severity thresholds, and integrate with any AI provider.
 
+See the [CI/CD integration guide](https://ollama-code-review.netlify.app/docs/features/ci-cd) for an animated view of the agentic review flow and more pipeline examples.
+
 **Install the CLI:**
 ```bash
 npm install -g @ollama-code-review/cli
