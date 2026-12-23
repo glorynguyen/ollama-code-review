@@ -1,9 +1,10 @@
 import * as assert from 'assert';
+import { EventEmitter } from 'events';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { resolveVerificationCommands } from '../verification/resolver';
-import { formatVerificationReport, runVerificationCommands } from '../verification/runner';
+import { formatVerificationReport, normalizeVerificationTimeout, runVerificationCommands } from '../verification/runner';
 
 suite('F-056 Verified Fix Loop Test Suite', () => {
 	test('configured commands take precedence over auto-detection', () => {
@@ -74,5 +75,32 @@ suite('F-056 Verified Fix Loop Test Suite', () => {
 		assert.strictEqual(result.ran, true);
 		assert.strictEqual(result.passed, false);
 		assert.match(result.results[0].stderr, /spawn failed/);
+	});
+
+	test('normalizes invalid verification timeouts safely', () => {
+		assert.strictEqual(normalizeVerificationTimeout(undefined), 120_000);
+		assert.strictEqual(normalizeVerificationTimeout(Number.NaN), 120_000);
+		assert.strictEqual(normalizeVerificationTimeout(Number.POSITIVE_INFINITY), 120_000);
+		assert.strictEqual(normalizeVerificationTimeout(-1), 1_000);
+		assert.strictEqual(normalizeVerificationTimeout(1_500.9), 1_500);
+	});
+
+	test('kills a verification command that exceeds its timeout', async () => {
+		const child = new EventEmitter() as any;
+		child.stdout = new EventEmitter();
+		child.stderr = new EventEmitter();
+		let killed = false;
+		child.kill = () => {
+			killed = true;
+			return true;
+		};
+		const result = await runVerificationCommands(
+			[{ label: 'slow', command: 'slow', shell: false }],
+			{ cwd: process.cwd(), timeoutMs: 1_000 },
+			(() => child) as any,
+		);
+		assert.strictEqual(result.passed, false);
+		assert.strictEqual(result.results[0].timedOut, true);
+		assert.strictEqual(killed, true);
 	});
 });

@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import type { AgentJobManager } from '../core/agentJobs';
 import type { AgentLoopFinding } from '../core/agentLoop';
 import { generateFix as generateAiFix } from '../commands/aiActions';
+import { scanDiffForSecrets } from '../secretScanner';
 import { getVerificationConfig as readVerificationConfig } from '../verification/config';
 import { resolveVerificationCommands } from '../verification/resolver';
 import { runVerificationCommands, type SpawnFunction } from '../verification/runner';
@@ -61,6 +62,9 @@ export function createVsCodeAgentJobRuntime(
 		const generated = await (options.generateFix ?? generateAiFix)(originalSnippet, issue, languageId);
 		if (generated.code === originalSnippet) {
 			return undefined;
+		}
+		if (containsHardcodedSecret(generated.code)) {
+			throw new Error('Generated fix contains a hardcoded secret; regenerate the fix.');
 		}
 		return {
 			sourceWorkspaceRoot,
@@ -139,6 +143,17 @@ export function createVsCodeAgentJobRuntime(
 		verifyFix: verify,
 		applyFix: apply,
 	});
+}
+
+function containsHardcodedSecret(code: string): boolean {
+	const diff = [
+		'--- a/fix.ts',
+		'+++ b/fix.ts',
+		'@@ -1 +1 @@',
+		...code.split('\n').map(line => `+${line}`),
+		'',
+	].join('\n');
+	return scanDiffForSecrets(diff).length > 0;
 }
 
 async function readLanguageId(filePath: string, originalFileCode: string): Promise<string> {
