@@ -69,6 +69,17 @@ ollama-review --baseline .ollama-review/baseline.json --fail-on-new --fail-on-se
 
 JSON output includes a `findings` array with severity, file, line, category, fingerprint, and suggestion fields.
 
+## CI remediation adapter
+
+With the VS Code agent host running its authenticated loopback HTTP API, the standalone CLI can create and track remediation jobs from a SARIF file:
+
+```sh
+# Set OCR_MCP_TOKEN to the token configured for the host
+ollama-review-ci-remediate --sarif review.sarif --workspace .
+```
+
+The default endpoint is `http://127.0.0.1:19840`; only literal HTTP endpoints on `127.0.0.1` are accepted. The adapter polls `jobIds` and prints the CI Markdown summary. Use `--no-wait` for a single status check, `--json` for JSON output without generated fix content, or `--include-notes` to include SARIF notes. It does not approve jobs, push, deploy, or post comments; explicit host approval is still required before apply. See [Review Loop & Quality Gates](./review-loop.md#ci-remediation-from-sarif) for the HTTP/MCP contract.
+
 ## Live benchmark history and schedule planning
 
 The standalone CLI can retain the latest 50 live benchmark reports and select the latest baseline matching the model, provider, and prompt version:
