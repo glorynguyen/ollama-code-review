@@ -29,7 +29,7 @@ It leverages the power of local large language models to provide feedback on:
 
 ---
 
-## What's New (Unreleased)
+## What's New
 
 - **Verified Fix Loop** — run typecheck/lint/tests after an AI fix and keep the finding open when checks fail.
 - **Finding Lifecycle** — stable fingerprints with new/recurring/resolved states, dismiss reasons, and accepted-risk suppressions.
@@ -37,6 +37,7 @@ It leverages the power of local large language models to provide feedback on:
 - **Adaptive Review Planner** — score the diff locally and recommend a risk level, profile, and review depth.
 - **Supply Chain 2.0** — fixed-version guidance, license policy findings, and CycloneDX SBOM export.
 - **Review Quality Lab** — compare models on labeled cases with recall, false-positive, and anchor-accuracy metrics.
+- **Agent Observability and Persistence** — verification/approval/apply metrics, provider/model evaluation grouping, and opt-in terminal job/evaluation history.
 - **File-Type Templates and TODO Finder** — per-glob prompt guidance and unresolved-marker detection in added lines.
 
 See the [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop) documentation page for setup details.

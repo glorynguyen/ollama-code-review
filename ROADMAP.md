@@ -1,6 +1,6 @@
 # 🗺️ Ollama Code Review — Feature Roadmap
 
-> **Current version:** v7.2.0 + unreleased review-loop features | **Last updated:** 2026-12-06
+> **Current version:** v7.14.0 | **Last updated:** 2026-12-23
 
 ---
 
@@ -44,14 +44,16 @@
 | F-050 | Sitecore Layout Service Schema Validation (Experience Edge, Schema Explorer) | v3.43.0 |
 | F-051 | Sitecore Route Discovery & Search (searchable route picker) | v3.44.0 |
 | F-052 | Dependency Risk Review (OSV vulnerability scan) | v7.2.0 |
-| F-054 | Verified Fix Loop (build/lint/test after AI fixes) | Unreleased |
-| F-055 | Finding Lifecycle & Learned Suppression | Unreleased |
-| F-056 | CI Review Gate 2.0 (SARIF, baselines, annotations) | Unreleased |
-| F-057 | Adaptive Review Planner | Unreleased |
-| F-058 | Supply Chain 2.0 (fixed versions, license policy, SBOM) | Unreleased |
-| F-059 | Review Quality Lab (model benchmark) | Unreleased |
-| F-035 | File-Type Review Templates | Unreleased |
-| F-036 | TODO / FIXME Finder | Unreleased |
+| F-054 | Verified Fix Loop (build/lint/test after AI fixes) | Implemented |
+| F-055 | Finding Lifecycle & Learned Suppression | Implemented |
+| F-056 | CI Review Gate 2.0 (SARIF, baselines, annotations) | Implemented |
+| F-057 | Adaptive Review Planner | Implemented |
+| F-058 | Supply Chain 2.0 (fixed versions, license policy, SBOM) | Implemented |
+| F-059 | Review Quality Lab (model benchmark) | Implemented |
+| F-035 | File-Type Review Templates | Implemented |
+| F-036 | TODO / FIXME Finder | Implemented |
+| —   | Agent observability metrics | v7.13.0 |
+| —   | Agent job/evaluation persistence | v7.14.0 |
 | —   | Jira ticket prefix in commit messages | v3.31.0 |
 | —   | Copy File with Imports (for LLM context) | v3.29.0 |
 | —   | Structured Review with anchor validation | v3.29.0 |
@@ -74,7 +76,7 @@ The following items appeared below as proposed, but are present in the current c
 
 ### Theme 1 — Developer Experience
 
-#### F-035 · Review Templates per File Type / Pattern — Implemented (unreleased)
+#### F-035 · Review Templates per File Type / Pattern — Implemented
 **Rationale:** `.sql` files need a different prompt from `.tsx` components. Today the user has one review profile for everything.
 
 **Implementation idea:**
@@ -85,7 +87,7 @@ The following items appeared below as proposed, but are present in the current c
 
 ---
 
-#### F-036 · `@todo` / `@fixme` Finder in Staged Diff — Implemented (unreleased)
+#### F-036 · `@todo` / `@fixme` Finder in Staged Diff — Implemented
 **Rationale:** Developers sometimes accidentally commit unresolved `TODO`, `FIXME`, or `HACK` markers. This feature would surface them as warnings before commit.
 
 **Implementation idea:**
@@ -143,13 +145,11 @@ The extension already tracks per-file code-health changes. Keep this proposal on
 
 | Priority | Feature | Effort | Impact |
 |----------|---------|--------|--------|
-| 🟡 P3 | F-036 @todo Finder | Low | Medium |
-| 🟡 P3 | F-035 File-type Templates | Low | Medium |
 | 🟢 P4 | F-039 Trend Alerts | Medium | Medium |
 | 🟢 P4 | F-053 Team Scorecard | High | Medium |
 
 
-## ✅ Recently Implemented (Unreleased)
+## ✅ Recently Implemented
 
 | Feature | What shipped |
 |---------|--------------|
