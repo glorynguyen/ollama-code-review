@@ -1,3 +1,10 @@
+# [7.12.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.11.0...v7.12.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** wire verified VS Code job runtime ([7eac98c](https://github.com/glorynguyen/ollama-code-review/commit/7eac98cfb0ca54e8b1afa7438e8760a46373657d))
+
 # [7.11.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.10.0...v7.11.0) (2026-12-23)
 
 
