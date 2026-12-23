@@ -5,4 +5,5 @@ export * from './handoff';
 export * from './agentLoop';
 export * from './agentJobs';
 export * from './ciRemediation';
+export * from './ciRemediationStatus';
 export * from './observability';

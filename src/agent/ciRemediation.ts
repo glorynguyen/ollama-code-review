@@ -3,6 +3,7 @@ import {
 	parseSarifRemediation,
 	type CiRemediationSkippedResult,
 } from '../core/ciRemediation';
+import { buildCiRemediationStatus, type CiRemediationStatus } from '../core/ciRemediationStatus';
 
 export const DEFAULT_CI_REMEDIATION_MAX_JOBS = 5;
 export const MAX_CI_REMEDIATION_JOBS = 20;
@@ -14,6 +15,7 @@ export interface CiRemediationJobOptions {
 
 export interface CiRemediationJobResult {
 	jobs: AgentJob[];
+	jobIds: string[];
 	skipped: CiRemediationSkippedResult[];
 	totalFindings: number;
 	omittedFindings: number;
@@ -34,8 +36,23 @@ export function createCiRemediationJobs(
 	const jobs = selected.map(finding => manager.createJob(finding, context));
 	return {
 		jobs,
+		jobIds: jobs.map(job => job.id),
 		skipped: plan.skipped,
 		totalFindings: plan.findings.length,
 		omittedFindings: plan.findings.length - selected.length,
 	};
+}
+
+export function getCiRemediationStatus(manager: AgentJobManager, jobIds: readonly string[]): CiRemediationStatus {
+	if (!Array.isArray(jobIds) || jobIds.length > MAX_CI_REMEDIATION_JOBS || jobIds.some(id => typeof id !== 'string' || !id.trim())) {
+		throw new Error(`jobIds must be an array of at most ${MAX_CI_REMEDIATION_JOBS} non-empty job IDs.`);
+	}
+	if (new Set(jobIds).size !== jobIds.length) {
+		throw new Error('jobIds must be unique.');
+	}
+	const jobs = jobIds.map(id => manager.getJob(id));
+	if (jobs.some(job => !job.finding.id.startsWith('ci-'))) {
+		throw new Error('jobIds must reference CI remediation jobs.');
+	}
+	return buildCiRemediationStatus(jobs);
 }

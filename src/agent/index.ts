@@ -10,6 +10,7 @@ export { createAgentJobRuntime } from './jobRuntime';
 export type { AgentJobRuntimeOptions, AgentJobRuntimeContext } from './jobRuntime';
 export {
 	createCiRemediationJobs,
+	getCiRemediationStatus,
 	DEFAULT_CI_REMEDIATION_MAX_JOBS,
 	MAX_CI_REMEDIATION_JOBS,
 } from './ciRemediation';

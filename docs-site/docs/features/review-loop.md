@@ -48,6 +48,8 @@ The agent runtime can turn CI SARIF results into normal verified agent jobs. Wit
 
 Only error and warning results with a workspace-relative artifact URI and a positive `startLine` are eligible. Notes are excluded unless `includeNotes` is enabled. Absolute paths, path traversal, missing anchors, and duplicate findings are skipped. Each eligible result becomes a regular agent job: generation happens first, verification must pass, and source apply still requires explicit approval. The feature does not commit, push, deploy, or rerun CI automatically.
 
+Creation responses include `jobIds`. To follow a remediation run, pass them to the read-only MCP tool `get_ci_remediation_status` as `job_ids`. It aggregates applied, pending, approval-required, verification, and unsuccessful counts and returns a Markdown summary. The authenticated HTTP equivalent is `POST /api/agent/ci-remediation/status` with `{ "jobIds": ["job-1"] }`. The summary can be copied into a CI log or PR manually; the status APIs do not post comments, push changes, or rerun post-apply verification.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:
