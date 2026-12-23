@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
 import { buildConfig, type CliConfig } from './config';
+import { PROVIDER_ID_LIST } from './providerMetadata';
 import { parseFindings } from './findings';
 import { liveBenchmarkCases } from './liveBenchmarkCases';
 import {
@@ -37,7 +38,7 @@ async function main(): Promise<void> {
     .name('ollama-review-benchmark')
     .description('Run an opt-in live review benchmark and compare it with a baseline')
     .requiredOption('--model <model>', 'Model to benchmark')
-    .option('--provider <provider>', 'Provider: ollama|claude|gemini|mistral|glm|minimax|openai-compatible')
+    .option('--provider <provider>', `Provider: ${PROVIDER_ID_LIST}`)
     .option('--ollama-endpoint <url>', 'Ollama API endpoint')
     .option('--openai-compatible-endpoint <url>', 'OpenAI-compatible API endpoint')
     .option('--openai-compatible-model <model>', 'Model for OpenAI-compatible endpoint')
