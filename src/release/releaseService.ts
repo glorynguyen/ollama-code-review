@@ -154,10 +154,10 @@ export class ReleaseService {
         // More restrictive branch name validation to prevent command injection and path traversal
         // Disallows consecutive dots, starts with hyphen, or common traversal patterns
         const branchNameRegex = /^[\w\-\/]+(?:\.[\w\-\/]+)*$/;
-        return branchNameRegex.test(name) && 
-               !name.startsWith('-') && 
-               !name.includes('..') && 
-               !name.includes('./') && 
+        return branchNameRegex.test(name) &&
+               !name.startsWith('-') &&
+               !name.includes('..') &&
+               !name.includes('./') &&
                !name.includes('/.');
     }
 
@@ -554,12 +554,12 @@ export class ReleaseService {
                 successCount++;
             } catch (err: unknown) {
                 const errorOutput = err instanceof Error ? err.message : String(err);
-                
+
                 if (errorOutput.includes('CONFLICT') ||
                     errorOutput.includes('Automatic merge failed') ||
                     errorOutput.includes('could not apply') ||
                     errorOutput.includes('fix conflicts and then run "git cherry-pick --continue"')) {
-                    
+
                     const conflictingFiles = await this.getConflictingFiles();
                     if (conflictingFiles.length === 0) {
                         await this.execGit(['cherry-pick', '--abort']);
@@ -586,9 +586,9 @@ export class ReleaseService {
                         isAppending: options.isAppending,
                         timestamp: new Date().toISOString()
                     };
-                    
-                    return { 
-                        success: false, 
+
+                    return {
+                        success: false,
                         requiresConflictResolution: true,
                         conflictState: conflictState,
                         message: `Conflict detected at commit ${hash.substring(0, 7)}. ${conflictingFiles.length} file(s) need resolution.`

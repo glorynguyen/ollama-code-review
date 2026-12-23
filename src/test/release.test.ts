@@ -127,7 +127,7 @@ const mockReadFile = async (filePath: string, _encoding?: any) => {
 // returned as Proxies when required by modules under test. Direct mutation of
 // these built-ins fails in Electron because their exported properties are
 // non-configurable.
- 
+
 const NodeModule = require('module') as any;
 const originalModuleLoad = NodeModule._load;
 NodeModule._load = function (request: string, parent: any, isMain: boolean) {

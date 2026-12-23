@@ -11,7 +11,7 @@ export function registerAllResources(server: McpServer): void {
 	server.registerResource(
 		'review-scores',
 		'review://scores',
-		{ 
+		{
 			description: 'Review quality score history (JSON)',
 		},
 		async () => {
@@ -37,7 +37,7 @@ export function registerAllResources(server: McpServer): void {
 	server.registerResource(
 		'extension-config',
 		'review://config',
-		{ 
+		{
 			description: 'Current Ollama Code Review extension configuration',
 		},
 		async () => {

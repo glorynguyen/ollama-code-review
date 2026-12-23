@@ -273,7 +273,7 @@ export function scanDiffForSecrets(diff: string): SecretFinding[] {
 					for (const match of matches) {
 						// The actual secret value is ideally in a capture group or the full match
 						const secretValue = match[1] || match[0];
-							
+
 						// Mask the secret for the UI output (e.g., AKIA***)
 						const masked = secretValue.length > 8
 							? secretValue.substring(0, 4) + '**********' + secretValue.substring(secretValue.length - 4)

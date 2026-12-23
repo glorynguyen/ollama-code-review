@@ -141,7 +141,7 @@ suite('Diff Filter Test Suite', () => {
 			filteredFiles: [],
 			largeFiles: [],
 		}), null);
-		
+
 		const stats1 = {
 			totalFiles: 5,
 			includedFiles: 3,

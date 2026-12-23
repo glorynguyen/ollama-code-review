@@ -1,6 +1,6 @@
 /**
  * Phase 1: Dependency Registry (Impact Graph Agent)
- * 
+ *
  * Maintains a reverse dependency map (Who imports this file?) to enable
  * autonomous impact analysis.
  */
@@ -12,13 +12,13 @@ import { resolveImport, toRelativePath } from './fileResolver';
 
 export class DependencyRegistry {
 	private static instance: DependencyRegistry;
-	
+
 	// Map<ResolvedFilePath, Set<ImporterRelativePath>>
 	private reverseMap = new Map<string, Set<string>>();
 
 	// Map<ImporterRelativePath, Set<ResolvedFilePath>> (Forward map for O(1) cleanup)
 	private forwardMap = new Map<string, Set<string>>();
-	
+
 	private isIndexing = false;
 	private outputChannel?: vscode.OutputChannel;
 
@@ -46,9 +46,9 @@ export class DependencyRegistry {
 
 		const startTime = Date.now();
 		const workspaceFolders = vscode.workspace.workspaceFolders;
-		if (!workspaceFolders) { 
+		if (!workspaceFolders) {
 			this.isIndexing = false;
-			return; 
+			return;
 		}
 
 		try {
@@ -64,7 +64,7 @@ export class DependencyRegistry {
 			for (let i = 0; i < files.length; i += batchSize) {
 				const batch = files.slice(i, i + batchSize);
 				await Promise.all(batch.map(uri => this.indexFile(uri)));
-				
+
 				// Yield to event loop to prevent starvation
 				await new Promise(resolve => setTimeout(resolve, 50));
 			}
@@ -114,10 +114,10 @@ export class DependencyRegistry {
 		if (!workspaceFolder) { return; }
 
 		const relativePath = toRelativePath(uri, workspaceFolder.uri);
-		
+
 		// O(K) cleanup using the forward map
 		this.removeImporter(relativePath);
-		
+
 		// Re-index the file
 		await this.indexFile(uri);
 	}

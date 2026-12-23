@@ -68,7 +68,7 @@ export class ReleaseWebviewPanel {
         this._extensionContext = context;
         this._releaseService = new ReleaseService(workspaceRoot);
         this._outputChannel = vscode.window.createOutputChannel('Ollama Code Review - Release Orchestrator');
-        
+
         this._panel.onDidDispose(() => this.dispose(), null, this._disposables);
         this._panel.webview.onDidReceiveMessage(
             async message => {
@@ -286,9 +286,9 @@ export class ReleaseWebviewPanel {
                         } catch (e) {
                             console.error('[ReleaseOrchestrator] Lookup failed:', e);
                             // Fallback for manual entry if ticket not found in ADO
-                            this._panel.webview.postMessage({ 
-                                command: 'ticketDetails', 
-                                data: { id: message.id, title: 'Manual Entry', state: 'Unknown' } 
+                            this._panel.webview.postMessage({
+                                command: 'ticketDetails',
+                                data: { id: message.id, title: 'Manual Entry', state: 'Unknown' }
                             });
                         }
                         return;
@@ -353,9 +353,9 @@ export class ReleaseWebviewPanel {
                         if (!message.force) {
                             const risks = await this._releaseService.analyzeDependencyRisks(message.hashes, message.baseBranch, this._sourceBranch || 'develop');
                             if (risks.length > 0) {
-                                this._panel.webview.postMessage({ 
-                                    command: 'releaseResult', 
-                                    data: { success: false, requiresConfirmation: true, risks: risks } 
+                                this._panel.webview.postMessage({
+                                    command: 'releaseResult',
+                                    data: { success: false, requiresConfirmation: true, risks: risks }
                                 });
                                 return;
                             }
@@ -378,9 +378,9 @@ export class ReleaseWebviewPanel {
                             this._panel.webview.postMessage({ command: 'releaseResult', data: result });
                         } catch (e) {
                             console.error('[ReleaseOrchestrator] Release creation failed:', e);
-                            this._panel.webview.postMessage({ 
-                                command: 'releaseResult', 
-                                data: { success: false, error: 'Failed to create release. Check the output for details.' } 
+                            this._panel.webview.postMessage({
+                                command: 'releaseResult',
+                                data: { success: false, error: 'Failed to create release. Check the output for details.' }
                             });
                         }
                         return;
@@ -496,7 +496,7 @@ export class ReleaseWebviewPanel {
 
     public static async createOrShow(context: vscode.ExtensionContext) {
         const column = vscode.window.activeTextEditor ? vscode.window.activeTextEditor.viewColumn : undefined;
-        
+
         const workspaceFolders = vscode.workspace.workspaceFolders;
         if (!workspaceFolders) {
             vscode.window.showErrorMessage('Please open a workspace to use the Release Orchestrator.');
@@ -549,10 +549,10 @@ export class ReleaseWebviewPanel {
             try {
                 const config = vscode.workspace.getConfiguration('ollama-code-review');
                 const defaultBaseBranch = config.get<string>('defaultBaseBranch', 'main');
-                
+
                 const gitAPI = vscode.extensions.getExtension('vscode.git')?.exports?.getAPI(1) as GitAPI;
                 const repo = gitAPI?.repositories?.find((r: GitRepository) => r.rootUri.fsPath === this._releaseService.getWorkspaceRoot()) || gitAPI?.repositories?.[0];
-                
+
                 if (!repo) {
                     throw new Error('Git repository not found for this workspace.');
                 }
@@ -578,7 +578,7 @@ export class ReleaseWebviewPanel {
                 const uniqueHashes = await this._releaseService.getUniqueHashesByContent(targetBranch, sourceBranch);
                 const rawCommits = await this._releaseService.getCommits(sourceBranch, targetBranch);
                 const targetMessages = await this._releaseService.getBranchCommitMessages(targetBranch);
-                
+
                 console.log(`[ReleaseOrchestrator] Raw Commits: ${rawCommits.length}`);
                 console.log(`[ReleaseOrchestrator] Unique Hashes (git cherry): ${uniqueHashes.size}`);
                 console.log(`[ReleaseOrchestrator] Target Branch Messages: ${targetMessages.size}`);
@@ -587,7 +587,7 @@ export class ReleaseWebviewPanel {
                 for (const c of rawCommits) {
                     const isUniqueHash = uniqueHashes.has(c.hash) || uniqueHashes.has(c.hash.substring(0, 7));
                     const isNewMessage = !targetMessages.has(c.message);
-                    
+
                     if (isUniqueHash && isNewMessage) {
                         const hasChanges = await this._releaseService.hasCodeChanges(c.hash);
                         if (hasChanges) {
@@ -599,10 +599,10 @@ export class ReleaseWebviewPanel {
                         if (!isUniqueHash) {console.log(`[ReleaseOrchestrator] Skipping commit ${c.hash.substring(0,7)}: Already in target (by content) ("${c.message}")`);}
                         if (!isNewMessage) {console.log(`[ReleaseOrchestrator] Skipping commit ${c.hash.substring(0,7)}: Already in target (by message) ("${c.message}")`);}
                     }
-                    
+
                     if (candidates.length >= 50) {break;}
                 }
-                
+
                 console.log(`[ReleaseOrchestrator] Final Candidates Selected: ${candidates.length}`);
 
                 if (candidates.length === 0 && rawCommits.length > 0) {
@@ -617,7 +617,7 @@ export class ReleaseWebviewPanel {
                 const looksBranchScoped = availabilityState[targetBranch] && typeof availabilityState[targetBranch] === 'object';
                 const availabilityMap = looksBranchScoped ? availabilityState[targetBranch] : availabilityState;
                 const releaseHistory = this._extensionContext.workspaceState.get<ReleaseHistory>('releaseHistory', {});
-                
+
                 const adoConfigRaw = vscode.workspace.getConfiguration('ollama-code-review.ado');
                 const orgUrl = adoConfigRaw.get<string>('orgUrl') || '';
                 const project = adoConfigRaw.get<string>('project') || '';
@@ -626,21 +626,21 @@ export class ReleaseWebviewPanel {
                 const sanitizedOrgUrl = orgUrl.replace(/[^-a-zA-Z0-9:\/._]/g, '');
                 const sanitizedProject = project.replace(/[^a-zA-Z0-9\s-_]/g, '');
 
-                this._panel.webview.postMessage({ 
-                    command: 'initData', 
-                    commits: processedCommits, 
-                    mapping: mapping, 
+                this._panel.webview.postMessage({
+                    command: 'initData',
+                    commits: processedCommits,
+                    mapping: mapping,
                     availability: availabilityMap,
                     releaseHistory,
                     adoConfig: { orgUrl: sanitizedOrgUrl, project: sanitizedProject },
-                    sourceBranch, 
-                    targetBranch 
+                    sourceBranch,
+                    targetBranch
                 });
             } catch (e: any) {
                 console.error('[ReleaseOrchestrator] Update failed:', e);
-                this._panel.webview.postMessage({ 
-                    command: 'error', 
-                    message: 'Failed to update release data. Please check your git configuration and branch selection.' 
+                this._panel.webview.postMessage({
+                    command: 'error',
+                    message: 'Failed to update release data. Please check your git configuration and branch selection.'
                 });
             } finally {
                 this._isUpdating = false;
@@ -650,7 +650,7 @@ export class ReleaseWebviewPanel {
 
     private _getHtmlForWebview(webview: vscode.Webview, styleUri: vscode.Uri, coreScriptUri: vscode.Uri, scriptUri: vscode.Uri) {
         const nonce = getNonce();
-        
+
         return getReleaseWebviewHtmlTemplate({ value0: (webview.cspSource), value1: (nonce), value2: (webview.cspSource), value3: (webview.cspSource), value4: (styleUri), value5: (nonce), value6: (coreScriptUri), value7: (nonce), value8: (scriptUri), value9: (new Date().toISOString().slice(0, 10).replace(/-/g, '')), value10: (nonce) });
     }
 

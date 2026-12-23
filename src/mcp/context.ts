@@ -106,7 +106,7 @@ export class McpExtensionBridge {
 		}
 
 		const gitApi = gitExtension.getAPI(1);
-		
+
 		// Normalize paths for robust matching (handles casing and trailing slashes)
 		const normalize = (p: string) => p.replace(/[\\/]+$/, '').toLowerCase();
 		const target = normalize(resolvedRepoPath);

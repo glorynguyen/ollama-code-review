@@ -79,7 +79,7 @@ export class ADOProvider {
     private adoRequest<T = any>(apiPath: string, method: string = 'GET', body: Record<string, any> | null = null): Promise<T> {
         return new Promise((resolve, reject) => {
             const authHeader = this.buildAuthHeader();
-            
+
             let hostname: string;
             let orgName: string;
 
@@ -178,14 +178,14 @@ export class ADOProvider {
         }
         const sanitizedProject = this.project.replace(/[^a-zA-Z0-9\s-_]/g, '').replace(/'/g, "''");
         const sanitizedTerm = term.replace(/[^a-zA-Z0-9\s-_]/g, '').replace(/'/g, "''");
-        
+
         if (!sanitizedProject || !sanitizedTerm) {
             return [];
         }
 
         const wiql = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = '${sanitizedProject}' AND [System.Title] CONTAINS '${sanitizedTerm}' AND [System.State] <> 'Closed' ORDER BY [System.ChangedDate] DESC`;
         try {
-            const searchResult = await this.adoRequest<ADOWiqlResponse>(`/_apis/wit/wiql?api-version=6.0`, 'POST', { 
+            const searchResult = await this.adoRequest<ADOWiqlResponse>(`/_apis/wit/wiql?api-version=6.0`, 'POST', {
                 query: wiql
             });
             const workItems = searchResult.workItems || [];
@@ -210,9 +210,9 @@ export class ADOProvider {
         try {
             const apiPath = `/${encodeURIComponent(this.project)}/_apis/git/repositories/${encodeURIComponent(this.repoId)}/pullrequests?searchCriteria.status=all&searchCriteria.targetRefName=refs/heads/${encodeURIComponent(targetBranch)}&api-version=7.0`;
             const response = await this.adoRequest<ADOValueResponse<ADOPullRequestResponse>>(apiPath);
-            
+
             if (!response.value) {return [];}
-            
+
             return response.value.map((pr: ADOPullRequestResponse) => ({
                 id: pr.pullRequestId,
                 title: pr.title,
