@@ -856,7 +856,12 @@ ollama-review --provider claude --post-to-github --diff-base origin/main
 
 **Supported providers in CI:** `ollama`, `claude`, `gemini`, `mistral`, `glm`, `minimax`, `openai-compatible`
 
-**Output formats:** `text` (default), `markdown`, `json`
+**Output formats:** `text` (default), `markdown`, `json`, `sarif`, `github`, `gitlab`, `handoff`
+
+```bash
+# Structured handoff for a coding agent
+ollama-review --output-format handoff --output-file handoff.json
+```
 
 **GitHub Actions — quick setup:**
 

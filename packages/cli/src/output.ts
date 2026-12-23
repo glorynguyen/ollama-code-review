@@ -7,6 +7,7 @@
 
 import { CliConfig } from './config';
 import { countFindings, severityRank, type CliFinding, type Severity } from './findings';
+import { createAgentHandoff } from './handoff';
 
 export interface SeverityCounts {
   critical: number;
@@ -104,6 +105,10 @@ export interface FormatContext {
   findings: readonly CliFinding[];
   config: CliConfig;
   diffSummary: string;
+  diff?: string;
+  workspaceRoot?: string;
+  verificationCommands?: string[];
+  autoDetectVerification?: boolean;
 }
 
 export function formatOutput(context: FormatContext): string {
@@ -141,6 +146,14 @@ export function formatOutput(context: FormatContext): string {
         '',
         reviewText,
       ].join('\n');
+
+    case 'handoff':
+      return JSON.stringify(createAgentHandoff(findings, context.diff ?? '', config, {
+        diffSummary,
+        workspaceRoot: context.workspaceRoot,
+        verificationCommands: context.verificationCommands,
+        autoDetectVerification: context.autoDetectVerification,
+      }), null, 2);
 
     case 'sarif':
       return JSON.stringify(toSarif(findings, config, diffSummary), null, 2);

@@ -32,6 +32,19 @@ ollama-review --baseline .ollama-review/baseline.json --fail-on-new --fail-on-se
 
 JSON output includes a structured `findings` array with severity, file, line, category, fingerprint, and suggestion fields.
 
+## Agent Review Handoff
+
+Use the `handoff` output format to give a coding agent structured review results instead of parsing markdown:
+
+```sh
+ollama-review --diff-file changes.diff --output-format handoff --output-file handoff.json
+
+# Optionally specify the verification command included in the handoff
+ollama-review --diff-file changes.diff --output-format handoff --verify-command "npm run test:unit"
+```
+
+Each finding includes its fingerprint, severity, message, diff evidence, file/line anchor, and suggested patch when available. The top-level `verification` object contains the selected command and all detected commands. If `--verify-command` is omitted, the CLI looks for `typecheck`, `check-types`, `lint`, `test:unit`, or `test` scripts in `package.json` and uses the detected package manager. The handoff does not execute these commands; the agent decides when and how to run them.
+
 ## Live review benchmark (opt-in)
 
 The live benchmark reuses this package's provider clients and labeled cases. It is intentionally separate from CI; the deterministic `benchmark:quality` check remains the CI gate.
