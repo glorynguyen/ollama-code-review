@@ -28,3 +28,7 @@ The contract files are listed by `test:contract`. The integration files are list
 - `yarn test` — compile, lint, and run all three suites.
 - `yarn run coverage` — unit coverage report.
 - `npm test --prefix packages/cli` — CLI build and tests.
+
+## Review quality gate
+
+`yarn run benchmark:quality` compiles the extension and runs 10 deterministic mock cases. It exits non-zero when recall, critical/high recall, anchor accuracy, false-positive rate, or case score violates the gate. CI runs this check in the extension job. Use `yarn --silent run benchmark:quality --json` for a clean machine-readable report.

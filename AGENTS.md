@@ -11,6 +11,7 @@ This repository contains a TypeScript VS Code extension for AI-assisted code rev
 - `yarn run build`: run `lint --fix` and compile the extension.
 - `yarn run watch`: bundle `src/extension.ts` to `dist/extension.js` in watch mode.
 - `yarn test`: run VS Code extension tests via `vscode-test`.
+- `yarn run benchmark:quality`: run the deterministic review-quality gate; required for prompt or model changes.
 - `yarn run package`: create the VSIX package with a minified bundle.
 - `npm --prefix ./chrome-extension run build`: build the Chrome extension.
 - `npm --prefix ./packages/cli run build`: compile the CLI package.

@@ -11,6 +11,14 @@ export interface ExpectedFinding {
 	keywords: string[];
 }
 
+export interface SeverityBenchmarkMetric {
+	expected: number;
+	matched: number;
+	recall: number;
+}
+
+export type SeverityBenchmarkMetrics = Partial<Record<Severity, SeverityBenchmarkMetric>>;
+
 export interface BenchmarkCase {
 	id: string;
 	diff: string;
@@ -46,6 +54,7 @@ export interface BenchmarkSummary {
 	anchorAccuracy: number;
 	averageScore: number;
 	totalDurationMs: number;
+	severityMetrics?: SeverityBenchmarkMetrics;
 	cases: BenchmarkCaseResult[];
 }
 
@@ -55,6 +64,8 @@ export function evaluateBenchmark(
 	model?: string,
 ): BenchmarkSummary {
 	const results: BenchmarkCaseResult[] = [];
+	const expectedBySeverity: Partial<Record<Severity, number>> = {};
+	const matchedBySeverity: Partial<Record<Severity, number>> = {};
 	let totalExpected = 0;
 	let totalMatched = 0;
 	let totalFalsePositives = 0;
@@ -68,9 +79,14 @@ export function evaluateBenchmark(
 		let matched = 0;
 
 		for (const expected of benchmarkCase.expected) {
+			if (expected.severity) {
+				expectedBySeverity[expected.severity] = (expectedBySeverity[expected.severity] ?? 0) + 1;
+			}
 			const index = actual.findIndex((finding, actualIndex) => {
 				if (used.has(actualIndex)) { return false; }
+				if (expected.severity && finding.severity !== expected.severity) { return false; }
 				if (expected.file && normalizePath(finding.file) !== normalizePath(expected.file)) { return false; }
+				if (expected.line !== undefined && finding.line !== expected.line) { return false; }
 				const message = finding.message.toLowerCase();
 				if (expected.keywords.length > 0 && !expected.keywords.some(keyword => message.includes(keyword.toLowerCase()))) {
 					return false;
@@ -80,6 +96,9 @@ export function evaluateBenchmark(
 			if (index >= 0) {
 				used.add(index);
 				matched++;
+				if (expected.severity) {
+					matchedBySeverity[expected.severity] = (matchedBySeverity[expected.severity] ?? 0) + 1;
+				}
 			}
 		}
 
@@ -109,6 +128,13 @@ export function evaluateBenchmark(
 	}
 
 	const totalDurationMs = results.reduce((sum, result) => sum + result.durationMs, 0);
+	const severityMetrics: SeverityBenchmarkMetrics = {};
+	for (const severity of ['critical', 'high', 'medium', 'low', 'info'] as const) {
+		const expected = expectedBySeverity[severity] ?? 0;
+		if (expected === 0) { continue; }
+		const matched = matchedBySeverity[severity] ?? 0;
+		severityMetrics[severity] = { expected, matched, recall: matched / expected };
+	}
 	return {
 		model,
 		totalCases: cases.length,
@@ -119,6 +145,7 @@ export function evaluateBenchmark(
 		anchorAccuracy: totalActual === 0 ? 1 : totalAnchored / totalActual,
 		averageScore: results.length === 0 ? 0 : results.reduce((sum, result) => sum + result.score, 0) / results.length,
 		totalDurationMs,
+		severityMetrics,
 		cases: results,
 	};
 }

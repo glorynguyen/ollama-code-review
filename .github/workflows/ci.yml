@@ -33,6 +33,9 @@ jobs:
       - name: Compile, lint, and test
         run: xvfb-run -a yarn test
 
+      - name: Review quality gate
+        run: yarn run benchmark:quality
+
   cli:
     name: CLI build
     runs-on: ubuntu-latest
