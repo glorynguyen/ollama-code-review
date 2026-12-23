@@ -1,3 +1,10 @@
+# [7.16.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.15.0...v7.16.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** track CI remediation status ([fcee8f4](https://github.com/glorynguyen/ollama-code-review/commit/fcee8f4cc385f2345abf2fb965046e8853360eaa))
+
 # [7.15.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.14.0...v7.15.0) (2026-12-23)
 
 
