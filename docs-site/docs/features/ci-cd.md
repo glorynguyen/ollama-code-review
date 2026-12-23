@@ -1,6 +1,10 @@
+import AgentCicdFlow from '@site/src/components/AgentCicdFlow';
+
 # CI/CD Integration
 
 Run AI-powered code reviews headlessly in your CI/CD pipelines using the standalone `@ollama-code-review/cli` package.
+
+<AgentCicdFlow />
 
 ## Installation
 
