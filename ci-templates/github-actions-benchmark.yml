@@ -1,0 +1,51 @@
+# Disabled live-benchmark template. Copy only after approving provider costs.
+# The job is skipped unless the repository variable ENABLE_LIVE_BENCHMARK is true.
+# To enable a cron schedule, uncomment the schedule block and approve the run first.
+
+name: Live Review Benchmark (disabled template)
+
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    if: vars.ENABLE_LIVE_BENCHMARK == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: packages/cli/package-lock.json
+
+      - name: Install CLI dependencies
+        run: npm ci --prefix packages/cli
+
+      - name: Run approved live benchmark
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+        run: |
+          npm run benchmark:live --prefix packages/cli -- \
+            --model "${{ vars.BENCHMARK_MODEL }}" \
+            --provider "${{ vars.BENCHMARK_PROVIDER }}" \
+            --history benchmark/history.json \
+            --update-history benchmark/history.json
+
+      - name: Save benchmark history
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-benchmark-history
+          path: benchmark/history.json
+          retention-days: 30

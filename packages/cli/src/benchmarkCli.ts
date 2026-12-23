@@ -8,6 +8,13 @@ import { buildConfig, type CliConfig } from './config';
 import { parseFindings } from './findings';
 import { liveBenchmarkCases } from './liveBenchmarkCases';
 import {
+  appendBenchmarkReport,
+  createBenchmarkHistory,
+  parseBenchmarkHistory,
+  selectBenchmarkBaseline,
+  type BenchmarkHistoryFile,
+} from './benchmarkHistory';
+import {
   compareLiveBenchmarkReports,
   createLiveBenchmarkReport,
   formatLiveBenchmarkReport,
@@ -38,13 +45,18 @@ async function main(): Promise<void> {
     .option('--prompt-file <path>', 'Prompt template used for this benchmark version')
     .option('--baseline <path>', 'Previous benchmark report to compare against')
     .option('--update-baseline <path>', 'Write the current report as a new baseline')
+    .option('--history <path>', 'Read benchmark history and select the latest matching baseline')
+    .option('--update-history <path>', 'Append the current report to benchmark history')
     .option('--fail-on-regression', 'Exit non-zero when the baseline comparison finds regressions')
     .option('--json', 'Output a machine-readable JSON report');
   program.parse(process.argv);
   const opts = program.opts();
 
-  if (opts.failOnRegression && !opts.baseline) {
-    throw new Error('--fail-on-regression requires --baseline.');
+  if (opts.updateBaseline && opts.updateHistory) {
+    throw new Error('--update-baseline and --update-history cannot be used together.');
+  }
+  if (opts.baseline && opts.history) {
+    throw new Error('--baseline and --history cannot be used together.');
   }
 
   const config = buildConfig({
@@ -58,6 +70,21 @@ async function main(): Promise<void> {
   });
 
   const promptVersion = resolvePromptVersion(config);
+  const historyPath = opts.history ?? opts.updateHistory;
+  const history: BenchmarkHistoryFile | undefined = historyPath
+    ? fs.existsSync(historyPath)
+      ? parseBenchmarkHistory(fs.readFileSync(historyPath, 'utf8'))
+      : createBenchmarkHistory()
+    : undefined;
+  const baseline = opts.baseline
+    ? parseLiveBenchmarkReport(fs.readFileSync(opts.baseline, 'utf8'))
+    : history
+      ? selectBenchmarkBaseline(history, { model: config.model, provider: config.provider, promptVersion })
+      : undefined;
+  if (opts.failOnRegression && !baseline) {
+    throw new Error('--fail-on-regression requires --baseline or a matching history baseline.');
+  }
+
   const reviews = await runLiveBenchmark(liveBenchmarkCases, async benchmarkCase => {
     const startedAt = Date.now();
     const prompt = buildPrompt(benchmarkCase.diff, config);
@@ -72,14 +99,9 @@ async function main(): Promise<void> {
     provider: config.provider,
     promptVersion,
   });
-
-  let comparison;
-  if (opts.baseline) {
-    const baseline = parseLiveBenchmarkReport(fs.readFileSync(opts.baseline, 'utf8'));
-    comparison = compareLiveBenchmarkReports(report, baseline);
-  }
-
+  const comparison = baseline ? compareLiveBenchmarkReports(report, baseline) : undefined;
   const hasErrors = report.summary.cases.some(result => Boolean(result.error));
+
   if (opts.json) {
     process.stdout.write(JSON.stringify({ report, comparison: comparison ?? null }, null, 2) + '\n');
   } else {
@@ -93,6 +115,16 @@ async function main(): Promise<void> {
     const baselinePath = path.resolve(opts.updateBaseline);
     fs.mkdirSync(path.dirname(baselinePath), { recursive: true });
     fs.writeFileSync(baselinePath, JSON.stringify(report, null, 2) + '\n', 'utf8');
+  }
+
+  if (opts.updateHistory) {
+    if (hasErrors) {
+      throw new Error('Cannot update benchmark history while benchmark cases have errors.');
+    }
+    const updatedHistory = appendBenchmarkReport(history ?? createBenchmarkHistory(), report);
+    const updatedHistoryPath = path.resolve(opts.updateHistory);
+    fs.mkdirSync(path.dirname(updatedHistoryPath), { recursive: true });
+    fs.writeFileSync(updatedHistoryPath, JSON.stringify(updatedHistory, null, 2) + '\n', 'utf8');
   }
 
   if (hasErrors || (opts.failOnRegression && comparison && comparison.regressions.length > 0)) {

@@ -7,6 +7,8 @@ This directory contains ready-to-use CI/CD templates for running Ollama Code Rev
 | File | Platform | Description |
 |------|----------|-------------|
 | `github-actions.yml` | GitHub Actions | PR review workflow with comment posting |
+| `github-actions-benchmark.yml` | GitHub Actions | Disabled live-benchmark template; manual enablement required |
+| `benchmark-schedule.example.json` | CLI | Disabled schedule manifest example for dry-run planning |
 | `gitlab-ci.yml` | GitLab CI | MR review job template |
 
 ## Quick Start
@@ -22,6 +24,10 @@ This directory contains ready-to-use CI/CD templates for running Ollama Code Rev
 1. Copy the relevant job from `gitlab-ci.yml` into your `.gitlab-ci.yml`
 2. Set CI/CD variables in **Project → Settings → CI/CD → Variables**
 3. Open a merge request — the review job runs automatically
+
+### Disabled live benchmark schedule
+
+`github-actions-benchmark.yml` is intentionally not active in this repository. If you copy it into your own repository, its job remains skipped unless the `ENABLE_LIVE_BENCHMARK` repository variable is set to `true`. The cron block is commented out; uncomment it only after approving provider costs and configuring `BENCHMARK_MODEL`, `BENCHMARK_PROVIDER`, history storage, and provider secrets. The schedule planner in the CLI is always a dry-run and never calls a provider.
 
 ## CLI Reference
 
