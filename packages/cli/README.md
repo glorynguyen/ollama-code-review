@@ -43,7 +43,7 @@ ollama-review --diff-file changes.diff --output-format handoff --output-file han
 ollama-review --diff-file changes.diff --output-format handoff --verify-command "npm run test:unit"
 ```
 
-Each finding includes its fingerprint, severity, message, diff evidence, file/line anchor, and suggested patch when available. The top-level `verification` object contains the selected command and all detected commands. If `--verify-command` is omitted, the CLI looks for `typecheck`, `check-types`, `lint`, `test:unit`, or `test` scripts in `package.json` and uses the detected package manager. The handoff does not execute these commands; the agent decides when and how to run them.
+Each finding includes its fingerprint, severity, message, diff evidence, file/line anchor, and suggested patch when available. The top-level `verification` object contains the selected command and all detected commands. If `--verify-command` is omitted, the CLI looks for `typecheck`, `check-types`, `lint`, `test:unit`, or `test` scripts in `package.json` and uses the detected package manager. The handoff does not execute these commands; the agent decides when and how to run them. The VS Code extension and MCP server emit the same schema through the **Export Agent Review Handoff** command and the `get_agent_review_handoff` tool.
 
 ## Live review benchmark (opt-in)
 
