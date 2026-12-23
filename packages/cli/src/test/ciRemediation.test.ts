@@ -44,10 +44,14 @@ function runCli(args: string[], env: NodeJS.ProcessEnv): Promise<CliResult> {
   });
 }
 
-function statusPayload(status: 'running' | 'approval_required' | 'applied'): Record<string, unknown> {
+type CliScenarioStatus = 'running' | 'approval_required' | 'applied' | 'failed';
+
+function statusPayload(status: CliScenarioStatus): Record<string, unknown> {
   const applied = status === 'applied' ? 1 : 0;
   const approvalRequired = status === 'approval_required' ? 1 : 0;
   const pending = status === 'running' ? 1 : 0;
+  const unsuccessful = status === 'failed' ? 1 : 0;
+  const jobStatus = status === 'failed' ? 'post_apply_verification_failed' : status;
   return {
     state: status,
     totalJobs: 1,
@@ -55,22 +59,27 @@ function statusPayload(status: 'running' | 'approval_required' | 'applied'): Rec
     approvalRequired,
     verificationPassed: 1,
     verificationFailed: 0,
-    unsuccessful: 0,
+    postApplyVerificationPassed: status === 'applied' ? 1 : 0,
+    postApplyVerificationFailed: status === 'failed' ? 1 : 0,
+    unsuccessful,
     pending,
     jobs: [{
       id: 'job-1',
       finding: { id: 'ci-test', message: 'SQL injection', file: 'src/db.ts', line: 2 },
-      status,
+      status: jobStatus,
       verification: { ran: true, passed: true, summary: 'passed' },
+      ...(status === 'applied' || status === 'failed'
+        ? { postApplyVerification: { ran: true, passed: status === 'applied', summary: status === 'applied' ? 'passed' : 'failed' } }
+        : {}),
       steps: [],
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
     }],
-    summary: `## CI Remediation\n\n**Status:** ${status}`,
+    summary: `## CI Remediation\n\n**Status:** ${status}\n**Post-apply verification:** ${status === 'applied' ? '1 passed | 0 failed' : status === 'failed' ? '0 passed | 1 failed' : '0 passed | 0 failed'}`,
   };
 }
 
-async function runScenario(statuses: Array<'running' | 'approval_required' | 'applied'>): Promise<ScenarioResult> {
+async function runScenario(statuses: CliScenarioStatus[], json = false): Promise<ScenarioResult> {
   const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ocr-ci-remediation-'));
   const sarifPath = path.join(workspaceRoot, 'review.sarif');
   fs.writeFileSync(sarifPath, JSON.stringify({
@@ -119,6 +128,7 @@ async function runScenario(statuses: Array<'running' | 'approval_required' | 'ap
       '--endpoint', `http://127.0.0.1:${address.port}`,
       '--poll-interval', '10',
       '--timeout', '1000',
+      ...(json ? ['--json'] : []),
     ], { ...process.env, OCR_MCP_TOKEN: 'secret' });
     return { result, createBody, statusRequests, workspaceRoot };
   } finally {
@@ -164,4 +174,24 @@ test('CLI adapter exits successfully when remediation is applied', async () => {
   assert.strictEqual(scenario.result.status, 0, scenario.result.stderr);
   assert.strictEqual(scenario.statusRequests, 2);
   assert.match(scenario.result.stdout, /Status:\*\* applied/);
+});
+
+test('CLI adapter reports post-apply verification failure with exit code 1', async () => {
+  const scenario = await runScenario(['running', 'failed'], true);
+  assert.strictEqual(scenario.result.status, 1, scenario.result.stderr);
+  assert.strictEqual(scenario.statusRequests, 2);
+  const output = JSON.parse(scenario.result.stdout) as {
+    status: {
+      state: string;
+      postApplyVerificationPassed: number;
+      postApplyVerificationFailed: number;
+      unsuccessful: number;
+      summary: string;
+    };
+  };
+  assert.strictEqual(output.status.state, 'failed');
+  assert.strictEqual(output.status.postApplyVerificationPassed, 0);
+  assert.strictEqual(output.status.postApplyVerificationFailed, 1);
+  assert.strictEqual(output.status.unsuccessful, 1);
+  assert.match(output.status.summary, /Post-apply verification:\*\* 0 passed \| 1 failed/);
 });

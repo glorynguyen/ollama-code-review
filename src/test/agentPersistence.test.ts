@@ -55,6 +55,18 @@ async function waitForTerminal(manager: AgentJobManager, id: string): Promise<Ag
 	throw new Error(`Timed out waiting for ${id}`);
 }
 
+async function waitForStatus(manager: AgentJobManager, id: string, status: AgentJobStatus): Promise<AgentJob> {
+	const deadline = Date.now() + 1000;
+	while (Date.now() < deadline) {
+		const job = manager.getJob(id);
+		if (job.status === status) {
+			return job;
+		}
+		await new Promise(resolve => setTimeout(resolve, 5));
+	}
+	throw new Error(`Timed out waiting for ${id} to reach ${status}`);
+}
+
 suite('Agent persistence', () => {
 	let directory: string;
 
@@ -92,6 +104,31 @@ suite('Agent persistence', () => {
 			jobs: Array<Record<string, unknown>>;
 		};
 		assert.strictEqual(payload.jobs[0].fix, undefined);
+	});
+
+	test('persists post-apply evidence without generated fix content', async () => {
+		const store = new AgentFileStore(directory);
+		const manager = new AgentJobManager({
+			...dependencies,
+			generateFix: async () => ({ code: 'fixed' }),
+			verifyFix: async () => ({ ran: true, passed: true, summary: 'passed' }),
+			applyFix: async () => undefined,
+			verifyAppliedFix: async () => ({ ran: true, passed: false, summary: 'post-apply failed' }),
+		}, { jobStore: store });
+		const created = manager.createJob(finding, { candidateWorkspaceRoot: directory });
+		await waitForStatus(manager, created.id, 'approval_required');
+		manager.approveJob(created.id);
+		await waitForStatus(manager, created.id, 'post_apply_verification_failed');
+
+		const restored = new AgentJobManager(dependencies, { jobStore: store });
+		const restoredJob = restored.getJob(created.id);
+		assert.strictEqual(restoredJob.fix, undefined);
+		assert.deepStrictEqual(restoredJob.postApplyVerification, { ran: true, passed: false, summary: 'post-apply failed' });
+		const payload = JSON.parse(fs.readFileSync(path.join(directory, 'agent-jobs.json'), 'utf8')) as {
+			jobs: Array<Record<string, unknown>>;
+		};
+		assert.strictEqual(payload.jobs[0].fix, undefined);
+		assert.deepStrictEqual(payload.jobs[0].postApplyVerification, { ran: true, passed: false, summary: 'post-apply failed' });
 	});
 
 	test('updates persistence when the store is toggled', async () => {

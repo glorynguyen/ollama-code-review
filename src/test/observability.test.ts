@@ -55,6 +55,31 @@ suite('Agent Observability Test Suite', () => {
 		assert.deepStrictEqual(metrics.recentJobs.map(job => job.id), ['waiting', 'failed', 'applied']);
 	});
 
+	test('tracks post-apply verification outcomes and failures', () => {
+		const snapshot = buildAgentObservabilitySnapshot([
+			makeJob({
+				id: 'post-apply-pass',
+				status: 'applied',
+				verification: { ran: true, passed: true, summary: 'passed' },
+				postApplyVerification: { ran: true, passed: true, summary: 'post-apply passed' },
+			}),
+			makeJob({
+				id: 'post-apply-fail',
+				status: 'post_apply_verification_failed',
+				verification: { ran: true, passed: true, summary: 'passed' },
+				postApplyVerification: { ran: true, passed: false, summary: 'post-apply failed' },
+			}),
+		], []);
+		assert.strictEqual(snapshot.jobs.failedJobs, 1);
+		assert.strictEqual(snapshot.jobs.postApplyVerificationPassedJobs, 1);
+		assert.strictEqual(snapshot.jobs.postApplyVerificationFailedJobs, 1);
+		assert.strictEqual(snapshot.jobs.statusDistribution.post_apply_verification_failed, 1);
+		const report = formatObservabilityReport(snapshot);
+		assert.match(report, /Post-apply verification: 1 passed \| 1 failed/);
+		const html = renderObservabilityDashboardHtml(snapshot);
+		assert.match(html, /Post-apply failed/);
+	});
+
 	test('computes verification, approval, and apply rates from job evidence', () => {
 		const passedVerification = { ran: true, passed: true, summary: 'passed' };
 		const jobs = [

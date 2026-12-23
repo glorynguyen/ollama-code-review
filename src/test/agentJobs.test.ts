@@ -131,6 +131,22 @@ suite('Verified Agent Job Test Suite', () => {
 		assert.strictEqual(applied, false);
 	});
 
+	test('stores post-apply evidence and a terminal failure status', async () => {
+		const manager = new AgentJobManager({
+			generateFix: async () => ({ code: 'fixed' }),
+			verifyFix: async () => ({ ran: true, passed: true, summary: 'passed' }),
+			applyFix: async () => undefined,
+			verifyAppliedFix: async () => ({ ran: true, passed: false, summary: 'post-apply failed' }),
+		});
+		const created = manager.createJob(finding, context);
+		await waitForStatus(manager, created.id, 'approval_required');
+		manager.approveJob(created.id);
+		const result = await waitForStatus(manager, created.id, 'post_apply_verification_failed');
+		assert.deepStrictEqual(result.postApplyVerification, { ran: true, passed: false, summary: 'post-apply failed' });
+		assert.deepStrictEqual(result.verification, { ran: true, passed: true, summary: 'passed' });
+		assert.deepStrictEqual(result.steps.at(-1), { stage: 'post_apply_verify', status: 'failed' });
+	});
+
 	test('requires a host apply callback after approval', async () => {
 		const manager = new AgentJobManager({
 			generateFix: async () => ({ code: 'fixed' }),

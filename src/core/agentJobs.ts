@@ -18,6 +18,7 @@ export interface AgentJob {
 	status: AgentJobStatus;
 	fix?: unknown;
 	verification?: AgentLoopVerificationResult;
+	postApplyVerification?: AgentLoopVerificationResult;
 	approved?: boolean;
 	steps: AgentLoopStep[];
 	error?: string;
@@ -29,6 +30,7 @@ export interface AgentJobDependencies {
 	generateFix(finding: AgentLoopFinding, context: AgentJobContext): Promise<unknown>;
 	verifyFix(fix: unknown, context: AgentJobContext): Promise<AgentLoopVerificationResult>;
 	applyFix?(fix: unknown, context: AgentJobContext): Promise<void>;
+	verifyAppliedFix?(fix: unknown, context: AgentJobContext): Promise<AgentLoopVerificationResult>;
 	isCancelled?(context: AgentJobContext): boolean | Promise<boolean>;
 }
 
@@ -179,6 +181,17 @@ export class AgentJobManager {
 							await this.dependencies.applyFix!(fix, context);
 						}
 						: undefined,
+					verifyAppliedFix: this.dependencies.verifyAppliedFix
+						? async (fix, context) => {
+							if (internal.cancelRequested) {
+								return { ran: false, passed: false, summary: 'Cancelled' };
+							}
+							const verification = await this.dependencies.verifyAppliedFix!(fix, context);
+							internal.job.postApplyVerification = verification;
+							this.touch(internal);
+							return verification;
+						}
+						: undefined,
 					isCancelled: async context => internal.cancelRequested || await this.dependencies.isCancelled?.(context) === true,
 				},
 			);
@@ -186,6 +199,9 @@ export class AgentJobManager {
 				internal.job.fix = result.fix;
 			}
 			internal.job.verification = result.verification;
+			if (result.postApplyVerification !== undefined) {
+				internal.job.postApplyVerification = result.postApplyVerification;
+			}
 			internal.job.approved = result.approved;
 			internal.job.steps = result.steps;
 			internal.job.error = result.error;

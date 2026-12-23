@@ -12,7 +12,7 @@ All roadmap features (F-001 through F-034, F-037, F-043, F-044), plus F-045 and 
 - **F-057 Adaptive Review Planner** — local risk scoring and profile recommendation.
 - **F-058 Supply Chain 2.0** — fixed versions, license policy, CycloneDX SBOM.
 - **F-059 Review Quality Lab** — model benchmark with recall, false positives, and anchor accuracy.
-- **F-060 CI Remediation** — SARIF ingestion, bounded verified agent jobs, read-only status aggregation, Markdown CI summaries, and a loopback-only CLI adapter through MCP and authenticated HTTP; explicit approval remains required before apply.
+- **F-060 CI Remediation** — SARIF ingestion, bounded verified agent jobs, explicit approval before apply, post-apply verification in a fresh candidate copy with separate evidence, read-only status aggregation, Markdown CI summaries, and a loopback-only CLI adapter through MCP and authenticated HTTP.
 - **F-035 File-Type Templates** — glob-based prompt guidance from `.ollama-review.yaml`.
 - **F-036 TODO Finder** — TODO/FIXME/HACK/XXX detection in added lines.
 - **Agent Runtime and Observability** — VS Code-independent verified loop, HTTP/MCP job adapters, dashboard metrics, benchmark history, and dry-run schedule planning.
@@ -106,7 +106,7 @@ Ranked by **impact x feasibility**, building on existing infrastructure:
 
 ## Recommendation
 
-The review loop and agent runtime architecture now include Review Core, a verified agent loop, HTTP/MCP job transports, observability, benchmark history/schedule planning, and opt-in terminal job/evaluation persistence. The VS Code composition root now supplies AI generation, candidate-workspace verification, and approval-gated apply edits to MCP. The standalone HTTP server still needs an opt-in host startup. Active and approval-required jobs are not restored after a restart.
+The review loop and agent runtime architecture now include Review Core, a verified agent loop, HTTP/MCP job transports, observability, benchmark history/schedule planning, and opt-in terminal job/evaluation persistence. The VS Code composition root now supplies AI generation, candidate-workspace verification, approval-gated apply edits, and post-apply verification in a fresh candidate copy to MCP. The standalone HTTP server still needs an opt-in host startup. Active and approval-required jobs are not restored after a restart.
 
 Validation priorities:
 

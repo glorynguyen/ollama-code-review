@@ -16,6 +16,7 @@ export interface AgentJobRuntimeOptions<TFix> extends VerifiedFixLoopVerificatio
 	generateFix(finding: AgentLoopFinding, context: VerifiedFixLoopContext): Promise<TFix | undefined>;
 	verifyFix?(fix: TFix, context: VerifiedFixLoopContext): Promise<AgentLoopVerificationResult>;
 	applyFix?(fix: TFix, context: VerifiedFixLoopContext): Promise<void>;
+	verifyAppliedFix?(fix: TFix, context: VerifiedFixLoopContext): Promise<AgentLoopVerificationResult>;
 	isCancelled?(context: VerifiedFixLoopContext): boolean | Promise<boolean>;
 }
 
@@ -33,6 +34,9 @@ export function createAgentJobRuntime<TFix>(options: AgentJobRuntimeOptions<TFix
 	};
 	if (options.applyFix) {
 		dependencies.applyFix = (fix, context) => options.applyFix!(fix as TFix, context);
+	}
+	if (options.verifyAppliedFix) {
+		dependencies.verifyAppliedFix = (fix, context) => options.verifyAppliedFix!(fix as TFix, context);
 	}
 	return new AgentJobManager(dependencies, { jobStore: options.jobStore });
 }

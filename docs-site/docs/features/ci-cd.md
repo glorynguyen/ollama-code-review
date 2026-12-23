@@ -78,7 +78,7 @@ With the VS Code agent host running its authenticated loopback HTTP API, the sta
 ollama-review-ci-remediate --sarif review.sarif --workspace .
 ```
 
-The default endpoint is `http://127.0.0.1:19840`; only literal HTTP endpoints on `127.0.0.1` are accepted. The adapter polls `jobIds` and prints the CI Markdown summary. Use `--no-wait` for a single status check, `--json` for JSON output without generated fix content, or `--include-notes` to include SARIF notes. It does not approve jobs, push, deploy, or post comments; explicit host approval is still required before apply. See [Review Loop & Quality Gates](./review-loop.md#ci-remediation-from-sarif) for the HTTP/MCP contract.
+The default endpoint is `http://127.0.0.1:19840`; only literal HTTP endpoints on `127.0.0.1` are accepted. The adapter polls `jobIds` and prints the CI Markdown summary with separate pre-apply and post-apply verification results. Use `--no-wait` for a single status check, `--json` for JSON output without generated fix content (including post-apply counts), or `--include-notes` to include SARIF notes. It does not approve jobs, push, deploy, post comments, or independently rerun verification; explicit host approval is still required before apply, and the host performs post-apply verification afterward without automatic rollback. See [Review Loop & Quality Gates](./review-loop.md#ci-remediation-from-sarif) for the HTTP/MCP contract.
 
 ## Live benchmark history and schedule planning
 

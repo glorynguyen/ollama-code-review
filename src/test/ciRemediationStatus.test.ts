@@ -7,12 +7,18 @@ import {
 } from '../core/ciRemediationStatus';
 import { getCiRemediationStatus } from '../agent/ciRemediation';
 
-function makeJob(id: string, status: AgentJobStatus, verification?: AgentLoopVerificationResult): AgentJob {
+function makeJob(
+	id: string,
+	status: AgentJobStatus,
+	verification?: AgentLoopVerificationResult,
+	postApplyVerification?: AgentLoopVerificationResult,
+): AgentJob {
 	return {
 		id,
 		finding: { id: `ci-finding-${id}`, message: 'CI failure', file: 'src/db.ts', line: 2 },
 		status,
 		verification,
+		postApplyVerification,
 		steps: [],
 		createdAt: '2026-01-01T00:00:00.000Z',
 		updatedAt: '2026-01-01T00:00:00.000Z',
@@ -35,6 +41,32 @@ suite('CI Remediation Status Test Suite', () => {
 		assert.strictEqual(status.verificationFailed, 1);
 		assert.strictEqual(status.unsuccessful, 1);
 		assert.strictEqual(status.pending, 1);
+	});
+
+	test('aggregates post-apply evidence and renders a failed post-apply job', () => {
+		const status = buildCiRemediationStatus([
+			makeJob(
+				'job-1',
+				'applied',
+				{ ran: true, passed: true, summary: 'passed' },
+				{ ran: true, passed: true, summary: 'post-apply passed' },
+			),
+			makeJob(
+				'job-2',
+				'post_apply_verification_failed',
+				{ ran: true, passed: true, summary: 'passed' },
+				{ ran: true, passed: false, summary: 'post-apply failed' },
+			),
+		]);
+		assert.strictEqual(status.state, 'failed');
+		assert.strictEqual(status.applied, 1);
+		assert.strictEqual(status.unsuccessful, 1);
+		assert.strictEqual(status.postApplyVerificationPassed, 1);
+		assert.strictEqual(status.postApplyVerificationFailed, 1);
+		const summary = formatCiRemediationSummary(status);
+		assert.match(summary, /\*\*Post-apply verification:\*\* 1 passed \| 1 failed/);
+		assert.match(summary, /\| Post-apply \|/);
+		assert.match(summary, /post_apply_verification_failed \| passed \| failed/);
 	});
 
 	test('derives terminal, active, cancelled, and partial states', () => {

@@ -72,7 +72,7 @@ export function registerJobTools(
 	server.registerTool(
 		'get_agent_job',
 		{
-			description: 'Get one verified agent job, including verification evidence and approval state.',
+			description: 'Get one verified agent job, including pre-apply and post-apply verification evidence and approval state.',
 			inputSchema: { job_id: z.string().min(1) },
 		},
 		async ({ job_id }) => runJobTool(manager, current => current.getJob(job_id)),
@@ -111,7 +111,7 @@ export function registerJobTools(
 	server.registerTool(
 		'create_agent_job',
 		{
-			description: 'Start a verified agent job through the configured runtime. Verification and explicit approval are required before the host apply callback.',
+			description: 'Start a verified agent job through the configured runtime. Verification and explicit approval are required before apply; the host may verify the applied result again.',
 			inputSchema: {
 				finding: findingSchema,
 				candidate_workspace_root: z.string().min(1).describe('Workspace root used as the source for a disposable candidate verification workspace.'),
@@ -132,7 +132,7 @@ export function registerJobTools(
 	server.registerTool(
 		'create_ci_remediation_jobs',
 		{
-			description: `Create verified agent jobs from SARIF error and warning results. Defaults to ${DEFAULT_CI_REMEDIATION_MAX_JOBS} jobs and requires verification plus explicit approval before apply.`,
+			description: `Create verified agent jobs from SARIF error and warning results. Defaults to ${DEFAULT_CI_REMEDIATION_MAX_JOBS} jobs and requires verification plus explicit approval before apply, with optional post-apply verification.`,
 			inputSchema: {
 				sarif: z.string().min(1).describe('SARIF JSON text with workspace-relative artifact URIs and source lines.'),
 				candidate_workspace_root: z.string().min(1).describe('Workspace root used as the source for disposable candidate verification workspaces.'),
