@@ -6,7 +6,7 @@ Get AI assistance directly while you are coding, without switching contexts.
 
 Get instant refactoring suggestions for any block of code.
 
-- **How to trigger:** Select code, right-click, and choose `Ollama: Suggestion`.
+- **How to trigger:** Select code, right-click, and choose `Ollama Code Review: Suggestion`.
 - **Workflow:** The extension presents the suggested code and an explanation in a pop-up. You can apply the changes with a single click.
 
 ## Inline AI Code Actions

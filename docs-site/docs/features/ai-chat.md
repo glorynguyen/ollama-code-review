@@ -62,7 +62,7 @@ relevant file contents are included.
 ```
 
 :::tip Enable RAG for best results
-Run **Ollama: Index Codebase for RAG** once to build a semantic index. `/gather` will then use embedding-based search (Strategy A) in addition to filename and content matching, giving significantly more accurate results for abstract questions.
+Run **Ollama Code Review: Index Codebase for RAG-Enhanced Reviews** once to build a semantic index. `/gather` will then use embedding-based search (Strategy A) in addition to filename and content matching, giving significantly more accurate results for abstract questions.
 :::
 
 :::note No question provided

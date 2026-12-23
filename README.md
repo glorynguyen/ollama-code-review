@@ -85,8 +85,8 @@ You do not need to install Ollama locally. You can use any of the supported clou
 
 If you prefer to use your own LLM chat interface (e.g., ChatGPT, Claude.ai, or Gemini web) rather than the extension's integrated review panel:
 
-1. Enable **MCP Mode** in your settings (`ollama-code-review.mcp.mode = true` or via the Command Palette).
-2. Run a review command (e.g., `Ollama: Review Staged Changes`).
+1. Enable **MCP Mode** in your settings (`ollama-code-review.mcp.enabled = true` or via the Command Palette).
+2. Run a review command (e.g., `Ollama Code Review: Review Staged Changes`).
 3. The extension will automatically stop after generating the structured prompt (including diff, project context, skills, and profiles) and copy it directly to your clipboard.
 4. Simply paste the content into your preferred LLM chat interface.
 
@@ -113,13 +113,13 @@ You can interact with this extension in two primary ways:
 **Ollama Code Review** integrates seamlessly into your Git workflow with the following commands:
 
 ### 1. Review Staged Changes
-- **Command**: `Ollama: Review Staged Changes`
+- **Command**: `Ollama Code Review: Review Staged Changes`
 - Get an AI review of all your currently staged changes.
 - **Quick Access**: A convenient button `$(comment-discussion)` is also available in the Source Control panel's title bar.
 ![Review Staged Changes Buttons](images/feature-scm-button.png)
 
 ### 2. Generate Commit Message
-- **Command**: `Ollama: Generate Commit Message`
+- **Command**: `Ollama Code Review: Generate Commit Message`
 - Automatically generates a descriptive, conventional commit message based on your staged changes. The generated message is then populated directly into the Source Control input box.
 - **Jira Integration**: If a Jira ticket ID is detected in your branch name (e.g., `feature/PROJ-123-login`), or configured via `ollama-code-review.projectCode`, the extension automatically includes the ticket ID in the commit message subject line according to your workspace conventions.
 - **Quick Access**: A `$(sparkle)` icon is available in the Source Control panel's title bar for one-click generation.
@@ -127,7 +127,7 @@ You can interact with this extension in two primary ways:
 ![Review and Generate Buttons](images/generate-commit-message.png)
 
 ### 3. Suggest Code Improvements
-- **Command**: `Ollama: Suggestion`
+- **Command**: `Ollama Code Review: Suggestion`
 - Select any block of code in your editor, right-click, and choose this command to get an instant refactoring suggestion from Ollama. The extension presents the suggested code and an explanation in a pop-up, allowing you to apply the changes with a single click.
 
 ![Suggest Improvements](images/feature-suggestion.gif)
@@ -148,11 +148,11 @@ Each action opens a dedicated preview panel where you can review the AI's output
 Supported languages: JavaScript, TypeScript, JSX, TSX, and **PHP**.
 
 ### 5. Review a Commit Range
-- **Command**: `Ollama: Review Commit Range`
+- **Command**: `Ollama Code Review: Review Commit Changes`
 - Analyze a series of commits. The extension will prompt you to select a starting commit from your history, and it will generate a review for all changes from that point up to `HEAD`.
 
 ### 6. Review Changes Between Two Branches
-- **Command**: `Ollama: Review Changes Between Two Branches`
+- **Command**: `Ollama Code Review: Review Changes Between Two Branches`
 - Ideal for pull requests. Compare any two branches or git refs (like tags or commit hashes) to get a comprehensive review of the differences.
 
 ### 7. Detailed Review Output
@@ -581,9 +581,9 @@ http://127.0.0.1:19840/mcp
 ### 31. Batch / Legacy Code Review (No Git Required)
 Review any file, folder, or selected text without needing a Git diff — perfect for legacy codebases, third-party code, or files not tracked by Git.
 
-- **Command**: `Ollama Code Review: Review File` — review the currently open file or an Explorer-selected file in full.
-- **Command**: `Ollama Code Review: Review Folder` — review all matching files in a selected folder (configurable via glob patterns).
-- **Command**: `Ollama Code Review: Review Selection` — review only the selected text in the active editor.
+- **Command**: `Ollama Code Review: Review File (No Git Required)` — review the currently open file or an Explorer-selected file in full.
+- **Command**: `Ollama Code Review: Review Folder (No Git Required)` — review all matching files in a selected folder (configurable via glob patterns).
+- **Command**: `Ollama Code Review: Review Selected Code` — review only the selected text in the active editor.
 
 All three commands are accessible from the **Explorer context menu**, the **Editor context menu**, and the **Command Palette**.
 
@@ -818,7 +818,7 @@ Boost review quality by automatically retrieving the most semantically similar c
 - **Command**: `Ollama Code Review: Clear RAG Codebase Index` — delete the local index to free space.
 
 **How it works:**
-1. Run **Index Codebase** to chunk and embed your workspace files (uses Ollama's `nomic-embed-text` model by default, with a TF-IDF fallback if the model isn't available)
+1. Run **Index Codebase for RAG-Enhanced Reviews** to chunk and embed your workspace files (uses Ollama's `nomic-embed-text` model by default, with a TF-IDF fallback if the model isn't available)
 2. Enable RAG in settings: `ollama-code-review.rag.enabled = true`
 3. Every subsequent review automatically retrieves the top-N most similar snippets and appends them to the prompt
 4. The AI cites these snippets when it finds related patterns, inconsistencies, or conventions
@@ -1106,7 +1106,7 @@ Instantly determine the right semantic version bump for your next release. The A
 
 **Workflow:**
 1. Stage your changes (or leave them uncommitted)
-2. Run `Ollama Code Review: Suggest Version Bump` from the Command Palette or SCM panel
+2. Run `Ollama Code Review: Suggest Version Bump (Semantic Versioning)` from the Command Palette or SCM panel
 3. The AI reviews the diff and responds with:
    - The recommended bump type (MAJOR / MINOR / PATCH)
    - The suggested new version string (e.g., `1.4.0 → 1.5.0`)
@@ -1407,7 +1407,7 @@ Analyze the downstream impact of your changes before you commit. The extension i
 - **API Change Detection**: Automatically detects changes to function signatures, exported constants, and interface definitions.
 - **Downstream Impact Graph**: Visualizes which files and modules depend on the modified code, helping you identify areas that might need corresponding updates.
 - **API Guard**: A status bar alert and notification trigger when high-impact API changes are detected, serving as a "second pair of eyes" for architectural integrity.
-- **Command**: `Ollama Code Review: Show Impacted Files` — view a detailed list of workspace files affected by your current changes.
+- **Status bar action**: `ollama-code-review.showImpactedFiles` — view a detailed list of workspace files affected by your current changes when a signature change is detected.
 
 ---
 

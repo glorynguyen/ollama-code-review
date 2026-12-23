@@ -30,14 +30,16 @@ Provider credentials and endpoints can be configured with environment variables:
 
 ## Basic Usage
 
-Review a PR diff with a supported provider and fail the pipeline on high-severity findings. For example, with Claude:
+Save the PR diff, then review it with a supported provider and fail the pipeline on high-severity findings. Replace `main` with your base branch. For example, with Claude:
 
 ```bash
+git diff origin/main...HEAD > /tmp/pr.diff
 ANTHROPIC_API_KEY=sk-... ollama-review \
   --provider claude \
   --model claude-3-7-sonnet \
   --profile security \
-  --fail-on-severity high
+  --fail-on-severity high \
+  --diff-file /tmp/pr.diff
 ```
 
 ## Structured outputs and baselines
@@ -98,6 +100,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: npm install -g @ollama-code-review/cli
       - name: AI Code Review
         env:

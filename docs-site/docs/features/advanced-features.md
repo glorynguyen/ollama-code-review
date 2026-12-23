@@ -42,7 +42,7 @@ Never worry about picking the right model again. The extension can automatically
 ## Semantic Version Bump Advisor
 
 Instantly determine the right semantic version bump for your next release.
-- **Command:** `Ollama Code Review: Suggest Version Bump`.
+- **Command:** `Ollama Code Review: Suggest Version Bump (Semantic Versioning)`.
 - **Logic:** The AI analyzes your changes for breaking changes (MAJOR), new features (MINOR), or bug fixes (PATCH).
 - **Auto-Update:** If a `package.json` is found, you can apply the version change directly.
 
@@ -133,7 +133,7 @@ Encode your team's architecture decisions, coding patterns, and review rules in 
 
 Boost review quality by automatically retrieving similar code from your indexed codebase and injecting it as additional context.
 - **Semantic Search:** Uses vector embeddings to find code that is logically similar to your changes, even if keywords don't match exactly.
-- **Command:** `Ollama Code Review: Index Codebase` to build the local vector index.
+- **Command:** `Ollama Code Review: Index Codebase for RAG-Enhanced Reviews` to build the local vector index.
 - **Privacy:** All indexing and retrieval happen locally (uses Ollama's `nomic-embed-text` by default).
 
 ## Reliability & Precision

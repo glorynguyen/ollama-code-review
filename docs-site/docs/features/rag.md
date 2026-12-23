@@ -57,5 +57,5 @@ If no embedding model is available, the extension automatically falls back to a 
 
 ## Commands
 
-- **Ollama Code Review: Index Codebase**: Manually trigger a full re-index of the current workspace.
-- **Ollama Code Review: Clear RAG Index**: Delete the local vector store to save space or force a clean rebuild.
+- **Ollama Code Review: Index Codebase for RAG-Enhanced Reviews**: Manually trigger a full re-index of the current workspace.
+- **Ollama Code Review: Clear RAG Codebase Index**: Delete the local vector store to save space or force a clean rebuild.

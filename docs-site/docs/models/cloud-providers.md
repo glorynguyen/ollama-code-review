@@ -11,8 +11,8 @@ Ollama Code Review supports a wide range of state-of-the-art cloud AI models.
 | **Mistral** | `mistral-large-latest`, `codestral-latest` | `mistralApiKey` |
 | **GLM** | `glm-4.7-flash` | `glmApiKey` |
 | **MiniMax** | `MiniMax-M2.5` | `minimaxApiKey` |
-| v0 | `v0-auto`, `v0-max` | `v0ApiKey` | Optimized for React and UI-heavy components. |
-| **Hugging Face** | thousands of models | `hfApiKey` | Access to the widest range of open-source models. |
+| **v0** | `v0-auto`, `v0-max` | `v0ApiKey` |
+| **Hugging Face** | thousands of models | `hfApiKey` |
 
 ## Specialized Providers
 
