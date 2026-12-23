@@ -74,7 +74,7 @@ export function registerJobTools(
 	server.registerTool(
 		'get_agent_observability',
 		{
-			description: 'Get agent job lifecycle metrics and aggregated evaluation quality for dashboards. No AI calls or command execution.',
+			description: 'Get job lifecycle metrics, verification/approval/apply rates, and evaluation quality grouped by provider and model. No AI calls or command execution.',
 			inputSchema: {},
 		},
 		async () => runJobTool(manager, async current => {

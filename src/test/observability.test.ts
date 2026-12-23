@@ -24,6 +24,7 @@ function makeJob(overrides: Partial<AgentJob> = {}): AgentJob {
 
 function makeRun(overrides: Partial<EvaluationRunMetrics> = {}): EvaluationRunMetrics {
 	return {
+		provider: 'provider-a',
 		model: 'model-a',
 		totalCases: 1,
 		totalExpected: 1,
@@ -54,6 +55,46 @@ suite('Agent Observability Test Suite', () => {
 		assert.deepStrictEqual(metrics.recentJobs.map(job => job.id), ['waiting', 'failed', 'applied']);
 	});
 
+	test('computes verification, approval, and apply rates from job evidence', () => {
+		const passedVerification = { ran: true, passed: true, summary: 'passed' };
+		const jobs = [
+			makeJob({
+				id: 'applied',
+				status: 'applied',
+				approved: true,
+				verification: passedVerification,
+				steps: [{ stage: 'apply', status: 'completed' }],
+			}),
+			makeJob({
+				id: 'denied',
+				status: 'approval_denied',
+				approved: false,
+				verification: passedVerification,
+				steps: [{ stage: 'approval', status: 'completed' }],
+			}),
+			makeJob({
+				id: 'apply-error',
+				status: 'error',
+				approved: true,
+				verification: passedVerification,
+				steps: [{ stage: 'apply', status: 'failed' }],
+			}),
+			makeJob({
+				id: 'verify-failed',
+				status: 'verification_failed',
+				verification: { ran: true, passed: false, summary: 'failed' },
+			}),
+		];
+		const metrics = computeAgentJobMetrics(jobs);
+		assert.strictEqual(metrics.verificationPassRate, 0.75);
+		assert.strictEqual(metrics.approvalDecisionJobs, 3);
+		assert.strictEqual(metrics.approvedJobs, 2);
+		assert.strictEqual(metrics.approvalRate, 2 / 3);
+		assert.strictEqual(metrics.applyAttemptedJobs, 2);
+		assert.strictEqual(metrics.applyFailedJobs, 1);
+		assert.strictEqual(metrics.applyFailureRate, 0.5);
+	});
+
 	test('aggregates evaluation metrics by model with weighted rates', () => {
 		const runs = [
 			makeRun({
@@ -81,6 +122,18 @@ suite('Agent Observability Test Suite', () => {
 		assert.strictEqual(metrics.models[1].model, 'model-b');
 	});
 
+	test('groups evaluation runs by provider and model', () => {
+		const metrics = computeEvaluationObservability([
+			makeRun({ provider: 'provider-b', model: 'shared-model' }),
+			makeRun({ provider: 'provider-a', model: 'shared-model' }),
+		]);
+		assert.strictEqual(metrics.models.length, 2);
+		assert.deepStrictEqual(metrics.models.map(model => ({ provider: model.provider, model: model.model })), [
+			{ provider: 'provider-a', model: 'shared-model' },
+			{ provider: 'provider-b', model: 'shared-model' },
+		]);
+	});
+
 	test('accepts benchmark summaries directly', () => {
 		const summary = evaluateBenchmark(
 			[{ id: 'clean', diff: '', expected: [], clean: true }],
@@ -102,6 +155,9 @@ suite('Agent Observability Test Suite', () => {
 		const report = formatObservabilityReport(snapshot);
 		assert.match(report, /Agent Observability/);
 		assert.match(report, /No agent jobs yet/);
+		assert.match(report, /Verification pass rate/);
+		assert.match(report, /Approval rate/);
+		assert.match(report, /Apply failure rate/);
 	});
 
 	test('renders an escaped HTML dashboard', () => {
@@ -114,5 +170,7 @@ suite('Agent Observability Test Suite', () => {
 		assert.match(html, /model-&lt;unsafe&gt;/);
 		assert.doesNotMatch(html, /<script>alert/);
 		assert.match(html, /100\.0%/);
+		assert.match(html, /Verification pass rate/);
+		assert.match(html, /Provider/);
 	});
 });

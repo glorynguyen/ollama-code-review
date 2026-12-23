@@ -48,6 +48,7 @@ test('benchmark history adapts to evaluation observability runs', () => {
   const history = createBenchmarkHistory([makeReport('2026-01-01T00:00:00.000Z')]);
   const runs = benchmarkHistoryToEvaluationRuns(history);
   assert.equal(runs.length, 1);
+  assert.equal(runs[0].provider, 'ollama');
   assert.equal(runs[0].model, 'mock-model');
   assert.equal(runs[0].totalCases, 1);
   assert.equal(runs[0].cases[0].totalActual, 0);

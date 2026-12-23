@@ -40,7 +40,7 @@ The extension composition root now supplies a production VS Code runtime to MCP.
 
 Jobs can be inspected through MCP (`list_agent_jobs`, `get_agent_job`, and `get_agent_observability`) or the opt-in loopback HTTP API. The HTTP dashboard is available at `GET /api/agent/observability/dashboard`; JSON metrics are available at `GET /api/agent/observability`. The standalone HTTP server still requires a host to start it with the same job manager.
 
-Observability includes job status and duration, verification outcomes, approval state, weighted recall, false-positive rate, anchor accuracy, and per-model evaluation history. Transport authentication and write-access checks remain mandatory; job state is in memory and is not persisted.
+Observability includes job status and duration, verification pass, approval, and apply-failure rates, weighted recall, false-positive rate, anchor accuracy, and per-provider/model evaluation history. Transport authentication and write-access checks remain mandatory; job state is in memory and is not persisted.
 
 ## Adaptive review planner
 

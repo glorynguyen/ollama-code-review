@@ -34,6 +34,9 @@ export function renderObservabilityDashboardHtml(snapshot: AgentObservabilitySna
     ${card('Active', String(jobs.activeJobs))}
     ${card('Approval required', String(jobs.approvalRequiredJobs))}
     ${card('Applied', String(jobs.appliedJobs))}
+    ${card('Verification pass rate', percent(jobs.verificationPassRate))}
+    ${card('Approval rate', percent(jobs.approvalRate))}
+    ${card('Apply failure rate', percent(jobs.applyFailureRate))}
     ${card('Failed', String(jobs.failedJobs))}
     ${card('Cancelled', String(jobs.cancelledJobs))}
   </div>
@@ -88,8 +91,8 @@ function renderModels(models: AgentObservabilitySnapshot['evaluation']['models']
 	if (models.length === 0) {
 		return '<p class="empty">No evaluation runs yet.</p>';
 	}
-	const rows = models.map(model => `<tr><td>${escapeHtml(model.model)}</td><td>${model.runs}</td><td>${percent(model.recall)}</td><td>${percent(model.falsePositiveRate)}</td><td>${percent(model.anchorAccuracy)}</td></tr>`).join('');
-	return `<table><thead><tr><th>Model</th><th>Runs</th><th>Recall</th><th>False positives</th><th>Anchor accuracy</th></tr></thead><tbody>${rows}</tbody></table>`;
+	const rows = models.map(model => `<tr><td>${escapeHtml(model.provider)}</td><td>${escapeHtml(model.model)}</td><td>${model.runs}</td><td>${percent(model.recall)}</td><td>${percent(model.falsePositiveRate)}</td><td>${percent(model.anchorAccuracy)}</td></tr>`).join('');
+	return `<table><thead><tr><th>Provider</th><th>Model</th><th>Runs</th><th>Recall</th><th>False positives</th><th>Anchor accuracy</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function percent(value: number): string {

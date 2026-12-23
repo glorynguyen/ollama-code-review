@@ -49,6 +49,7 @@ export function selectBenchmarkBaseline(
 
 export function benchmarkHistoryToEvaluationRuns(history: BenchmarkHistoryFile): EvaluationRunMetrics[] {
   return history.runs.map(report => ({
+    provider: report.provider,
     model: report.model,
     totalCases: report.summary.totalCases,
     totalExpected: report.summary.totalExpected,

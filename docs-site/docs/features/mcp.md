@@ -137,7 +137,7 @@ The MCP server also exposes read-only tools for inspecting verified agent jobs a
 | `get_agent_review_handoff` | Convert review output into schema 1.0 agent handoff JSON without executing verification commands. |
 | `list_agent_jobs` | List verified agent jobs and their lifecycle states. |
 | `get_agent_job` | Get one job with verification evidence, approval state, and steps. |
-| `get_agent_observability` | Get job lifecycle metrics and aggregated evaluation quality for dashboards. |
+| `get_agent_observability` | Get job lifecycle/rate metrics and evaluation quality grouped by provider and model. |
 
 When `mcp.allowWriteTools` is enabled, the server additionally registers `create_agent_job`, `approve_agent_job`, `deny_agent_job`, and `cancel_agent_job`. Write access is checked again when each handler runs. Job creation accepts a `finding` and `candidate_workspace_root`; the host resolves the workspace path and the VS Code composition root supplies the production runtime.
 
