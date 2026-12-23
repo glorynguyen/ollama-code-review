@@ -11,9 +11,11 @@ import { registerSembleTools } from './sembleTools';
 import { registerJobTools } from './jobTools';
 import { mcpBridge } from '../context';
 import type { AgentJobManager } from '../../core/agentJobs';
+import type { EvaluationRunProvider } from '../../core/observability';
 
 export interface RegisterAllToolsOptions {
 	agentJobs?: AgentJobManager;
+	getEvaluationRuns?: EvaluationRunProvider;
 }
 
 /**
@@ -27,7 +29,7 @@ export function registerAllTools(server: McpServer, options: RegisterAllToolsOpt
 	registerCommitTools(server, { allowSetCommitMessage: allowWriteTools });       // get_commit_prompt, get_commit_prompt_bundle
 	registerUtilityTools(server);      // score_review, parse_findings, list_profiles, get_config
 	registerHandoffTools(server);
-	registerJobTools(server, options.agentJobs, allowWriteTools);
+	registerJobTools(server, options.agentJobs, allowWriteTools, options.getEvaluationRuns);
 	registerBrowserTools(server);      // get_workspace_repos
 	registerImpactTools(server);       // get_impacted_files (Phase 3: Impact Graph Agent)
 	if (allowWriteTools) {

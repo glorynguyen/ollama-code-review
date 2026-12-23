@@ -14,6 +14,8 @@ Webview behavior stays in `src/setupGuide.ts`, `src/release/releaseWebviewPanel.
 
 `src/core/agentJobs.ts` provides the in-memory verified job lifecycle with explicit approve, deny, and cancel operations. `src/agent/jobRuntime.ts` injects host generate/apply callbacks into that lifecycle and reuses the verification adapter. `src/mcp/jobHttpApi.ts` is an opt-in loopback-only HTTP transport requiring a token; `src/mcp/tools/jobTools.ts` exposes MCP job tools, with lifecycle mutations gated by `mcp.allowWriteTools`. Neither transport starts automatically or provides an apply callback by default.
 
+`src/core/observability.ts` computes agent-job lifecycle metrics and weighted evaluation metrics from benchmark summaries. `src/analytics/observabilityHtml.ts` renders the transport-independent HTML dashboard. The HTTP adapter exposes authenticated `GET /api/agent/observability` JSON and `GET /api/agent/observability/dashboard` HTML routes; MCP exposes the read-only `get_agent_observability` tool. Evaluation runs are supplied by the host through `getEvaluationRuns`.
+
 ## Build, Test, and Development Commands
 
 - `yarn run compile`: type-check and compile with `tsc`.
