@@ -1,3 +1,10 @@
+# [7.5.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.4.0...v7.5.0) (2026-12-23)
+
+
+### Features
+
+* **benchmark:** add live baseline comparison ([58a1541](https://github.com/glorynguyen/ollama-code-review/commit/58a1541e9ce6daa60672a0a39ea8ac3997381546))
+
 # [7.4.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.3.2...v7.4.0) (2026-12-23)
 
 
