@@ -1,3 +1,10 @@
+# [7.13.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.12.1...v7.13.0) (2026-12-23)
+
+
+### Features
+
+* **observability:** add agent quality metrics ([353214e](https://github.com/glorynguyen/ollama-code-review/commit/353214ef53392ac5f1c60cc33b873e6b7f2ea1f7))
+
 ## [7.12.1](https://github.com/glorynguyen/ollama-code-review/compare/v7.12.0...v7.12.1) (2026-12-23)
 
 
