@@ -1,3 +1,10 @@
+# [7.4.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.3.2...v7.4.0) (2026-12-23)
+
+
+### Features
+
+* **benchmark:** add deterministic review quality gate ([ec0c2d8](https://github.com/glorynguyen/ollama-code-review/commit/ec0c2d895836c4e5770eb8353a09adceb4f2321b))
+
 ## [7.3.2](https://github.com/glorynguyen/ollama-code-review/compare/v7.3.1...v7.3.2) (2026-12-20)
 
 
