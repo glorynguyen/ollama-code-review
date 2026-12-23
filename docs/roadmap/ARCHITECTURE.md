@@ -50,6 +50,10 @@ Observability is available at `GET /api/agent/observability` (JSON snapshot) and
 
 The server is opt-in and binds only to `127.0.0.1`. Every job and observability route requires `X-OCR-MCP-Token` or a Bearer token. Candidate workspace paths must be resolved by the host callback before a job starts. The in-memory manager does not persist jobs, call an AI provider, or apply changes without a host-provided apply callback.
 
+### Benchmark History and Schedules
+
+`packages/cli/src/benchmarkHistory.ts` stores up to 50 live benchmark reports, selects the latest baseline matching model/provider/prompt version, and adapts reports to the observability metrics. `packages/cli/src/benchmarkSchedule.ts` validates schedule manifests and computes due/next-run plans without executing providers. `benchmark:schedule` is a dry-run CLI. `ci-templates/github-actions-benchmark.yml` is a disabled template: its job requires `ENABLE_LIVE_BENCHMARK=true`, and its cron block must remain commented until a paid run is explicitly approved.
+
 ---
 
 ## ADR-001: Agent Architecture

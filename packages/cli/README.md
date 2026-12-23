@@ -64,3 +64,24 @@ npm --prefix packages/cli run benchmark:live -- --model your-model --provider ol
 ```
 
 Use `--prompt-file` when benchmarking a custom prompt; the baseline metadata includes the model, provider, and a SHA-256 hash of the prompt contents as the prompt version. Live requests can incur provider costs, so run them only intentionally. The root command `yarn run benchmark:live -- --model your-model` delegates to this package.
+
+## Benchmark history and schedule planning
+
+Use a history file to retain the latest 50 reports and automatically select the most recent baseline with matching model, provider, and prompt version:
+
+```sh
+# Append a report to history
+npm --prefix packages/cli run benchmark:live -- --model your-model --provider ollama --update-history benchmark/history.json
+
+# Compare with the latest matching history baseline and append the new report
+npm --prefix packages/cli run benchmark:live -- --model your-model --provider ollama --history benchmark/history.json --update-history benchmark/history.json --fail-on-regression
+```
+
+Preview a schedule manifest without calling any provider. `ci-templates/benchmark-schedule.example.json` is a disabled starting point:
+
+```sh
+cp ci-templates/benchmark-schedule.example.json benchmark/schedule.json
+npm --prefix packages/cli run benchmark:schedule -- --schedule benchmark/schedule.json
+```
+
+The schedule planner reports `due`, `nextRunAt`, and targets. It does not execute benchmarks or write history. `ci-templates/github-actions-benchmark.yml` is a disabled CI template: its job requires `ENABLE_LIVE_BENCHMARK=true`, and its cron schedule is commented out. Enable it only after explicitly approving provider costs and configuring the required secrets.
