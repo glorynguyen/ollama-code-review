@@ -533,7 +533,7 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 - **Optional**: Disabled by default. Enable it with `ollama-code-review.mcp.enabled` or run `Ollama Code Review: Toggle MCP Server for Claude Code`.
 - **Local only**: The server listens on `127.0.0.1` and defaults to port `19840`.
 - **Port conflict handling**: Optionally enable `ollama-code-review.mcp.autoKillPortConflicts` to terminate an existing local listener on the configured MCP port before starting the server.
-- **Read-only by default**: File write/delete tools and `set_commit_message` are not registered unless `ollama-code-review.mcp.allowWriteTools` is explicitly enabled.
+- **Read-only by default**: File write/delete tools, `set_commit_message`, and agent job lifecycle mutations are not registered unless `ollama-code-review.mcp.allowWriteTools` is explicitly enabled.
 - **Browser clients require exact origins and a token**: Configure `ollama-code-review.mcp.allowedOrigins` with `chrome-extension://<extension-id>` (no wildcards), then run `Ollama Code Review: Configure MCP Security (Auth Token)`. Write-enabled servers require a token for every request.
 - **Repository boundaries**: Git and file tools only access the open workspace. Semble external repositories require `ollama-code-review.mcp.allowExternalRepositories: true`.
 - **No AI calls in MCP tools**: Current MCP tools return raw data and assembled prompts/resources only. They do not directly invoke Ollama or any cloud provider.
@@ -552,6 +552,18 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 - `list_profiles`
 - `get_config`
 - `get_workspace_repos`
+- `get_agent_review_handoff`
+- `list_agent_jobs`
+- `get_agent_job`
+- `get_agent_observability`
+
+**Write-gated agent job tools** (registered only when `mcp.allowWriteTools` is enabled):
+- `create_agent_job`
+- `approve_agent_job`
+- `deny_agent_job`
+- `cancel_agent_job`
+
+Agent jobs use host-provided generate/apply callbacks, require verification and explicit approval, and never apply changes by default. The opt-in HTTP adapter binds to `127.0.0.1` and requires a token for job and observability routes: `GET /api/agent/observability` returns JSON and `GET /api/agent/observability/dashboard` returns HTML.
 
 **Current MCP resources**
 - `review://scores`
@@ -1628,7 +1640,7 @@ This extension contributes the following settings to your VS Code `settings.json
 * `ollama-code-review.mcp.authToken`: Legacy fallback for the MCP shared secret. Use **Configure MCP Security** to store new tokens in SecretStorage. Browser clients must send it in the `X-OCR-MCP-Token` header.
     * **Type**: `string`
     * **Default**: `""`
-* `ollama-code-review.mcp.allowWriteTools`: Allow MCP file write/delete tools and `set_commit_message`; requires a token.
+* `ollama-code-review.mcp.allowWriteTools`: Allow MCP file write/delete tools, `set_commit_message`, and agent job lifecycle mutations; requires a token.
     * **Type**: `boolean`
     * **Default**: `false`
 * `ollama-code-review.mcp.allowExternalRepositories`: Allow Semble repositories outside the open workspace.

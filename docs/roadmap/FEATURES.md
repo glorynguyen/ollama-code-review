@@ -10,6 +10,7 @@ This document contains detailed specifications for each planned feature. Each fe
 ## Table of Contents
 
 - [Shipped Features (Not in Original Roadmap)](#shipped-features-not-in-original-roadmap)
+- [Agent Runtime and Observability (Current Architecture)](#agent-runtime-and-observability-current-architecture)
 - [Phase 1: Foundation Enhancements](#phase-1-foundation-enhancements-v20)
 - [Phase 2: Workflow Integration](#phase-2-workflow-integration-v25)
 - [Phase 3: Intelligence Layer](#phase-3-intelligence-layer-v30)
@@ -1902,5 +1903,35 @@ A dedicated status bar item (priority 96, between score and guard items) always 
 - [x] Non-blocking notification shown when findings above `minSeverity` are found
 - [x] "View Review" in notification opens full review panel for the file
 - [x] Output channel logs review start, completion, and errors
+
+---
+
+## Agent Runtime and Observability (Current Architecture)
+
+| Attribute | Value |
+|-----------|-------|
+| **Status** | ✅ Implemented as vertical slices |
+| **Scope** | Review Core, verified agent jobs, HTTP/MCP transports, observability, and benchmark scheduling |
+
+### Overview
+
+The agent runtime is separated from VS Code so the same review and verification domain logic can be reused by the extension, CLI, MCP clients, and loopback HTTP hosts.
+
+### Architecture
+
+- `src/core/agentLoop.ts` enforces generate → verify → approval → apply ordering.
+- `src/core/agentJobs.ts` adds in-memory job lifecycle, approval, denial, and cancellation operations.
+- `src/agent/jobRuntime.ts` injects host generate/apply callbacks and reuses the existing verification adapter.
+- `src/mcp/jobHttpApi.ts` provides an opt-in token-authenticated HTTP transport bound to `127.0.0.1`.
+- `src/mcp/tools/jobTools.ts` exposes read-only job inspection and write-gated lifecycle tools through MCP.
+- `src/core/observability.ts` and `src/analytics/observabilityHtml.ts` provide evaluation metrics and a transport-independent dashboard.
+- `packages/cli/src/benchmarkHistory.ts` and `benchmarkSchedule.ts` provide benchmark history and dry-run schedule planning.
+
+### Safety and Validation
+
+- No transport starts automatically, calls an AI provider, or applies changes without a host-provided callback.
+- HTTP job and observability routes require a token; MCP lifecycle mutations require `mcp.allowWriteTools` and are checked again at invocation.
+- Benchmark schedules are dry-run planners. The CI template remains disabled until provider costs and secrets are explicitly approved.
+- Validate with deterministic unit/contract tests, loopback HTTP/MCP fixtures, the documentation build, and the Review Quality Gate.
 
 ---

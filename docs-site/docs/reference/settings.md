@@ -29,7 +29,7 @@ All settings are prefixed with `ollama-code-review.*`. API keys, tokens, app pas
 | `mcp.autoKillPortConflicts` | Automatically kill processes using the MCP port | `false` |
 | `mcp.allowedOrigins` | Exact origins allowed for browser MCP clients; no wildcards | `[]` |
 | `mcp.authToken` | Legacy fallback for the MCP token; new tokens use SecretStorage | `""` |
-| `mcp.allowWriteTools` | Allow MCP file writes and commit-message updates; requires a token | `false` |
+| `mcp.allowWriteTools` | Allow MCP file writes, commit-message updates, and agent job lifecycle mutations; requires a token | `false` |
 | `mcp.allowExternalRepositories` | Allow Semble repositories outside the workspace | `false` |
 | `mcp.semble.pythonPath` | Python executable for Semble-backed MCP code search. Leave empty to use `python3` on macOS/Linux or `python` on Windows. | `""` |
 | `mcp.externalServers` | Configuration for connecting to external MCP servers | `{}` |
