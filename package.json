@@ -1896,7 +1896,7 @@
         "ollama-code-review.mcp.allowWriteTools": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Allow MCP file write/delete tools and `set_commit_message`. Requires `mcp.authToken`; remains read-only when disabled."
+          "markdownDescription": "Allow MCP file write/delete tools, `set_commit_message`, and agent job lifecycle mutations. Requires `mcp.authToken`; remains read-only when disabled."
         },
         "ollama-code-review.mcp.allowExternalRepositories": {
           "type": "boolean",

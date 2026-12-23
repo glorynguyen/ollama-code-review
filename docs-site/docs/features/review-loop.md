@@ -27,6 +27,19 @@ This is opt-in because commands run in your workspace. Enable `verification.enab
 
 Run the checks manually with **Ollama Code Review: Run Fix Verification Checks**.
 
+## Verified agent jobs and observability
+
+The VS Code-independent core also provides a runtime-neutral verified job API:
+
+1. Generate a candidate fix through a host callback.
+2. Run verification and require it to pass.
+3. Wait for explicit approval or denial.
+4. Invoke the host apply callback only after approval.
+
+Jobs can be inspected through MCP (`list_agent_jobs`, `get_agent_job`, and `get_agent_observability`) or the opt-in loopback HTTP API. The HTTP dashboard is available at `GET /api/agent/observability/dashboard`; JSON metrics are available at `GET /api/agent/observability`.
+
+Observability includes job status and duration, verification outcomes, approval state, weighted recall, false-positive rate, anchor accuracy, and per-model evaluation history. These transports are opt-in, require authentication, and do not start automatically or provide an apply callback by default.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

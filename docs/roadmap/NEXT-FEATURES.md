@@ -14,6 +14,7 @@ All roadmap features (F-001 through F-034, F-037, F-043, F-044), plus F-045 and 
 - **F-059 Review Quality Lab** — model benchmark with recall, false positives, and anchor accuracy.
 - **F-035 File-Type Templates** — glob-based prompt guidance from `.ollama-review.yaml`.
 - **F-036 TODO Finder** — TODO/FIXME/HACK/XXX detection in added lines.
+- **Agent Runtime and Observability** — VS Code-independent verified loop, HTTP/MCP job adapters, dashboard metrics, benchmark history, and dry-run schedule planning.
 
 The items below are kept for historical context. F-048 (Findings Persistence) is already implemented and is no longer the recommended next step.
 
@@ -105,11 +106,14 @@ Ranked by **impact x feasibility**, building on existing infrastructure:
 
 ## Recommendation
 
-The review loop is now implemented end-to-end. The next step is user validation of the new loop:
+The review loop and agent runtime architecture now include Review Core, a verified agent loop, HTTP/MCP job transports, observability, and benchmark history/schedule planning. These are vertical slices: host runtimes still provide AI generation and apply callbacks.
 
-1. Run a real review with finding lifecycle enabled and verify new/recurring/resolved counts.
-2. Enable fix verification with a `typecheck` script and confirm failed checks block resolution.
-3. Run the Review Quality Lab against the two most-used Ollama models.
-4. Use the CLI SARIF output and a baseline in a test CI job.
+Validation priorities:
 
-After that, revisit the remaining proposals: F-039 (trend alerts) and F-053 (team scorecard).
+1. Run the deterministic Review Quality Gate and keep it in CI.
+2. Exercise the job lifecycle through loopback HTTP/MCP with a fake runtime, including verification failure, denial, and cancellation.
+3. Inspect the observability JSON and HTML dashboard with real job and benchmark fixtures.
+4. Review benchmark history and per-model schedule plans before approving any paid live run.
+5. Only after explicit approval, run an opt-in live-provider benchmark and enable the disabled CI schedule template.
+
+After that, revisit the remaining product proposals: F-039 (trend alerts) and F-053 (team scorecard).

@@ -23,7 +23,7 @@ By default, the built-in server is disabled. You can enable it in your VS Code s
 | `ollama-code-review.mcp.autoKillPortConflicts` | Automatically terminate other processes on the MCP port | `false` |
 | `ollama-code-review.mcp.allowedOrigins` | Exact browser origins allowed for companion extensions; wildcards are rejected | `[]` |
 | `ollama-code-review.mcp.authToken` | Legacy fallback for the MCP token; use **Configure MCP Security** to store a new token in SecretStorage | `""` |
-| `ollama-code-review.mcp.allowWriteTools` | Allow file write/delete and `set_commit_message`; requires a token | `false` |
+| `ollama-code-review.mcp.allowWriteTools` | Allow file write/delete, `set_commit_message`, and agent job lifecycle mutations; requires a token | `false` |
 | `ollama-code-review.mcp.allowExternalRepositories` | Allow Semble repositories outside the open workspace | `false` |
 | `ollama-code-review.mcp.semble.pythonPath` | Optional Python executable for Semble-backed MCP code search | `""` |
 
@@ -124,9 +124,29 @@ The worker script itself is written under the extension's VS Code global storage
 
 When `repository_path` is omitted, code search uses the first open VS Code workspace folder. Repository paths are validated against the open workspace. Repositories outside the workspace require both prior indexing and explicit opt-in through `ollama-code-review.mcp.allowExternalRepositories`.
 
-The MCP server is read-only by default. Browser clients must use an exact origin in `mcp.allowedOrigins` and a token stored with **Ollama Code Review: Configure MCP Security (Auth Token)**. Write tools and `set_commit_message` are registered only when `mcp.allowWriteTools` is enabled; write-enabled servers require a token for every request.
+The MCP server is read-only by default. Browser clients must use an exact origin in `mcp.allowedOrigins` and a token stored with **Ollama Code Review: Configure MCP Security (Auth Token)**. Write tools, `set_commit_message`, and agent job lifecycle mutations are registered only when `mcp.allowWriteTools` is enabled; write-enabled servers require a token for every request.
 
 `find_related_code` can read a file range as the search seed, but only from the selected repository. External MCP clients should pass an explicit `repository_path` for parallel multi-repository workflows so one client's selection does not affect another client.
+
+## Agent Jobs and Observability
+
+The MCP server also exposes read-only tools for inspecting verified agent jobs and evaluation metrics:
+
+| Tool | Purpose |
+|------|---------|
+| `get_agent_review_handoff` | Convert review output into schema 1.0 agent handoff JSON without executing verification commands. |
+| `list_agent_jobs` | List verified agent jobs and their lifecycle states. |
+| `get_agent_job` | Get one job with verification evidence, approval state, and steps. |
+| `get_agent_observability` | Get job lifecycle metrics and aggregated evaluation quality for dashboards. |
+
+When `mcp.allowWriteTools` is enabled, the server additionally registers `create_agent_job`, `approve_agent_job`, `deny_agent_job`, and `cancel_agent_job`. Write access is checked again when each handler runs. Job creation accepts a `finding` and `candidate_workspace_root`; the host resolves the workspace path and supplies the runtime callbacks.
+
+The verified loop requires verification and explicit approval before the host apply callback. It does not call an AI provider or apply files by itself. The optional HTTP adapter binds only to `127.0.0.1` and requires `X-OCR-MCP-Token` or a Bearer token:
+
+- `GET /api/agent/observability` returns the JSON snapshot.
+- `GET /api/agent/observability/dashboard` returns the HTML dashboard.
+
+Evaluation history is supplied by the host through `getEvaluationRuns`; the in-memory job manager does not persist jobs.
 
 ### Troubleshooting
 

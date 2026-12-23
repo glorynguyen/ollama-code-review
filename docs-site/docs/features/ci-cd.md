@@ -47,6 +47,27 @@ ollama-review --baseline .ollama-review/baseline.json --fail-on-new --fail-on-se
 
 JSON output includes a `findings` array with severity, file, line, category, fingerprint, and suggestion fields.
 
+## Live benchmark history and schedule planning
+
+The standalone CLI can retain the latest 50 live benchmark reports and select the latest baseline matching the model, provider, and prompt version:
+
+```sh
+# Append a report to history
+npm --prefix packages/cli run benchmark:live -- --model your-model --provider ollama --update-history benchmark/history.json
+
+# Compare with the latest matching history baseline and append the new report
+npm --prefix packages/cli run benchmark:live -- --model your-model --provider ollama --history benchmark/history.json --update-history benchmark/history.json --fail-on-regression
+```
+
+Preview a schedule manifest without calling any provider:
+
+```sh
+cp ci-templates/benchmark-schedule.example.json benchmark/schedule.json
+npm --prefix packages/cli run benchmark:schedule -- --schedule benchmark/schedule.json
+```
+
+The schedule planner reports `due`, `nextRunAt`, and independent targets for each model. It is a dry-run only. `ci-templates/github-actions-benchmark.yml` is disabled by default: its job requires `ENABLE_LIVE_BENCHMARK=true`, and its cron block must remain commented until provider costs and secrets are explicitly approved.
+
 ## GitHub Actions Example
 
 ```yaml
