@@ -1,0 +1,119 @@
+import * as assert from 'assert';
+import * as http from 'http';
+import { AgentJobManager } from '../core/agentJobs';
+import type { AgentLoopFinding } from '../core/agentLoop';
+import { createAgentJobHttpServer, type AgentJobHttpServerInstance } from '../mcp/jobHttpApi';
+
+interface TestResponse {
+	status: number;
+	body: any;
+}
+
+const finding: AgentLoopFinding = {
+	id: 'finding-http',
+	message: 'SQL injection',
+	file: 'src/db.ts',
+	line: 2,
+};
+
+function request(
+	port: number,
+	method: string,
+	path: string,
+	body?: unknown,
+	token = 'secret',
+): Promise<TestResponse> {
+	return new Promise((resolve, reject) => {
+		const payload = body === undefined ? undefined : JSON.stringify(body);
+		const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+		if (payload) {
+			headers['Content-Length'] = String(Buffer.byteLength(payload));
+		}
+		if (token) {
+			headers['X-OCR-MCP-Token'] = token;
+		}
+		const req = http.request({ host: '127.0.0.1', port, method, path, headers }, res => {
+			let text = '';
+			res.setEncoding('utf8');
+			res.on('data', chunk => {
+				text += chunk;
+			});
+			res.on('end', () => {
+				try {
+					resolve({ status: res.statusCode ?? 0, body: text ? JSON.parse(text) : undefined });
+				} catch (error) {
+					reject(error);
+				}
+			});
+		});
+		req.on('error', reject);
+		if (payload) {
+			req.write(payload);
+		}
+		req.end();
+	});
+}
+
+async function waitForHttpStatus(port: number, id: string, status: string): Promise<TestResponse> {
+	const deadline = Date.now() + 1000;
+	while (Date.now() < deadline) {
+		const response = await request(port, 'GET', `/api/agent/jobs/${id}`);
+		if (response.body.status === status) {
+			return response;
+		}
+		await new Promise(resolve => setTimeout(resolve, 5));
+	}
+	throw new Error(`Timed out waiting for HTTP job ${id} to reach ${status}`);
+}
+
+suite('Agent Job HTTP API Test Suite', () => {
+	let server: AgentJobHttpServerInstance | undefined;
+	let manager: AgentJobManager;
+
+	setup(async () => {
+		manager = new AgentJobManager({
+			generateFix: async () => ({ code: 'fixed' }),
+			verifyFix: async () => ({ ran: true, passed: true, summary: 'passed' }),
+			applyFix: async () => {},
+		});
+		server = createAgentJobHttpServer(manager, {
+			getAuthToken: () => 'secret',
+			resolveCandidateWorkspaceRoot: async candidateWorkspaceRoot => candidateWorkspaceRoot,
+		});
+		await server.start(0);
+	});
+
+	teardown(async () => {
+		await server?.stop();
+		server = undefined;
+	});
+
+	test('requires authentication before creating a job', async () => {
+		const response = await request(server!.port, 'POST', '/api/agent/jobs', {
+			finding,
+			candidateWorkspaceRoot: '/tmp/candidate',
+		}, '');
+		assert.strictEqual(response.status, 401);
+		assert.strictEqual(manager.listJobs().length, 0);
+	});
+
+	test('creates, approves, and applies a job through the HTTP API', async () => {
+		const created = await request(server!.port, 'POST', '/api/agent/jobs', {
+			finding,
+			candidateWorkspaceRoot: '/tmp/candidate',
+		});
+		assert.strictEqual(created.status, 202);
+		const id = created.body.id as string;
+		await waitForHttpStatus(server!.port, id, 'approval_required');
+
+		const approved = await request(server!.port, 'POST', `/api/agent/jobs/${id}/approve`);
+		assert.strictEqual(approved.status, 200);
+		const applied = await waitForHttpStatus(server!.port, id, 'applied');
+		assert.strictEqual(applied.body.approved, true);
+	});
+
+	test('returns not found for an unknown job', async () => {
+		const response = await request(server!.port, 'GET', '/api/agent/jobs/missing');
+		assert.strictEqual(response.status, 404);
+	});
+});

@@ -8,19 +8,26 @@ import { registerBrowserTools } from './browserTools';
 import { registerImpactTools } from './impactTools';
 import { registerFileTools } from './fileTools';
 import { registerSembleTools } from './sembleTools';
+import { registerJobTools } from './jobTools';
 import { mcpBridge } from '../context';
+import type { AgentJobManager } from '../../core/agentJobs';
+
+export interface RegisterAllToolsOptions {
+	agentJobs?: AgentJobManager;
+}
 
 /**
  * Register all MCP tools on the server.
  * All tools return raw data only — no AI provider calls.
  */
-export function registerAllTools(server: McpServer): void {
+export function registerAllTools(server: McpServer, options: RegisterAllToolsOptions = {}): void {
 	const allowWriteTools = mcpBridge.getConfig().get<boolean>('mcp.allowWriteTools', false);
 	registerReviewTools(server);       // get_staged_diff, get_commit_diff, get_file_content, get_branch_diff
 	registerContextTools(server);      // get_review_context, get_review_prompt, *_review_bundle tools
 	registerCommitTools(server, { allowSetCommitMessage: allowWriteTools });       // get_commit_prompt, get_commit_prompt_bundle
 	registerUtilityTools(server);      // score_review, parse_findings, list_profiles, get_config
 	registerHandoffTools(server);
+	registerJobTools(server, options.agentJobs, allowWriteTools);
 	registerBrowserTools(server);      // get_workspace_repos
 	registerImpactTools(server);       // get_impacted_files (Phase 3: Impact Graph Agent)
 	if (allowWriteTools) {

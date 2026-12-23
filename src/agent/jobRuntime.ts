@@ -1,0 +1,38 @@
+import {
+	AgentJobManager,
+	type AgentJobContext,
+	type AgentJobDependencies,
+} from '../core/agentJobs';
+import type { AgentLoopFinding, AgentLoopVerificationResult } from '../core/agentLoop';
+import {
+	createVerifiedFixLoopVerification,
+	type VerifiedFixLoopContext,
+	type VerifiedFixLoopVerificationOptions,
+} from './verifiedFixLoop';
+
+export interface AgentJobRuntimeOptions<TFix> extends VerifiedFixLoopVerificationOptions {
+	generateFix(finding: AgentLoopFinding, context: VerifiedFixLoopContext): Promise<TFix | undefined>;
+	verifyFix?(fix: TFix, context: VerifiedFixLoopContext): Promise<AgentLoopVerificationResult>;
+	applyFix?(fix: TFix, context: VerifiedFixLoopContext): Promise<void>;
+	isCancelled?(context: VerifiedFixLoopContext): boolean | Promise<boolean>;
+}
+
+export function createAgentJobRuntime<TFix>(options: AgentJobRuntimeOptions<TFix>): AgentJobManager {
+	const verifyFix = options.verifyFix ?? createVerifiedFixLoopVerification<TFix>({
+		configuredCommands: options.configuredCommands,
+		autoDetect: options.autoDetect,
+		timeoutMs: options.timeoutMs,
+		spawnFn: options.spawnFn,
+	});
+	const dependencies: AgentJobDependencies = {
+		generateFix: (finding, context) => options.generateFix(finding, context),
+		verifyFix: (fix, context) => verifyFix(fix as TFix, context),
+		isCancelled: options.isCancelled,
+	};
+	if (options.applyFix) {
+		dependencies.applyFix = (fix, context) => options.applyFix!(fix as TFix, context);
+	}
+	return new AgentJobManager(dependencies);
+}
+
+export type AgentJobRuntimeContext = AgentJobContext;

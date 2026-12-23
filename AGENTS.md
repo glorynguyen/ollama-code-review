@@ -12,6 +12,8 @@ Webview behavior stays in `src/setupGuide.ts`, `src/release/releaseWebviewPanel.
 
 `src/core/agentLoop.ts` requires verification and approval before an apply callback. `src/agent/verifiedFixLoop.ts` adapts the existing verification runner to a caller-provided `candidateWorkspaceRoot`; it does not apply changes itself.
 
+`src/core/agentJobs.ts` provides the in-memory verified job lifecycle with explicit approve, deny, and cancel operations. `src/agent/jobRuntime.ts` injects host generate/apply callbacks into that lifecycle and reuses the verification adapter. `src/mcp/jobHttpApi.ts` is an opt-in loopback-only HTTP transport requiring a token; `src/mcp/tools/jobTools.ts` exposes MCP job tools, with lifecycle mutations gated by `mcp.allowWriteTools`. Neither transport starts automatically or provides an apply callback by default.
+
 ## Build, Test, and Development Commands
 
 - `yarn run compile`: type-check and compile with `tsc`.
