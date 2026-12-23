@@ -141,7 +141,7 @@ The MCP server also exposes read-only tools for inspecting verified agent jobs a
 
 When `mcp.allowWriteTools` is enabled, the server additionally registers `create_agent_job`, `approve_agent_job`, `deny_agent_job`, and `cancel_agent_job`. Write access is checked again when each handler runs. Job creation accepts a `finding` and `candidate_workspace_root`; the host resolves the workspace path and the VS Code composition root supplies the production runtime.
 
-The verified loop requires verification and explicit approval before the VS Code apply edit. Generation reads the source without changing it, verification runs in a bounded temporary candidate copy, and apply aborts if the source or editor content is stale. Verification is opt-in through `verification.enabled`; write-gated job creation also requires the MCP token and trusted verification commands. The standalone HTTP adapter binds only to `127.0.0.1`, remains opt-in, and requires `X-OCR-MCP-Token` or a Bearer token:
+The verified loop requires verification and explicit approval before the VS Code apply edit. Generation reads the source without changing it, generated fixes are scanned for hardcoded secrets, verification runs in a bounded temporary candidate copy, and apply aborts if the source or editor content is stale. Invalid verification timeouts use safe defaults. Verification is opt-in through `verification.enabled`; write-gated job creation also requires the MCP token and trusted verification commands. The standalone HTTP adapter binds only to `127.0.0.1`, remains opt-in, and requires `X-OCR-MCP-Token` or a Bearer token:
 
 - `GET /api/agent/observability` returns the JSON snapshot.
 - `GET /api/agent/observability/dashboard` returns the HTML dashboard.

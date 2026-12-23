@@ -61,13 +61,19 @@ function fakeSpawn(
 	}) as SpawnFunction;
 }
 
-function createHarness(root: string, exitCode = 0, verificationEnabled = true): RuntimeHarness {
+function createHarness(
+	root: string,
+	exitCode = 0,
+	verificationEnabled = true,
+	generatedCode = fixedCode,
+	spawn?: SpawnFunction,
+): RuntimeHarness {
 	const events: string[] = [];
 	const observations: RuntimeHarness['observations'] = [];
 	const manager = createVsCodeAgentJobRuntime({
 		generateFix: async () => {
 			events.push('generate');
-			return { code: fixedCode, explanation: 'fixed' };
+			return { code: generatedCode, explanation: 'fixed' };
 		},
 		getLanguageId: () => 'typescript',
 		getVerificationConfig: () => ({
@@ -77,7 +83,7 @@ function createHarness(root: string, exitCode = 0, verificationEnabled = true): 
 			timeoutMs: 1_000,
 		}),
 		configuredCommands: ['fake-check'],
-		spawnFn: fakeSpawn(exitCode, observations, events),
+		spawnFn: spawn ?? fakeSpawn(exitCode, observations, events),
 		applyEdit: async (fix: VsCodeAgentJobFix) => {
 			events.push('apply');
 			const updatedCode = fix.originalFileCode.slice(0, fix.startOffset)
@@ -210,6 +216,54 @@ suite('VS Code Agent Job Runtime Test Suite', () => {
 			assert.match(manager.getJob(created.id).error ?? '', /require finding.file and finding.line/);
 			assert.strictEqual(readSource(root), originalCode);
 			assert.deepStrictEqual(events, []);
+		} finally {
+			fs.rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test('rejects generated fixes containing hardcoded secrets', async () => {
+		const root = createWorkspace();
+		try {
+			const { manager, events, observations } = createHarness(
+				root,
+				0,
+				true,
+				"const awsKey = 'AKIAIOSFODNN7EXAMPLE';",
+			);
+			const created = manager.createJob(finding, { candidateWorkspaceRoot: root });
+			await waitForStatus(manager, created.id, 'error');
+			assert.match(manager.getJob(created.id).error ?? '', /hardcoded secret/i);
+			assert.strictEqual(readSource(root), originalCode);
+			assert.deepStrictEqual(events, ['generate']);
+			assert.strictEqual(observations.length, 0);
+		} finally {
+			fs.rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test('cleans the candidate when verification throws unexpectedly', async () => {
+		const root = createWorkspace();
+		try {
+			let candidateRoot: string | undefined;
+			const spawn = ((_command: string, _args: readonly string[], options: { cwd: string }) => {
+				candidateRoot = options.cwd;
+				const child = new EventEmitter() as any;
+				child.stdout = {
+					on: () => {
+						throw new Error('stream failed');
+					},
+				};
+				child.stderr = new EventEmitter();
+				child.kill = () => true;
+				return child;
+			}) as SpawnFunction;
+			const { manager } = createHarness(root, 0, true, fixedCode, spawn);
+			const created = manager.createJob(finding, { candidateWorkspaceRoot: root });
+			await waitForStatus(manager, created.id, 'error');
+			assert.match(manager.getJob(created.id).error ?? '', /stream failed/);
+			assert.ok(candidateRoot);
+			assert.throws(() => fs.statSync(candidateRoot!), /ENOENT/);
+			assert.strictEqual(readSource(root), originalCode);
 		} finally {
 			fs.rmSync(root, { recursive: true, force: true });
 		}

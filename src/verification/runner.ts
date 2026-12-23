@@ -4,6 +4,13 @@ import type { VerificationCommand, VerificationCommandResult, VerificationSuiteR
 const MAX_OUTPUT_CHARS = 20_000;
 const FENCE = String.fromCharCode(96).repeat(3);
 
+export function normalizeVerificationTimeout(timeoutMs: number | undefined): number {
+	if (timeoutMs === undefined || !Number.isFinite(timeoutMs)) {
+		return 120_000;
+	}
+	return Math.max(1_000, Math.floor(timeoutMs));
+}
+
 export interface VerificationRunOptions {
 	cwd: string;
 	timeoutMs?: number;
@@ -26,7 +33,7 @@ export async function runVerificationCommands(
 		return { ran: false, passed: true, results: [], summary: 'No verification commands configured.' };
 	}
 
-	const timeoutMs = Math.max(1_000, options.timeoutMs ?? 120_000);
+	const timeoutMs = normalizeVerificationTimeout(options.timeoutMs);
 	const stopOnFailure = options.stopOnFailure ?? true;
 	const results: VerificationCommandResult[] = [];
 
