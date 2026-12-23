@@ -50,6 +50,7 @@
 | F-057 | Adaptive Review Planner | Implemented |
 | F-058 | Supply Chain 2.0 (fixed versions, license policy, SBOM) | Implemented |
 | F-059 | Review Quality Lab (model benchmark) | Implemented |
+| F-060 | CI Remediation from SARIF (verified, approval-gated agent jobs) | Implemented |
 | F-035 | File-Type Review Templates | Implemented |
 | F-036 | TODO / FIXME Finder | Implemented |
 | —   | Agent observability metrics | v7.13.0 |
@@ -159,5 +160,6 @@ The extension already tracks per-file code-health changes. Keep this proposal on
 | F-057 Adaptive Review Planner | Risk scoring and profile recommendation before review |
 | F-058 Supply Chain 2.0 | Fixed-version guidance, license policy findings, CycloneDX SBOM export |
 | F-059 Review Quality Lab | Recall, false-positive, anchor accuracy, and duration benchmarks |
+| F-060 CI Remediation | SARIF error/warning ingestion through MCP and authenticated loopback HTTP, with bounded jobs and approval-gated apply |
 | F-035 File Templates | Glob-based prompt guidance from `.ollama-review.yaml` |
 | F-036 TODO Finder | TODO/FIXME/HACK/XXX detection in added lines |

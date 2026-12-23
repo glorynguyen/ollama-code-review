@@ -35,6 +35,17 @@ const finding: AgentLoopFinding = {
 	line: 2,
 };
 
+const ciSarif = JSON.stringify({
+	runs: [{
+		results: [{
+			ruleId: 'OCR-HIGH',
+			level: 'error',
+			message: { text: 'SQL injection' },
+			locations: [{ physicalLocation: { artifactLocation: { uri: 'src/db.ts' }, region: { startLine: 2 } } }],
+		}],
+	}],
+});
+
 const evaluationRun: EvaluationRunMetrics = {
 	model: 'model-a',
 	totalCases: 1,
@@ -83,7 +94,7 @@ suite('MCP Agent Job Tools Test Suite', () => {
 	test('registers lifecycle mutation tools only with write access', () => {
 		const { tools, server } = createServer();
 		registerJobTools(server, manager, true);
-		for (const name of ['create_agent_job', 'approve_agent_job', 'deny_agent_job', 'cancel_agent_job']) {
+		for (const name of ['create_agent_job', 'create_ci_remediation_jobs', 'approve_agent_job', 'deny_agent_job', 'cancel_agent_job']) {
 			assert.strictEqual(tools.has(name), true, name);
 		}
 	});
@@ -115,6 +126,26 @@ suite('MCP Agent Job Tools Test Suite', () => {
 		await waitForStatus(manager, job.id, 'applied');
 	});
 
+	test('creates and approves CI remediation jobs from SARIF through MCP', async () => {
+		allowWriteTools = true;
+		const { tools, server } = createServer();
+		registerJobTools(server, manager, true);
+		const created = await tools.get('create_ci_remediation_jobs')!({
+			sarif: ciSarif,
+			candidate_workspace_root: '/tmp/candidate',
+		});
+		assert.strictEqual(created.isError, undefined);
+		const body = JSON.parse(created.content[0].text);
+		assert.strictEqual(body.jobs.length, 1);
+		assert.strictEqual(body.totalFindings, 1);
+		const job = body.jobs[0];
+		await waitForStatus(manager, job.id, 'approval_required');
+		assert.strictEqual(manager.getJob(job.id).finding.file, 'src/db.ts');
+		const approved = await tools.get('approve_agent_job')!({ job_id: job.id });
+		assert.strictEqual(approved.isError, undefined);
+		await waitForStatus(manager, job.id, 'applied');
+	});
+
 	test('checks write access again when a handler runs', async () => {
 		allowWriteTools = true;
 		const { tools, server } = createServer();
@@ -122,6 +153,20 @@ suite('MCP Agent Job Tools Test Suite', () => {
 		allowWriteTools = false;
 		const result = await tools.get('create_agent_job')!({
 			finding,
+			candidate_workspace_root: '/tmp/candidate',
+		});
+		assert.strictEqual(result.isError, true);
+		assert.match(result.content[0].text, /disabled/);
+		assert.strictEqual(manager.listJobs().length, 0);
+	});
+
+	test('checks write access again for CI remediation', async () => {
+		allowWriteTools = true;
+		const { tools, server } = createServer();
+		registerJobTools(server, manager, true);
+		allowWriteTools = false;
+		const result = await tools.get('create_ci_remediation_jobs')!({
+			sarif: ciSarif,
 			candidate_workspace_root: '/tmp/candidate',
 		});
 		assert.strictEqual(result.isError, true);

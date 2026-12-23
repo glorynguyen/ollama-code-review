@@ -8,6 +8,12 @@ export { createVerifiedFixLoopVerification } from './verifiedFixLoop';
 export type { VerifiedFixLoopContext, VerifiedFixLoopVerificationOptions } from './verifiedFixLoop';
 export { createAgentJobRuntime } from './jobRuntime';
 export type { AgentJobRuntimeOptions, AgentJobRuntimeContext } from './jobRuntime';
+export {
+	createCiRemediationJobs,
+	DEFAULT_CI_REMEDIATION_MAX_JOBS,
+	MAX_CI_REMEDIATION_JOBS,
+} from './ciRemediation';
+export type { CiRemediationJobOptions, CiRemediationJobResult } from './ciRemediation';
 export { createVsCodeAgentJobRuntime } from './vsCodeJobRuntime';
 export type { VsCodeAgentJobFix, VsCodeAgentJobRuntimeOptions } from './vsCodeJobRuntime';
 export { AgentFileStore } from './persistence';
