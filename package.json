@@ -1417,6 +1417,20 @@
             }
           }
         },
+        "ollama-code-review.agentPersistence": {
+          "type": "object",
+          "description": "Persist agentic job history and evaluation runs locally. Disabled by default.",
+          "default": {
+            "enabled": false
+          },
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "description": "Save terminal agent jobs and evaluation runs in VS Code global storage. Active and approval-required jobs are not restored after a restart."
+            }
+          }
+        },
         "ollama-code-review.knowledgeBase": {
           "type": "object",
           "description": "F-012 — Configure the Team Knowledge Base. When enabled, the extension loads team decisions, patterns, and rules from .ollama-review-knowledge.yaml and injects relevant entries into review prompts.",

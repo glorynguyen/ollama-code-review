@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import { type CommandContext } from './commandContext';
-import { builtInBenchmarkCases, formatBenchmarkReport, loadBenchmarkCases, runBenchmark, type BenchmarkCase } from '../benchmark';
+import { builtInBenchmarkCases, formatBenchmarkReport, loadBenchmarkCases, runBenchmark, type BenchmarkCase, type BenchmarkSummary } from '../benchmark';
+import { AgentFileStore } from '../agent/persistence';
+import type { EvaluationRunMetrics } from '../core/observability';
 import { normalizeReviewResult, toLegacyReviewFinding } from '../reviewFindings';
 import { getOllamaModel } from '../utils';
 import { providerRegistry } from '../providers';
@@ -100,6 +102,7 @@ export function registerBenchmarkCommands(commandContext: CommandContext): vscod
 						});
 					});
 					reports.push(formatBenchmarkReport(result.summary));
+					persistEvaluationRun(commandContext, config, provider.name, model, result.summary);
 				} catch (err) {
 					const message = err instanceof Error ? err.message : String(err);
 					commandContext.outputChannel.appendLine('[Benchmark] ' + model + ' failed: ' + message);
@@ -116,4 +119,37 @@ export function registerBenchmarkCommands(commandContext: CommandContext): vscod
 	);
 
 	return [runReviewBenchmarkCommand];
+}
+
+function persistEvaluationRun(
+	commandContext: CommandContext,
+	config: vscode.WorkspaceConfiguration,
+	provider: string,
+	model: string,
+	summary: BenchmarkSummary,
+): void {
+	if (!config.get<boolean>('agentPersistence.enabled', false)) {
+		return;
+	}
+	const storagePath = commandContext.getGlobalStoragePath();
+	if (!storagePath) {
+		return;
+	}
+	const store = new AgentFileStore(storagePath);
+	const run: EvaluationRunMetrics = {
+		provider,
+		model,
+		totalCases: summary.totalCases,
+		totalExpected: summary.totalExpected,
+		totalMatched: summary.totalMatched,
+		totalDurationMs: summary.totalDurationMs,
+		cases: summary.cases.map(result => ({
+			totalActual: result.totalActual,
+			anchored: result.anchored,
+			falsePositives: result.falsePositives,
+			score: result.score,
+			durationMs: result.durationMs,
+		})),
+	};
+	store.saveEvaluationRuns([...store.loadEvaluationRuns(), run]);
 }

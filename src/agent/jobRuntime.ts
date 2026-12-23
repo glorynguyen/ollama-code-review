@@ -2,6 +2,7 @@ import {
 	AgentJobManager,
 	type AgentJobContext,
 	type AgentJobDependencies,
+	type AgentJobStore,
 } from '../core/agentJobs';
 import type { AgentLoopFinding, AgentLoopVerificationResult } from '../core/agentLoop';
 import {
@@ -11,6 +12,7 @@ import {
 } from './verifiedFixLoop';
 
 export interface AgentJobRuntimeOptions<TFix> extends VerifiedFixLoopVerificationOptions {
+	jobStore?: AgentJobStore;
 	generateFix(finding: AgentLoopFinding, context: VerifiedFixLoopContext): Promise<TFix | undefined>;
 	verifyFix?(fix: TFix, context: VerifiedFixLoopContext): Promise<AgentLoopVerificationResult>;
 	applyFix?(fix: TFix, context: VerifiedFixLoopContext): Promise<void>;
@@ -32,7 +34,7 @@ export function createAgentJobRuntime<TFix>(options: AgentJobRuntimeOptions<TFix
 	if (options.applyFix) {
 		dependencies.applyFix = (fix, context) => options.applyFix!(fix as TFix, context);
 	}
-	return new AgentJobManager(dependencies);
+	return new AgentJobManager(dependencies, { jobStore: options.jobStore });
 }
 
 export type AgentJobRuntimeContext = AgentJobContext;

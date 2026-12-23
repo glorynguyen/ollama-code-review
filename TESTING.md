@@ -5,6 +5,7 @@ The repository uses three test layers. CI runs the root unit, contract, and VS C
 | Test file | Suite | Reason |
 | --- | --- | --- |
 | `aiActionsValidation.test.ts` | Unit | Pure generated-fix validation; included in `test:unit`. |
+| `agentPersistence.test.ts` | Unit | Verifies terminal-only job restore, fix stripping, corrupt-file fallback, and evaluation-run deduplication. |
 | `ciTemplates.test.ts` | Unit | Parses CI templates and verifies the live benchmark remains opt-in. |
 | `mcpConfigExports.test.ts` | Contract | Verifies registered MCP resources and tool exports with a fake server. |
 | `mcpSembleService.test.ts` | Contract | Exercises the MCP search service boundary using a fake worker process. |

@@ -1,7 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import type { AgentJobManager } from '../core/agentJobs';
+import type { AgentJobManager, AgentJobStore } from '../core/agentJobs';
 import type { AgentLoopFinding } from '../core/agentLoop';
 import { generateFix as generateAiFix } from '../commands/aiActions';
 import { scanDiffForSecrets } from '../secretScanner';
@@ -29,6 +29,7 @@ export interface VsCodeAgentJobFix {
 }
 
 export interface VsCodeAgentJobRuntimeOptions extends VerifiedFixLoopVerificationOptions {
+	jobStore?: AgentJobStore;
 	generateFix?: typeof generateAiFix;
 	getLanguageId?: (filePath: string) => string | Promise<string>;
 	getVerificationConfig?: () => VerificationConfig;
@@ -139,6 +140,7 @@ export function createVsCodeAgentJobRuntime(
 	};
 
 	return createAgentJobRuntime<VsCodeAgentJobFix>({
+		jobStore: options.jobStore,
 		generateFix: generate,
 		verifyFix: verify,
 		applyFix: apply,
