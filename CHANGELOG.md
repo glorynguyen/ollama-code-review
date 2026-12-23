@@ -1,3 +1,10 @@
+# [7.15.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.14.0...v7.15.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** add SARIF CI remediation ([4804725](https://github.com/glorynguyen/ollama-code-review/commit/48047258102985d6b73ee638204b18de0dd9a4ef))
+
 # [7.14.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.13.0...v7.14.0) (2026-12-23)
 
 
