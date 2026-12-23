@@ -1,3 +1,10 @@
+# [7.11.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.10.0...v7.11.0) (2026-12-23)
+
+
+### Features
+
+* **cli:** add benchmark history and schedule planning ([7778581](https://github.com/glorynguyen/ollama-code-review/commit/7778581ad8ff3f9a4a23f8649f0661721a4db7d6))
+
 # [7.10.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.9.0...v7.10.0) (2026-12-23)
 
 
