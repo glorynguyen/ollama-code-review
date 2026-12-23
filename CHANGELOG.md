@@ -1,3 +1,10 @@
+## [7.12.1](https://github.com/glorynguyen/ollama-code-review/compare/v7.12.0...v7.12.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **agent:** harden generated fixes and verification ([3761e4b](https://github.com/glorynguyen/ollama-code-review/commit/3761e4b4fd8c2ab241eeef766ab6dc087411e3a7))
+
 # [7.12.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.11.0...v7.12.0) (2026-12-23)
 
 
