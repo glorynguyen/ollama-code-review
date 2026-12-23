@@ -8,9 +8,25 @@ Run AI-powered code reviews headlessly in your CI/CD pipelines using the standal
 npm install -g @ollama-code-review/cli
 ```
 
+## Supported providers
+
+The CLI supports `ollama`, `claude`, `gemini`, `mistral`, `glm`, `minimax`, and `openai-compatible`.
+
+Provider credentials and endpoints can be configured with environment variables:
+
+| Provider | Environment variables |
+|----------|-----------------------|
+| Ollama | `OCR_OLLAMA_ENDPOINT` (optional) |
+| Claude (Anthropic) | `ANTHROPIC_API_KEY` |
+| Gemini | `GEMINI_API_KEY` |
+| Mistral | `MISTRAL_API_KEY` |
+| GLM | `GLM_API_KEY` |
+| MiniMax | `MINIMAX_API_KEY` |
+| OpenAI-compatible | `OCR_OPENAI_COMPATIBLE_ENDPOINT`, `OCR_OPENAI_COMPATIBLE_MODEL`, and optionally `OCR_OPENAI_COMPATIBLE_API_KEY` |
+
 ## Basic Usage
 
-Review a PR diff with Claude and fail the pipeline on high-severity findings:
+Review a PR diff with a supported provider and fail the pipeline on high-severity findings. For example, with Claude:
 
 ```bash
 ANTHROPIC_API_KEY=sk-... ollama-review \

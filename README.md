@@ -940,9 +940,15 @@ See `ci-templates/` for complete, production-ready workflow files with advanced 
 | `OCR_PROFILE` | Review profile |
 | `OCR_FAIL_ON_SEVERITY` | Failure threshold |
 | `OCR_OUTPUT_FORMAT` | Output format (`text`/`json`/`markdown`) |
+| `OCR_OLLAMA_ENDPOINT` | Ollama API URL |
 | `ANTHROPIC_API_KEY` | Claude API key |
 | `GEMINI_API_KEY` | Gemini API key |
 | `MISTRAL_API_KEY` | Mistral API key |
+| `GLM_API_KEY` | GLM API key |
+| `MINIMAX_API_KEY` | MiniMax API key |
+| `OCR_OPENAI_COMPATIBLE_ENDPOINT` | OpenAI-compatible API base URL |
+| `OCR_OPENAI_COMPATIBLE_API_KEY` | OpenAI-compatible API key |
+| `OCR_OPENAI_COMPATIBLE_MODEL` | OpenAI-compatible model name |
 | `GITHUB_TOKEN` | GitHub token for PR comments |
 
 ### 40. Streaming Responses

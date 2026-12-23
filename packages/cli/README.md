@@ -13,6 +13,22 @@ npm run build --prefix packages/cli
 
 The CLI requires Node.js 18 or newer. For usage and options, run `npm exec --prefix packages/cli -- ollama-review --help` after building, or install the published package with `npm install -g @ollama-code-review/cli`.
 
+## Providers and configuration
+
+The CLI supports `ollama`, `claude`, `gemini`, `mistral`, `glm`, `minimax`, and `openai-compatible`.
+
+| Provider | Environment variables |
+|----------|-----------------------|
+| Ollama | `OCR_OLLAMA_ENDPOINT` (optional) |
+| Claude (Anthropic) | `ANTHROPIC_API_KEY` |
+| Gemini | `GEMINI_API_KEY` |
+| Mistral | `MISTRAL_API_KEY` |
+| GLM | `GLM_API_KEY` |
+| MiniMax | `MINIMAX_API_KEY` |
+| OpenAI-compatible | `OCR_OPENAI_COMPATIBLE_ENDPOINT`, `OCR_OPENAI_COMPATIBLE_MODEL`, and optionally `OCR_OPENAI_COMPATIBLE_API_KEY` |
+
+Use `OCR_PROVIDER` and `OCR_MODEL` to set the provider and model without CLI flags.
+
 ## Structured outputs and baselines
 
 ```sh
