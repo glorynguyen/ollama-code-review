@@ -93,7 +93,7 @@ export function registerJobTools(
 	server.registerTool(
 		'get_ci_remediation_status',
 		{
-			description: 'Aggregate CI remediation jobs and render a Markdown CI summary. Read-only; no AI calls or command execution.',
+			description: 'Aggregate CI remediation jobs, read-only feedback recommendations, recovery metrics, and a Markdown CI summary. No AI calls or command execution.',
 			inputSchema: {
 				job_ids: z.array(z.string().min(1)).max(MAX_CI_REMEDIATION_JOBS),
 			},

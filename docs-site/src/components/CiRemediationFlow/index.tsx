@@ -9,6 +9,7 @@ const stages = [
   {icon: '!', label: 'Approval', detail: 'Explicit host decision'},
   {icon: '</>', label: 'Apply', detail: 'Approved edit'},
   {icon: '↻', label: 'Post-apply verify', detail: 'Fresh candidate copy'},
+  {icon: '∑', label: 'Feedback analysis', detail: 'Read-only retry guidance'},
 ] as const;
 
 export default function CiRemediationFlow(): ReactNode {
@@ -22,7 +23,7 @@ export default function CiRemediationFlow(): ReactNode {
         <span className={flowStyles.badge}>Visual guide</span>
       </div>
       <p className={flowStyles.intro}>
-        The moving packet follows the host-mediated remediation path, including explicit approval and post-apply verification.
+        The moving packet follows the host-mediated remediation path, including explicit approval, post-apply verification, and read-only feedback analysis.
       </p>
       <div className={flowStyles.stages}>
         {stages.map((stage, index) => (
@@ -57,14 +58,16 @@ export default function CiRemediationFlow(): ReactNode {
         </div>
         <code>postApplyVerificationPassed</code>
         <code>postApplyVerificationFailed</code>
+        <code>feedback.retryRecommended</code>
+        <code>feedback.recoveryRate</code>
       </div>
       <div className={styles.failure}>
         <span className={styles.failureLabel}>Failure path</span>
         <code>post_apply_verification_failed</code>
-        <span>No automatic rollback, push, deploy, or PR comment.</span>
+        <span>Recommendations only: no automatic retry, rollback, push, deploy, or PR comment.</span>
       </div>
       <p className={flowStyles.caption}>
-        Illustrative only — the CLI creates and polls jobs; the VS Code host performs approval-gated apply and post-apply verification.
+        Illustrative only — the CLI creates and polls jobs; the VS Code host performs approval-gated apply and post-apply verification. Feedback analysis only groups job history and recommends retry with approval or manual review.
       </p>
     </section>
   );

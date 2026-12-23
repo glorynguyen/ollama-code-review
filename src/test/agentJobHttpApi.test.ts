@@ -147,6 +147,8 @@ suite('Agent Job HTTP API Test Suite', () => {
 		const status = await request(server!.port, 'POST', '/api/agent/ci-remediation/status', { jobIds: [id] });
 		assert.strictEqual(status.status, 200);
 		assert.strictEqual(status.body.state, 'applied');
+		assert.strictEqual(status.body.feedback.totalFindings, 1);
+		assert.strictEqual(status.body.feedback.retryRecommended, 0);
 		assert.match(status.body.summary, /## CI Remediation/);
 	});
 
