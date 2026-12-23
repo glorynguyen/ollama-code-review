@@ -1,3 +1,10 @@
+# [7.7.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.6.0...v7.7.0) (2026-12-23)
+
+
+### Features
+
+* **handoff:** add VS Code and MCP adapters ([28da3bb](https://github.com/glorynguyen/ollama-code-review/commit/28da3bb05055326fe77cd951526f8e65c218f6a1))
+
 # [7.6.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.5.0...v7.6.0) (2026-12-23)
 
 
