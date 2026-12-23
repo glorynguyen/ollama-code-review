@@ -34,6 +34,11 @@ export interface CreateCiRemediationOptions extends CiRemediationHttpOptions {
   includeNotes?: boolean;
 }
 
+export interface RetryCiRemediationOptions extends CiRemediationHttpOptions {
+  jobId: string;
+  workspaceRoot: string;
+}
+
 export interface GetCiRemediationStatusOptions extends CiRemediationHttpOptions {
   jobIds: string[];
 }
@@ -82,6 +87,17 @@ export async function createCiRemediation(options: CreateCiRemediationOptions): 
   return parseCreateResponse(response);
 }
 
+export async function retryCiRemediation(options: RetryCiRemediationOptions): Promise<AgentJob> {
+  const endpoint = parseLoopbackEndpoint(options.endpoint);
+  if (!options.jobId.trim()) {
+    throw new Error('A non-empty retry job ID is required.');
+  }
+  const response = await postJson(endpoint, `/api/agent/jobs/${encodeURIComponent(options.jobId)}/retry`, {
+    candidateWorkspaceRoot: options.workspaceRoot,
+  }, options.token, options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS);
+  return parseAgentJobResponse(response);
+}
+
 export async function getCiRemediationStatus(options: GetCiRemediationStatusOptions): Promise<CiRemediationStatusResponse> {
   const endpoint = parseLoopbackEndpoint(options.endpoint);
   const response = await postJson(endpoint, '/api/agent/ci-remediation/status', { jobIds: options.jobIds }, options.token, options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS);
@@ -123,6 +139,13 @@ function parseCreateResponse(value: unknown): CiRemediationCreateResponse {
     throw new Error('CI remediation creation response did not contain a valid jobIds array.');
   }
   return value as unknown as CiRemediationCreateResponse;
+}
+
+function parseAgentJobResponse(value: unknown): AgentJob {
+  if (!isRecord(value) || typeof value.id !== 'string' || !value.id.trim() || typeof value.status !== 'string' || !isRecord(value.finding)) {
+    throw new Error('CI remediation retry response was invalid.');
+  }
+  return value as unknown as AgentJob;
 }
 
 function parseStatusResponse(value: unknown): CiRemediationStatusResponse {

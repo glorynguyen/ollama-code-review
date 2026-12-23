@@ -6,8 +6,10 @@ import * as path from 'path';
 import {
   createCiRemediation,
   getCiRemediationStatus,
+  retryCiRemediation,
   parseLoopbackEndpoint,
   pollCiRemediationStatus,
+  type CiRemediationCreateResponse,
   type CiRemediationPollReason,
   type CiRemediationStatusResponse,
 } from './ciRemediation';
@@ -17,12 +19,13 @@ async function main(): Promise<void> {
   program
     .name('ollama-review-ci-remediate')
     .description('Create and track verified CI remediation jobs through a loopback agent HTTP server')
-    .requiredOption('--sarif <path>', 'SARIF JSON file to remediate')
+    .option('--sarif <path>', 'SARIF JSON file to remediate (required unless --retry-job is used)')
+    .option('--retry-job <id>', 'Retry a failed CI remediation job instead of creating from SARIF')
     .option('--workspace <path>', 'Workspace root used by the agent host', process.cwd())
     .option('--endpoint <url>', 'Loopback agent HTTP endpoint', 'http://127.0.0.1:19840')
     .option('--max-jobs <n>', 'Maximum remediation jobs to create', positiveInteger, 5)
     .option('--include-notes', 'Include SARIF note results')
-    .option('--no-wait', 'Create jobs and print current status without polling')
+    .option('--no-wait', 'Create or retry jobs and print current status without polling')
     .option('--timeout <ms>', 'Overall polling timeout in milliseconds', positiveInteger, 300_000)
     .option('--poll-interval <ms>', 'Polling interval in milliseconds', positiveInteger, 1_000)
     .option('--json', 'Output a JSON status summary');
@@ -33,31 +36,51 @@ async function main(): Promise<void> {
     throw new Error('OCR_MCP_TOKEN is required. Set it to the token configured for the loopback agent server.');
   }
   const endpoint = parseLoopbackEndpoint(opts.endpoint).toString();
-  const sarifPath = path.resolve(opts.sarif);
-  if (fs.statSync(sarifPath).size > 1024 * 1024) {
-    throw new Error('SARIF file exceeds the 1 MB request limit.');
-  }
-  const sarifText = fs.readFileSync(sarifPath, 'utf8');
-  let sarif: unknown;
-  try {
-    sarif = JSON.parse(sarifText) as unknown;
-  } catch {
-    throw new Error(`SARIF file must contain valid JSON: ${sarifPath}`);
-  }
   const workspaceRoot = path.resolve(opts.workspace);
   if (!fs.existsSync(workspaceRoot) || !fs.statSync(workspaceRoot).isDirectory()) {
     throw new Error(`Workspace must be an existing directory: ${workspaceRoot}`);
   }
 
-  const created = await createCiRemediation({
-    endpoint,
-    token,
-    sarif,
-    workspaceRoot,
-    maxJobs: opts.maxJobs,
-    includeNotes: opts.includeNotes,
-    requestTimeoutMs: Math.min(opts.timeout, 30_000),
-  });
+  let created: CiRemediationCreateResponse;
+  let retriedFrom: string | undefined;
+  if (opts.retryJob) {
+    if (opts.sarif) {
+      throw new Error('--retry-job cannot be used with --sarif.');
+    }
+    const retryJob = await retryCiRemediation({
+      endpoint,
+      token,
+      jobId: opts.retryJob,
+      workspaceRoot,
+      requestTimeoutMs: Math.min(opts.timeout, 30_000),
+    });
+    retriedFrom = retryJob.retryOf ?? opts.retryJob;
+    created = { jobIds: [retryJob.id], jobs: [retryJob] };
+  } else {
+    if (!opts.sarif) {
+      throw new Error('--sarif is required unless --retry-job is used.');
+    }
+    const sarifPath = path.resolve(opts.sarif);
+    if (fs.statSync(sarifPath).size > 1024 * 1024) {
+      throw new Error('SARIF file exceeds the 1 MB request limit.');
+    }
+    const sarifText = fs.readFileSync(sarifPath, 'utf8');
+    let sarif: unknown;
+    try {
+      sarif = JSON.parse(sarifText) as unknown;
+    } catch {
+      throw new Error(`SARIF file must contain valid JSON: ${sarifPath}`);
+    }
+    created = await createCiRemediation({
+      endpoint,
+      token,
+      sarif,
+      workspaceRoot,
+      maxJobs: opts.maxJobs,
+      includeNotes: opts.includeNotes,
+      requestTimeoutMs: Math.min(opts.timeout, 30_000),
+    });
+  }
   let status: CiRemediationStatusResponse;
   let reason: CiRemediationPollReason | 'no_wait';
   if (opts.noWait) {
@@ -79,12 +102,16 @@ async function main(): Promise<void> {
   if (opts.json) {
     process.stdout.write(JSON.stringify({
       jobIds: created.jobIds,
+      ...(retriedFrom ? { retriedFrom } : {}),
       reason,
       skipped: created.skipped ?? [],
       omittedFindings: created.omittedFindings ?? 0,
       status: summarizeStatus(status),
     }, null, 2) + '\n');
   } else {
+    if (retriedFrom) {
+      process.stdout.write(`Retried from: ${retriedFrom}\n`);
+    }
     process.stdout.write(`Job IDs: ${created.jobIds.length > 0 ? created.jobIds.join(', ') : 'none'}\n`);
     const skipped = created.skipped?.length ?? 0;
     const omitted = created.omittedFindings ?? 0;

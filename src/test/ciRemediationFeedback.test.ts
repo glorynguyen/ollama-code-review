@@ -93,6 +93,8 @@ suite('CI Remediation Feedback Test Suite', () => {
 			findingId: 'ci-recovered',
 			createdAt: '2026-01-01T00:00:02.000Z',
 		});
+		applied.retryOf = 'job-1';
+		applied.attempt = 2;
 		const stillFailed = makeJob('job-3', 'verification_failed', {
 			findingId: 'ci-unrecovered',
 			createdAt: '2026-01-01T00:00:01.000Z',
@@ -101,7 +103,10 @@ suite('CI Remediation Feedback Test Suite', () => {
 		assert.strictEqual(feedback.failedFindings, 2);
 		assert.strictEqual(feedback.recoveredFindings, 1);
 		assert.strictEqual(feedback.recoveryRate, 0.5);
-		assert.strictEqual(feedback.findings.find(item => item.findingId === 'ci-recovered')?.recovered, true);
+		const recovered = feedback.findings.find(item => item.findingId === 'ci-recovered');
+		assert.strictEqual(recovered?.recovered, true);
+		assert.strictEqual(recovered?.retryOf, 'job-1');
+		assert.strictEqual(recovered?.attempt, 2);
 	});
 
 	test('does not include generated fix content in feedback', () => {
@@ -137,6 +142,23 @@ suite('CI Remediation Feedback Test Suite', () => {
 		assert.strictEqual(status.feedback.findings[0].attempts, 2);
 		assert.strictEqual(status.feedback.recoveredFindings, 1);
 		assert.match(formatCiRemediationSummary(status), /\*\*Recovery:\*\* 1\/1/);
+	});
+
+	test('renders retry linkage in the Markdown summary', () => {
+		const original = makeJob('job-1', 'verification_failed', {
+			findingId: 'ci-shared',
+			createdAt: '2026-01-01T00:00:01.000Z',
+		});
+		const retry = makeJob('job-2', 'verification_failed', {
+			findingId: 'ci-shared',
+			createdAt: '2026-01-01T00:00:02.000Z',
+		});
+		retry.retryOf = original.id;
+		retry.attempt = 2;
+		const summary = formatCiRemediationSummary(buildCiRemediationStatus([retry], [original, retry]));
+		assert.match(summary, /Retry of/);
+		assert.match(summary, /job-1/);
+		assert.match(summary, /manual_review/);
 	});
 
 	test('renders retry guidance in the Markdown summary', () => {

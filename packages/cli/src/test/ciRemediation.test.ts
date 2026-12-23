@@ -160,6 +160,7 @@ test('CI remediation CLI help works offline', () => {
   assert.strictEqual(result.status, 0, result.stderr);
   assert.match(result.stdout, /loopback agent HTTP/);
   assert.match(result.stdout, /--sarif/);
+  assert.match(result.stdout, /--retry-job/);
 });
 
 test('CI remediation endpoint accepts only literal loopback HTTP', () => {
@@ -172,6 +173,74 @@ test('CI remediation endpoint accepts only literal loopback HTTP', () => {
     'http://127.0.0.1:19840/api',
   ]) {
     assert.throws(() => parseLoopbackEndpoint(value), /127\.0\.0\.1/);
+  }
+});
+
+test('CLI adapter retries an existing job without SARIF', async () => {
+  const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ocr-ci-retry-'));
+  let retryBody: Record<string, unknown> | undefined;
+  const server = http.createServer((request, response) => {
+    let text = '';
+    request.setEncoding('utf8');
+    request.on('data', chunk => { text += chunk; });
+    request.on('end', () => {
+      response.setHeader('Content-Type', 'application/json');
+      if (request.headers['x-ocr-mcp-token'] !== 'secret') {
+        response.writeHead(401);
+        response.end(JSON.stringify({ error: 'Unauthorized' }));
+        return;
+      }
+      if (request.url === '/api/agent/jobs/job-1/retry') {
+        retryBody = JSON.parse(text) as Record<string, unknown>;
+        response.writeHead(202);
+        response.end(JSON.stringify({
+          id: 'job-2',
+          retryOf: 'job-1',
+          attempt: 2,
+          finding: { id: 'ci-test', message: 'SQL injection', file: 'src/db.ts', line: 2 },
+          status: 'approval_required',
+          steps: [],
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        }));
+        return;
+      }
+      if (request.url === '/api/agent/ci-remediation/status') {
+        const payload = statusPayload('approval_required');
+        const jobs = payload.jobs as Array<Record<string, unknown>>;
+        jobs[0].id = 'job-2';
+        jobs[0].retryOf = 'job-1';
+        jobs[0].attempt = 2;
+        response.writeHead(200);
+        response.end(JSON.stringify(payload));
+        return;
+      }
+      response.writeHead(404);
+      response.end(JSON.stringify({ error: 'Not found' }));
+    });
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address() as AddressInfo;
+  try {
+    const result = await runCli([
+      '--retry-job', 'job-1',
+      '--workspace', workspaceRoot,
+      '--endpoint', `http://127.0.0.1:${address.port}`,
+      '--json',
+    ], { ...process.env, OCR_MCP_TOKEN: 'secret' });
+    assert.strictEqual(result.status, 1, result.stderr);
+    assert.deepStrictEqual(retryBody, { candidateWorkspaceRoot: workspaceRoot });
+    const output = JSON.parse(result.stdout) as {
+      retriedFrom: string;
+      jobIds: string[];
+      status: { state: string };
+    };
+    assert.strictEqual(output.retriedFrom, 'job-1');
+    assert.deepStrictEqual(output.jobIds, ['job-2']);
+    assert.strictEqual(output.status.state, 'approval_required');
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    fs.rmSync(workspaceRoot, { recursive: true, force: true });
   }
 });
 

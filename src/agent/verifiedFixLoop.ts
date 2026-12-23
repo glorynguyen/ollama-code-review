@@ -1,3 +1,4 @@
+import type { AgentJobRetryContext } from '../core/agentJobs';
 import type { SpawnFunction } from '../verification/runner';
 import { resolveVerificationCommands } from '../verification/resolver';
 import { runVerificationCommands } from '../verification/runner';
@@ -5,6 +6,7 @@ import type { VerificationSuiteResult } from '../verification/types';
 
 export interface VerifiedFixLoopContext {
 	candidateWorkspaceRoot: string;
+	retry?: AgentJobRetryContext;
 }
 
 export interface VerifiedFixLoopVerificationOptions {

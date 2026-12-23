@@ -152,6 +152,56 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.match(status.body.summary, /## CI Remediation/);
 	});
 
+	test('creates and approves a CI retry through authenticated HTTP', async () => {
+		let verificationCalls = 0;
+		const retryManager = new AgentJobManager({
+			generateFix: async () => ({ code: 'fixed' }),
+			verifyFix: async () => {
+				verificationCalls += 1;
+				return { ran: true, passed: verificationCalls > 1, summary: verificationCalls > 1 ? 'passed' : 'failed' };
+			},
+			applyFix: async () => {},
+		});
+		const retryServer = createAgentJobHttpServer(retryManager, {
+			getAuthToken: () => 'secret',
+			resolveCandidateWorkspaceRoot: async candidateWorkspaceRoot => candidateWorkspaceRoot,
+		});
+		await retryServer.start(0);
+		try {
+			const created = await request(retryServer.port, 'POST', '/api/agent/ci-remediation', {
+				sarif: ciSarif,
+				candidateWorkspaceRoot: '/tmp/candidate',
+			});
+			assert.strictEqual(created.status, 202);
+			const id = created.body.jobs[0].id as string;
+			await waitForHttpStatus(retryServer.port, id, 'verification_failed');
+
+			const unauthorized = await request(retryServer.port, 'POST', `/api/agent/jobs/${id}/retry`, {
+				candidateWorkspaceRoot: '/tmp/candidate',
+			}, '');
+			assert.strictEqual(unauthorized.status, 401);
+			assert.strictEqual(retryManager.listJobs().length, 1);
+
+			const retried = await request(retryServer.port, 'POST', `/api/agent/jobs/${id}/retry`, {
+				candidateWorkspaceRoot: '/tmp/candidate',
+			});
+			assert.strictEqual(retried.status, 202);
+			assert.strictEqual(retried.body.retryOf, id);
+			assert.strictEqual(retried.body.attempt, 2);
+			await waitForHttpStatus(retryServer.port, retried.body.id, 'approval_required');
+
+			const duplicate = await request(retryServer.port, 'POST', `/api/agent/jobs/${id}/retry`, {
+				candidateWorkspaceRoot: '/tmp/candidate',
+			});
+			assert.strictEqual(duplicate.status, 409);
+			const approved = await request(retryServer.port, 'POST', `/api/agent/jobs/${retried.body.id}/approve`);
+			assert.strictEqual(approved.status, 200);
+			await waitForHttpStatus(retryServer.port, retried.body.id, 'applied');
+		} finally {
+			await retryServer.stop();
+		}
+	});
+
 	test('rejects malformed CI remediation input without creating jobs', async () => {
 		const response = await request(server!.port, 'POST', '/api/agent/ci-remediation', {
 			sarif: '{',

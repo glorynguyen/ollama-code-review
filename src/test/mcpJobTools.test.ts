@@ -94,7 +94,7 @@ suite('MCP Agent Job Tools Test Suite', () => {
 	test('registers lifecycle mutation tools only with write access', () => {
 		const { tools, server } = createServer();
 		registerJobTools(server, manager, true);
-		for (const name of ['create_agent_job', 'create_ci_remediation_jobs', 'approve_agent_job', 'deny_agent_job', 'cancel_agent_job']) {
+		for (const name of ['create_agent_job', 'create_ci_remediation_jobs', 'retry_agent_job', 'approve_agent_job', 'deny_agent_job', 'cancel_agent_job']) {
 			assert.strictEqual(tools.has(name), true, name);
 		}
 	});
@@ -150,6 +150,47 @@ suite('MCP Agent Job Tools Test Suite', () => {
 		assert.strictEqual(status.feedback.totalFindings, 1);
 		assert.strictEqual(status.feedback.retryRecommended, 0);
 		assert.match(status.summary, /## CI Remediation/);
+	});
+
+	test('creates an approval-gated retry through MCP with write access', async () => {
+		let verificationCalls = 0;
+		const retryManager = new AgentJobManager({
+			generateFix: async () => ({ code: 'fixed' }),
+			verifyFix: async () => {
+				verificationCalls += 1;
+				return { ran: true, passed: verificationCalls > 1, summary: verificationCalls > 1 ? 'passed' : 'failed' };
+			},
+			applyFix: async () => {},
+		});
+		allowWriteTools = true;
+		const { tools, server } = createServer();
+		registerJobTools(server, retryManager, true);
+		const original = retryManager.createJob({ ...finding, id: 'ci-retry' }, { candidateWorkspaceRoot: '/tmp/candidate' });
+		await waitForStatus(retryManager, original.id, 'verification_failed');
+		const result = await tools.get('retry_agent_job')!({
+			job_id: original.id,
+			candidate_workspace_root: '/tmp/candidate',
+		});
+		assert.strictEqual(result.isError, undefined);
+		const retry = JSON.parse(result.content[0].text);
+		assert.strictEqual(retry.retryOf, original.id);
+		assert.strictEqual(retry.attempt, 2);
+		await waitForStatus(retryManager, retry.id, 'approval_required');
+		const approved = await tools.get('approve_agent_job')!({ job_id: retry.id });
+		assert.strictEqual(approved.isError, undefined);
+		await waitForStatus(retryManager, retry.id, 'applied');
+	});
+
+	test('checks write access again for retry', async () => {
+		const { tools, server } = createServer();
+		registerJobTools(server, manager, true);
+		allowWriteTools = false;
+		const result = await tools.get('retry_agent_job')!({
+			job_id: 'job-1',
+			candidate_workspace_root: '/tmp/candidate',
+		});
+		assert.strictEqual(result.isError, true);
+		assert.match(result.content[0].text, /disabled/);
 	});
 
 	test('checks write access again when a handler runs', async () => {
