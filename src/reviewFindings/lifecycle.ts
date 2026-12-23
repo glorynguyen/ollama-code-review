@@ -7,10 +7,11 @@
  * in the plain Node test suite.
  */
 
-import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { ReviewFinding, Severity } from '../github/commentMapper';
+import { fingerprintFinding, normalizeFindingMessage } from '../core/findingIdentity';
+export { fingerprintFinding, normalizeFindingMessage } from '../core/findingIdentity';
 
 export type FindingLifecycleStatus = 'new' | 'recurring' | 'resolved' | 'dismissed' | 'accepted-risk';
 export type SuppressionReason = 'false-positive' | 'intentional' | 'accepted-risk' | 'out-of-scope';
@@ -63,36 +64,6 @@ const RESOLVED_RETENTION_DAYS = 90;
 
 export function createEmptyLifecycleState(): FindingLifecycleState {
 	return { version: 1, records: {} };
-}
-
-/**
- * Normalize a finding message so line shifts, markdown decoration, and
- * severity prefixes do not change the identity of the same issue.
- *
- * Keep this algorithm in sync with packages/cli/src/findings.ts.
- */
-export function normalizeFindingMessage(message: string): string {
-	return message
-		.replace(/```[\s\S]*?```/g, ' ')
-		.replace(/`[^`]*`/g, ' ')
-		.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-		.replace(/[*_#>|]/g, ' ')
-		.replace(/\b(?:critical|high|medium|moderate|low|info|informational|severity|priority)\b/gi, ' ')
-		.replace(/\s+(?:at|in|on|around|line)\s+[\w./-]+\.[a-z]{1,5}(?::\d+)?\b/gi, ' ')
-		.replace(/[\w./-]+\.[a-z]{1,5}(?::\d+)?\b/gi, ' ')
-		.replace(/\bline\s+\d+\b/gi, ' ')
-		.replace(/[^a-z0-9\s]/gi, ' ')
-		.replace(/\s+/g, ' ')
-		.trim()
-		.toLowerCase()
-		.slice(0, 240);
-}
-
-export function fingerprintFinding(finding: Pick<ReviewFinding, 'severity' | 'message' | 'file'>): string {
-	const file = (finding.file ?? '').replace(/\\/g, '/').toLowerCase();
-	const payload = `${file}|${normalizeFindingMessage(finding.message)}`;
-	return createHash('sha256').update(payload).digest('hex').slice(0, 20);
 }
 
 export function parseLifecycleState(text: string): FindingLifecycleState {

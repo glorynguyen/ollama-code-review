@@ -10,18 +10,18 @@
     "directory": "packages/cli"
   },
   "bin": {
-    "ollama-review": "./dist/index.js"
+    "ollama-review": "./dist/packages/cli/src/index.js"
   },
-  "main": "./dist/index.js",
+  "main": "./dist/packages/cli/src/index.js",
   "files": [
     "dist",
     "README.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "benchmark:live": "npm run build && node dist/benchmarkCli.js",
+    "benchmark:live": "npm run build && node dist/packages/cli/src/benchmarkCli.js",
     "dev": "ts-node src/index.ts",
-    "test": "npm run build && node --test dist/test/*.test.js",
+    "test": "npm run build && node --test dist/packages/cli/src/test/*.test.js",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
