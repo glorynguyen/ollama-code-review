@@ -6,15 +6,26 @@ import {
 	type AgentLoopVerificationResult,
 } from './agentLoop';
 
-export interface AgentJobContext {
-	candidateWorkspaceRoot: string;
-}
+export const AGENT_JOB_MAX_ATTEMPTS = 2;
 
 export type AgentJobStatus = AgentLoopStatus | 'queued' | 'running';
+
+export interface AgentJobRetryContext {
+	previousJobId: string;
+	attempt: number;
+	previousStatus: AgentJobStatus;
+}
+
+export interface AgentJobContext {
+	candidateWorkspaceRoot: string;
+	retry?: AgentJobRetryContext;
+}
 
 export interface AgentJob {
 	id: string;
 	finding: AgentLoopFinding;
+	retryOf?: string;
+	attempt?: number;
 	status: AgentJobStatus;
 	fix?: unknown;
 	verification?: AgentLoopVerificationResult;
@@ -45,7 +56,7 @@ export interface AgentJobManagerOptions {
 	jobStore?: AgentJobStore;
 }
 
-export type AgentJobErrorCode = 'NOT_FOUND' | 'NOT_WAITING_FOR_APPROVAL' | 'ALREADY_FINISHED';
+export type AgentJobErrorCode = 'NOT_FOUND' | 'NOT_WAITING_FOR_APPROVAL' | 'ALREADY_FINISHED' | 'RETRY_NOT_ALLOWED';
 
 export class AgentJobError extends Error {
 	constructor(public readonly code: AgentJobErrorCode, message: string) {
@@ -63,6 +74,12 @@ interface InternalAgentJob {
 	context: AgentJobContext;
 	cancelRequested: boolean;
 	pendingApproval?: PendingApproval;
+}
+
+interface RetryMetadata {
+	retryOf: string;
+	attempt: number;
+	previousStatus: AgentJobStatus;
 }
 
 export class AgentJobManager {
@@ -90,6 +107,38 @@ export class AgentJobManager {
 	}
 
 	createJob(finding: AgentLoopFinding, context: AgentJobContext): AgentJob {
+		return this.startJob(finding, context);
+	}
+
+	retryJob(id: string, context: AgentJobContext): AgentJob {
+		const source = this.requireJob(id);
+		if (!source.job.finding.id.startsWith('ci-') || source.job.status !== 'verification_failed') {
+			throw new AgentJobError('RETRY_NOT_ALLOWED', 'Only the latest CI remediation verification failure can be retried.');
+		}
+		if (typeof context?.candidateWorkspaceRoot !== 'string' || !context.candidateWorkspaceRoot.trim()) {
+			throw new AgentJobError('RETRY_NOT_ALLOWED', 'candidateWorkspaceRoot is required to retry a CI remediation job.');
+		}
+		const history = [...this.jobs.values()].filter(candidate => candidate.job.finding.id === source.job.finding.id);
+		const ordered = history
+			.map((candidate, index) => ({ candidate, index }))
+			.sort((left, right) => left.candidate.job.createdAt.localeCompare(right.candidate.job.createdAt)
+				|| left.candidate.job.updatedAt.localeCompare(right.candidate.job.updatedAt)
+				|| left.index - right.index);
+		const latest = ordered[ordered.length - 1]?.candidate;
+		const hasActiveJob = history.some(candidate => candidate.job.id !== id && !isTerminalStatus(candidate.job.status));
+		const sourceAttempt = source.job.attempt ?? 1;
+		if (latest?.job.id !== id || hasActiveJob || history.some(candidate => candidate.job.retryOf === id)
+			|| history.length >= AGENT_JOB_MAX_ATTEMPTS || sourceAttempt >= AGENT_JOB_MAX_ATTEMPTS) {
+			throw new AgentJobError('RETRY_NOT_ALLOWED', `Agent job ${id} is not eligible for retry; CI remediation is limited to ${AGENT_JOB_MAX_ATTEMPTS} attempts.`);
+		}
+		return this.startJob(source.job.finding, context, {
+			retryOf: id,
+			attempt: history.length + 1,
+			previousStatus: source.job.status,
+		});
+	}
+
+	private startJob(finding: AgentLoopFinding, context: AgentJobContext, retry?: RetryMetadata): AgentJob {
 		const id = this.createId();
 		if (this.jobs.has(id)) {
 			throw new Error(`Agent job ID already exists: ${id}`);
@@ -99,12 +148,22 @@ export class AgentJobManager {
 			job: {
 				id,
 				finding: { ...finding },
+				...(retry ? { retryOf: retry.retryOf, attempt: retry.attempt } : {}),
 				status: 'queued',
 				steps: [],
 				createdAt: timestamp,
 				updatedAt: timestamp,
 			},
-			context: { ...context },
+			context: {
+				...context,
+				...(retry ? {
+					retry: {
+						previousJobId: retry.retryOf,
+						attempt: retry.attempt,
+						previousStatus: retry.previousStatus,
+					},
+				} : {}),
+			},
 			cancelRequested: false,
 		};
 		this.jobs.set(id, internal);

@@ -138,13 +138,15 @@ The MCP server also exposes read-only tools for inspecting verified agent jobs a
 | `list_agent_jobs` | List verified agent jobs and their lifecycle states. |
 | `get_agent_job` | Get one job with verification evidence, approval state, and steps. |
 | `get_agent_observability` | Get job lifecycle/rate metrics and evaluation quality grouped by provider and model. |
+| `get_ci_remediation_status` | Aggregate CI remediation status, read-only feedback recommendations, recovery metrics, and a Markdown summary. |
 
-When `mcp.allowWriteTools` is enabled, the server additionally registers `create_agent_job`, `approve_agent_job`, `deny_agent_job`, and `cancel_agent_job`. Write access is checked again when each handler runs. Job creation accepts a `finding` and `candidate_workspace_root`; the host resolves the workspace path and the VS Code composition root supplies the production runtime.
+When `mcp.allowWriteTools` is enabled, the server additionally registers `create_agent_job`, `create_ci_remediation_jobs`, `retry_agent_job`, `approve_agent_job`, `deny_agent_job`, and `cancel_agent_job`. Write access is checked again when each handler runs. Job creation accepts a `finding` and `candidate_workspace_root`; `retry_agent_job` accepts `job_id` and `candidate_workspace_root` for one explicit bounded retry of an eligible CI pre-apply verification failure. The host resolves the workspace path and the VS Code composition root supplies the production runtime. Retry jobs store `retryOf` and `attempt`, are capped at two attempts, and still require verification and explicit approval before apply.
 
 The verified loop requires verification and explicit approval before the VS Code apply edit. Generation reads the source without changing it, generated fixes are scanned for hardcoded secrets, verification runs in a bounded temporary candidate copy, and apply aborts if the source or editor content is stale. The VS Code composition root then verifies the already-applied source again in a fresh candidate copy and stores separate post-apply evidence; an explicit failure is reported as `post_apply_verification_failed` without automatic rollback. Invalid verification timeouts use safe defaults. Verification is opt-in through `verification.enabled`; write-gated job creation also requires the MCP token and trusted verification commands. The standalone HTTP adapter binds only to `127.0.0.1`, remains opt-in, and requires `X-OCR-MCP-Token` or a Bearer token:
 
 - `GET /api/agent/observability` returns the JSON snapshot.
 - `GET /api/agent/observability/dashboard` returns the HTML dashboard.
+- `POST /api/agent/jobs/:id/retry` explicitly creates a bounded CI retry with `candidateWorkspaceRoot`; it uses the same token authentication and approval-gated job lifecycle.
 
 Evaluation history is supplied by the host through `getEvaluationRuns`. When `ollama-code-review.agentPersistence.enabled` is `true`, the VS Code host supplies terminal job history and successful benchmark evaluation runs from local global storage; generated fix content is not saved, and active or `approval_required` jobs are not restored after a restart. The default is in-memory-only.
 

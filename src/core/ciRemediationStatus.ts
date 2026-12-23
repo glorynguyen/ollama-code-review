@@ -77,7 +77,7 @@ export function formatCiRemediationSummary(status: CiRemediationStatus): string 
 	});
 	const feedbackRows = status.feedback.findings
 		.filter(item => item.recommendation !== 'none')
-		.map(item => `| ${escapeTable(item.findingId)} | ${item.attempts} | ${item.latestStatus} | ${item.failureStage ?? '—'} | ${item.recommendation} |`);
+		.map(item => `| ${escapeTable(item.findingId)} | ${item.attempts} | ${item.latestStatus} | ${item.failureStage ?? '—'} | ${escapeTable(item.retryOf ?? '—')} | ${item.recommendation} |`);
 	return [
 		'## CI Remediation',
 		'',
@@ -95,8 +95,8 @@ export function formatCiRemediationSummary(status: CiRemediationStatus): string 
 			'',
 			'### Feedback learning',
 			'',
-			'| Finding | Attempts | Latest status | Failure stage | Recommendation |',
-			'|---|---:|---|---|---|',
+			'| Finding | Attempts | Latest status | Failure stage | Retry of | Recommendation |',
+			'|---|---:|---|---|---|---|',
 			...feedbackRows,
 		] : []),
 	].join('\n');

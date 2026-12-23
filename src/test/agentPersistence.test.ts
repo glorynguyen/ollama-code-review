@@ -131,6 +131,32 @@ suite('Agent persistence', () => {
 		assert.deepStrictEqual(payload.jobs[0].postApplyVerification, { ran: true, passed: false, summary: 'post-apply failed' });
 	});
 
+	test('persists retry linkage without generated fix content', async () => {
+		const store = new AgentFileStore(directory);
+		const manager = new AgentJobManager({
+			...dependencies,
+			generateFix: async () => ({ code: 'fixed' }),
+			verifyFix: async () => ({ ran: true, passed: false, summary: 'failed' }),
+		}, { jobStore: store });
+		const original = manager.createJob({ ...finding, id: 'ci-retry' }, { candidateWorkspaceRoot: directory });
+		await waitForStatus(manager, original.id, 'verification_failed');
+		const retry = manager.retryJob(original.id, { candidateWorkspaceRoot: directory });
+		await waitForStatus(manager, retry.id, 'verification_failed');
+
+		const restored = new AgentJobManager(dependencies, { jobStore: store });
+		const restoredRetry = restored.getJob(retry.id);
+		assert.strictEqual(restoredRetry.retryOf, original.id);
+		assert.strictEqual(restoredRetry.attempt, 2);
+		assert.strictEqual(restoredRetry.fix, undefined);
+		const payload = JSON.parse(fs.readFileSync(path.join(directory, 'agent-jobs.json'), 'utf8')) as {
+			jobs: Array<Record<string, unknown>>;
+		};
+		const persistedRetry = payload.jobs.find(job => job.id === retry.id);
+		assert.strictEqual(persistedRetry?.retryOf, original.id);
+		assert.strictEqual(persistedRetry?.attempt, 2);
+		assert.strictEqual(persistedRetry?.fix, undefined);
+	});
+
 	test('updates persistence when the store is toggled', async () => {
 		const store = new AgentFileStore(directory);
 		const manager = new AgentJobManager(dependencies);

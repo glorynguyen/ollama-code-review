@@ -60,7 +60,10 @@ export function createVsCodeAgentJobRuntime(
 		const languageId = options.getLanguageId
 			? await options.getLanguageId(sourceFilePath)
 			: await readLanguageId(sourceFilePath, originalFileCode);
-		const issue = `${finding.message} (line ${finding.line})`;
+		const retryContext = context.retry
+			? ` The previous attempt ${context.retry.previousJobId} failed with status ${context.retry.previousStatus}; this is attempt ${context.retry.attempt}. Try a different fix.`
+			: '';
+		const issue = `${finding.message} (line ${finding.line})${retryContext}`;
 		const generated = await (options.generateFix ?? generateAiFix)(originalSnippet, issue, languageId);
 		if (generated.code === originalSnippet) {
 			return undefined;

@@ -1,6 +1,6 @@
-import type { AgentJob, AgentJobStatus } from './agentJobs';
+import { AGENT_JOB_MAX_ATTEMPTS, type AgentJob, type AgentJobStatus } from './agentJobs';
 
-export const CI_REMEDIATION_FEEDBACK_MAX_ATTEMPTS = 2;
+export const CI_REMEDIATION_FEEDBACK_MAX_ATTEMPTS = AGENT_JOB_MAX_ATTEMPTS;
 
 export type CiRemediationFailureStage = 'generate' | 'pre_apply_verification' | 'approval' | 'apply' | 'post_apply_verification' | 'runtime';
 
@@ -12,6 +12,8 @@ export interface CiRemediationFeedbackItem {
 	attempts: number;
 	latestJobId: string;
 	latestStatus: AgentJobStatus;
+	retryOf?: string;
+	attempt?: number;
 	failureStage?: CiRemediationFailureStage;
 	recommendation: CiRemediationFeedbackRecommendation;
 	recovered: boolean;
@@ -71,6 +73,8 @@ export function buildCiRemediationFeedback(jobs: readonly AgentJob[]): CiRemedia
 			attempts: ordered.length,
 			latestJobId: latest.id,
 			latestStatus: latest.status,
+			...(latest.retryOf ? { retryOf: latest.retryOf } : {}),
+			...(latest.attempt !== undefined ? { attempt: latest.attempt } : {}),
 			...(failureStage ? { failureStage } : {}),
 			recommendation: getRecommendation(latest, ordered.length),
 			recovered: latest.status === 'applied' && ordered.slice(0, -1).some(job => isCiRemediationUnsuccessfulStatus(job.status)),

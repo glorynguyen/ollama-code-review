@@ -156,6 +156,27 @@ export function registerJobTools(
 	);
 
 	server.registerTool(
+		'retry_agent_job',
+		{
+			description: 'Create one bounded retry for the latest CI remediation verification failure. The new job requires verification and explicit approval before apply; no retry is created for post-apply or runtime failures.',
+			inputSchema: {
+				job_id: z.string().min(1),
+				candidate_workspace_root: z.string().min(1).describe('Workspace root used as the source for a disposable candidate verification workspace.'),
+			},
+		},
+		async ({ job_id, candidate_workspace_root }) => {
+			const disabled = writeAccessResult();
+			if (disabled) {
+				return disabled;
+			}
+			return runJobTool(manager, async current => {
+				const candidateWorkspaceRoot = await mcpBridge.resolveRepositoryPath(candidate_workspace_root);
+				return current.retryJob(job_id, { candidateWorkspaceRoot });
+			});
+		},
+	);
+
+	server.registerTool(
 		'approve_agent_job',
 		{
 			description: 'Approve a verified agent job waiting for approval. The host apply callback still controls whether changes are written.',

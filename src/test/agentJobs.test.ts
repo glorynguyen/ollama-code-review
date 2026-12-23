@@ -3,6 +3,7 @@ import {
 	AgentJobError,
 	AgentJobManager,
 	type AgentJob,
+	type AgentJobContext,
 	type AgentJobStatus,
 } from '../core/agentJobs';
 import type { AgentLoopFinding } from '../core/agentLoop';
@@ -185,6 +186,90 @@ suite('Verified Agent Job Test Suite', () => {
 		assert.strictEqual(cancelled.status, 'cancelled');
 		assert.strictEqual(verifyCalled, false);
 		assert.strictEqual(applyCalled, false);
+	});
+
+	test('creates a linked CI retry with fresh verification and explicit approval', async () => {
+		const events: string[] = [];
+		const contexts: AgentJobContext[] = [];
+		let verificationCalls = 0;
+		const manager = new AgentJobManager({
+			generateFix: async (_finding, context) => {
+				events.push('generate');
+				contexts.push(context);
+				return { code: 'fixed' };
+			},
+			verifyFix: async () => {
+				events.push('verify');
+				verificationCalls += 1;
+				return { ran: true, passed: verificationCalls > 1, summary: verificationCalls > 1 ? 'passed' : 'failed' };
+			},
+			applyFix: async () => {
+				events.push('apply');
+			},
+		});
+		const original = manager.createJob({ ...finding, id: 'ci-retry' }, context);
+		await waitForStatus(manager, original.id, 'verification_failed');
+		const retry = manager.retryJob(original.id, context);
+		assert.strictEqual(retry.retryOf, original.id);
+		assert.strictEqual(retry.attempt, 2);
+		await waitForStatus(manager, retry.id, 'approval_required');
+		assert.deepStrictEqual(contexts[1].retry, {
+			previousJobId: original.id,
+			attempt: 2,
+			previousStatus: 'verification_failed',
+		});
+		assert.strictEqual('fix' in contexts[1], false);
+		assert.throws(
+			() => manager.retryJob(original.id, context),
+			(error: unknown) => error instanceof AgentJobError && error.code === 'RETRY_NOT_ALLOWED',
+		);
+		manager.approveJob(retry.id);
+		const applied = await waitForStatus(manager, retry.id, 'applied');
+		assert.strictEqual(applied.retryOf, original.id);
+		assert.deepStrictEqual(events, ['generate', 'verify', 'generate', 'verify', 'apply']);
+		assert.strictEqual(manager.getJob(original.id).status, 'verification_failed');
+	});
+
+	test('rejects retries for non-CI jobs and attempts beyond the limit', async () => {
+		const manager = new AgentJobManager({
+			generateFix: async () => ({ code: 'fixed' }),
+			verifyFix: async () => ({ ran: true, passed: false, summary: 'failed' }),
+			applyFix: async () => assert.fail('apply must not run'),
+		});
+		const regular = manager.createJob(finding, context);
+		await waitForStatus(manager, regular.id, 'verification_failed');
+		assert.throws(
+			() => manager.retryJob(regular.id, context),
+			(error: unknown) => error instanceof AgentJobError && error.code === 'RETRY_NOT_ALLOWED',
+		);
+
+		const original = manager.createJob({ ...finding, id: 'ci-limit' }, context);
+		await waitForStatus(manager, original.id, 'verification_failed');
+		const retry = manager.retryJob(original.id, context);
+		await waitForStatus(manager, retry.id, 'verification_failed');
+		for (const id of [original.id, retry.id]) {
+			assert.throws(
+				() => manager.retryJob(id, context),
+				(error: unknown) => error instanceof AgentJobError && error.code === 'RETRY_NOT_ALLOWED',
+			);
+		}
+	});
+
+	test('does not retry a post-apply verification failure', async () => {
+		const manager = new AgentJobManager({
+			generateFix: async () => ({ code: 'fixed' }),
+			verifyFix: async () => ({ ran: true, passed: true, summary: 'passed' }),
+			applyFix: async () => {},
+			verifyAppliedFix: async () => ({ ran: true, passed: false, summary: 'post-apply failed' }),
+		});
+		const original = manager.createJob({ ...finding, id: 'ci-post-apply' }, context);
+		await waitForStatus(manager, original.id, 'approval_required');
+		manager.approveJob(original.id);
+		await waitForStatus(manager, original.id, 'post_apply_verification_failed');
+		assert.throws(
+			() => manager.retryJob(original.id, context),
+			(error: unknown) => error instanceof AgentJobError && error.code === 'RETRY_NOT_ALLOWED',
+		);
 	});
 
 	test('runtime adapter uses the existing verification boundary', async () => {

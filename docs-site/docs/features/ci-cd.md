@@ -81,7 +81,15 @@ With the VS Code agent host running its authenticated loopback HTTP API, the sta
 ollama-review-ci-remediate --sarif review.sarif --workspace .
 ```
 
-The default endpoint is `http://127.0.0.1:19840`; only literal HTTP endpoints on `127.0.0.1` are accepted. The adapter polls `jobIds` and prints the CI Markdown summary with separate pre-apply and post-apply verification results. Use `--no-wait` for a single status check, `--json` for JSON output without generated fix content (including post-apply counts and read-only `feedback` recommendations), or `--include-notes` to include SARIF notes. Feedback analysis groups job history by `finding.id` (including persisted terminal history when enabled), classifies the latest failure stage, and recommends `retry_with_approval` only for a pre-apply verification failure when fewer than two attempts are recorded; a second failed attempt and post-apply or runtime failures use `manual_review`. Its recovery metric counts findings with a later applied job after an earlier unsuccessful job. It does not create retries, approve jobs, apply edits, push, deploy, post comments, or independently rerun verification; explicit host approval is still required before apply, and the host performs post-apply verification afterward without automatic rollback. See [Review Loop & Quality Gates](./review-loop.md#ci-remediation-from-sarif) for the HTTP/MCP contract.
+The default endpoint is `http://127.0.0.1:19840`; only literal HTTP endpoints on `127.0.0.1` are accepted. The adapter polls `jobIds` and prints the CI Markdown summary with separate pre-apply and post-apply verification results. Use `--no-wait` for a single status check, `--json` for JSON output without generated fix content (including post-apply counts and read-only `feedback` recommendations), or `--include-notes` to include SARIF notes. Feedback analysis groups job history by `finding.id` (including persisted terminal history when enabled), classifies the latest failure stage, and recommends `retry_with_approval` only for a pre-apply verification failure when fewer than two attempts are recorded; a second failed attempt and post-apply or runtime failures use `manual_review`. Its recovery metric counts findings with a later applied job after an earlier unsuccessful job.
+
+To execute an eligible retry, replace `--sarif` with the failed job ID:
+
+```sh
+ollama-review-ci-remediate --retry-job job-1 --workspace .
+```
+
+The retry creates one new linked job with `retryOf` and `attempt`, limited to two attempts and only for the latest CI pre-apply verification failure. It runs the same verification and explicit approval flow before apply, followed by optional post-apply verification in a fresh candidate copy. The adapter never automatically creates retries, approves jobs, applies edits, pushes, deploys, posts comments, or independently reruns verification; an explicit `--retry-job` request is required, and the host performs post-apply verification without automatic rollback. See [Review Loop & Quality Gates](./review-loop.md#ci-remediation-from-sarif) for the HTTP/MCP contract.
 
 ## Live benchmark history and schedule planning
 

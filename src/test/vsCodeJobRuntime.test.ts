@@ -27,6 +27,7 @@ interface RuntimeHarness {
 	manager: AgentJobManager;
 	events: string[];
 	observations: Array<{ cwd: string; code: string }>;
+	issues: string[];
 }
 
 function createWorkspace(): string {
@@ -75,9 +76,11 @@ function createHarness(
 ): RuntimeHarness {
 	const events: string[] = [];
 	const observations: RuntimeHarness['observations'] = [];
+	const issues: string[] = [];
 	const manager = createVsCodeAgentJobRuntime({
-		generateFix: async () => {
+		generateFix: async (_snippet, issue) => {
 			events.push('generate');
+			issues.push(issue);
 			return { code: generatedCode, explanation: 'fixed' };
 		},
 		getLanguageId: () => 'typescript',
@@ -98,7 +101,7 @@ function createHarness(
 			fs.writeFileSync(path.join(root, 'src', 'file.ts'), updatedCode);
 		},
 	});
-	return { manager, events, observations };
+	return { manager, events, observations, issues };
 }
 
 async function waitForStatus(
@@ -133,6 +136,26 @@ suite('VS Code Agent Job Runtime Test Suite', () => {
 			await waitForStatus(manager, created.id, 'applied');
 			assert.strictEqual(readSource(root), fixedFileCode);
 			assert.deepStrictEqual(events, ['generate', 'verify', 'apply']);
+		} finally {
+			fs.rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test('uses retry metadata in the generation prompt without raw verification output', async () => {
+		const root = createWorkspace();
+		try {
+			const { manager, issues } = createHarness(root, [1, 0]);
+			const original = manager.createJob({ ...finding, id: 'ci-retry' }, { candidateWorkspaceRoot: root });
+			await waitForStatus(manager, original.id, 'verification_failed');
+			const retry = manager.retryJob(original.id, { candidateWorkspaceRoot: root });
+			await waitForStatus(manager, retry.id, 'approval_required');
+			assert.strictEqual(issues.length, 2);
+			assert.match(issues[1], /previous attempt .*failed with status verification_failed/);
+			assert.match(issues[1], /attempt 2/);
+			assert.strictEqual(issues[1].includes(originalCode), false);
+			assert.strictEqual(issues[1].includes(fixedCode), false);
+			manager.approveJob(retry.id);
+			await waitForStatus(manager, retry.id, 'applied');
 		} finally {
 			fs.rmSync(root, { recursive: true, force: true });
 		}

@@ -138,7 +138,7 @@ export function createAgentJobHttpServer(
 				return;
 			}
 
-			const match = pathname.match(/^\/api\/agent\/jobs\/([^/]+)(?:\/(approve|deny|cancel))?$/);
+			const match = pathname.match(/^\/api\/agent\/jobs\/([^/]+)(?:\/(approve|deny|cancel|retry))?$/);
 			if (!match) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
@@ -149,12 +149,21 @@ export function createAgentJobHttpServer(
 				sendJson(res, 200, manager.getJob(id));
 				return;
 			}
+			if (action === 'retry' && req.method === 'POST') {
+				const request = parseRetryJobRequest(await readJsonBody(req));
+				const candidateWorkspaceRoot = await options.resolveCandidateWorkspaceRoot(request.candidateWorkspaceRoot);
+				if (!candidateWorkspaceRoot.trim()) {
+					throw new HttpBadRequest('Resolved candidate workspace root is empty.');
+				}
+				sendJson(res, 202, manager.retryJob(id, { candidateWorkspaceRoot }));
+				return;
+			}
 			if (action && req.method === 'POST') {
 				if (action === 'approve') {
 					sendJson(res, 200, manager.approveJob(id));
 				} else if (action === 'deny') {
 					sendJson(res, 200, manager.denyJob(id));
-				} else {
+				} else if (action === 'cancel') {
 					sendJson(res, 200, manager.cancelJob(id));
 				}
 				return;
@@ -243,6 +252,18 @@ function parseCreateJobRequest(value: unknown): CreateJobRequest {
 		throw new HttpBadRequest('candidateWorkspaceRoot is required.');
 	}
 	return { finding, candidateWorkspaceRoot };
+}
+
+function parseRetryJobRequest(value: unknown): { candidateWorkspaceRoot: string } {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		throw new HttpBadRequest('Request body must be a JSON object.');
+	}
+	const body = value as Record<string, unknown>;
+	const candidateWorkspaceRoot = body.candidateWorkspaceRoot ?? body.candidate_workspace_root;
+	if (typeof candidateWorkspaceRoot !== 'string' || !candidateWorkspaceRoot.trim()) {
+		throw new HttpBadRequest('candidateWorkspaceRoot is required.');
+	}
+	return { candidateWorkspaceRoot };
 }
 
 function parseCiRemediationStatusRequest(value: unknown): string[] {
