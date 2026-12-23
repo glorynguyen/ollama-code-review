@@ -145,13 +145,13 @@ export class McpClientManager implements vscode.Disposable {
 
 			await Promise.race([connectPromise, timeoutPromise]);
 			if (timeoutId) { clearTimeout(timeoutId); }
-			
+
 			this.outputChannel.appendLine(`[MCP] Connected to server: ${name}`);
 		} catch (error) {
 			if (timeoutId) { clearTimeout(timeoutId); }
 			this.outputChannel.appendLine(`[MCP] Error connecting to "${name}": ${error}`);
 			// Ensure cleanup if connection fails
-			try { 
+			try {
 				transport.close().catch(() => {});
 			} catch { /* ignore */ }
 			this.clients.delete(name);
@@ -280,7 +280,7 @@ export class McpClientManager implements vscode.Disposable {
 		}
 		this.clients.clear();
 		this.transports.clear();
-		
+
 		for (const d of this.disposables) {
 			try { d.dispose(); } catch { /* ignore */ }
 		}

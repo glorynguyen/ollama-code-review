@@ -302,7 +302,7 @@ export class OllamaReviewPanel {
   private async _getFollowUpResponse(): Promise<string> {
     const config = vscode.workspace.getConfiguration('ollama-code-review');
     const model = getOllamaModel(config);
-    
+
     // Build skill guidelines from multiple selected skills
     let skillGuidelines = '';
     const skillsService = getSkillsService();

@@ -36,7 +36,7 @@ export const synthesisStep: AgentStep<DeepReview, SynthesisResult> = {
 		// If no self-critique or no AI caller, return the deep review as-is
 		if (!ctx.config.selfCritique || !isAICallerFn(callAI)) {
 			ctx.outputChannel.appendLine('[Agent] Step 5: Returning deep review without self-critique');
-			return { 
+			return {
 				finalReview: deepReview.reviewMarkdown,
 				structuredFindings: deepReview.structuredReview ?? applyReviewNoiseFilter(normalizeReviewResult(deepReview.reviewMarkdown, ctx.diff), ctx),
 			};

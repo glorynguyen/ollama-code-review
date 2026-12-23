@@ -178,7 +178,7 @@ export class ChatSidebarProvider implements vscode.WebviewViewProvider {
 	private adjustIndentation(code: string, editor: vscode.TextEditor, position: vscode.Position): string {
 		const line = editor.document.lineAt(position.line);
 		const indentation = line.text.substring(0, line.firstNonWhitespaceCharacterIndex);
-		
+
 		const lines = code.split('\n');
 		if (lines.length <= 1) {
 			return code;
@@ -200,17 +200,17 @@ export class ChatSidebarProvider implements vscode.WebviewViewProvider {
 
 		return lines.map((l, i) => {
 			if (l.trim().length === 0) { return ''; }
-			
+
 			// Safety: Ensure we don't slice more than the line's length
 			const safeIndent = Math.min(l.length, minCodeIndent);
 			const relativeIndent = l.substring(safeIndent);
-			
+
 			// DO NOT add base indentation to the very first line.
 			// The editor is already positioned correctly (either at start of line + indent, or mid-line).
 			if (i === 0) {
 				return relativeIndent;
 			}
-			
+
 			// Add the target line's base indentation to subsequent lines
 			return indentation + relativeIndent;
 		}).join('\n');
@@ -463,7 +463,7 @@ export class ChatSidebarProvider implements vscode.WebviewViewProvider {
 		let assistantResponse = '';
 		try {
 			const contextContent = this.buildContextMessage(effectiveMessage, contexts);
-			
+
 			const contextMessage: ChatMessage = {
 				role: 'system',
 				content: contextContent,

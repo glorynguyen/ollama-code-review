@@ -234,7 +234,7 @@ suite('Contentstack Validation Test Suite', () => {
 		assert.strictEqual(validation.stats.totalAccesses, 3);
 		assert.strictEqual(validation.fields[0].valid, true);
 		assert.strictEqual(validation.fields[0].contentTypeUid, 'page');
-		
+
 		assert.strictEqual(validation.fields[1].valid, false);
 		assert.strictEqual(validation.fields[1].suggestion, 'hero_title');
 		assert.strictEqual(validation.fields[1].contentTypeUid, 'page');

@@ -56,7 +56,7 @@ suite('File Operations Test Suite', () => {
 		try {
 			await fs.mkdir(path.dirname(resolvedPath), { recursive: true });
 			await fs.writeFile(resolvedPath, content, 'utf-8');
-			
+
 			const exists = await fs.access(resolvedPath).then(() => true).catch(() => false);
 			assert.ok(exists, 'File should exist after creation');
 

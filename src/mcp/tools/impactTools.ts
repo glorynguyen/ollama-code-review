@@ -16,7 +16,7 @@ export function registerImpactTools(server: McpServer): void {
 		async ({ filePath }) => {
 			const registry = DependencyRegistry.getInstance();
 			const importers = registry.getImporters(filePath);
-			
+
 			if (importers.length === 0) {
 				return {
 					content: [{ type: "text", text: `No downstream consumers found for ${filePath}.` }]
@@ -24,10 +24,10 @@ export function registerImpactTools(server: McpServer): void {
 			}
 
 			return {
-				content: [{ 
-					type: "text", 
-					text: `The file '${filePath}' is imported by the following ${importers.length} file(s):\n- ` + 
-						  importers.join("\n- ") + 
+				content: [{
+					type: "text",
+					text: `The file '${filePath}' is imported by the following ${importers.length} file(s):\n- ` +
+						  importers.join("\n- ") +
 						  "\n\nYou should analyze these files to ensure they are compatible with any changes made to the exports."
 				}]
 			};

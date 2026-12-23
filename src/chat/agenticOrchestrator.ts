@@ -61,7 +61,7 @@ export class AgenticChatOrchestrator {
 					const role = m.role === 'user' ? 'User' : (m.role === 'assistant' ? 'Assistant' : 'System');
 					return `${role}: ${m.content}`;
 				}).join('\n\n') + '\n\nAssistant:';
-				
+
 				const content = await this.provider.stream(prompt, this.context, { onChunk: options.onChunk });
 				return content;
 			}
@@ -195,7 +195,7 @@ export class AgenticChatOrchestrator {
 		if (history.length <= 50) {
 			return history;
 		}
-		
+
 		// Keep all system messages as they usually contain critical instructions or context
 		const systemMessages = history.filter(m => m.role === 'system');
 		// Keep the last 30 non-system messages to maintain recent conversation flow
@@ -203,7 +203,7 @@ export class AgenticChatOrchestrator {
 		const recentMessages = nonSystemMessages.slice(-30);
 
 		const newHistory = [...systemMessages, ...recentMessages];
-		
+
 		// Use original indices as secondary sort key for stability with same timestamps
 		const indexMap = new Map(history.map((m, i) => [m, i]));
 		return newHistory.sort((a, b) => {

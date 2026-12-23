@@ -11,7 +11,9 @@ Webview behavior stays in `src/setupGuide.ts`, `src/release/releaseWebviewPanel.
 ## Build, Test, and Development Commands
 
 - `yarn run compile`: type-check and compile with `tsc`.
-- `yarn run lint`: run ESLint against `src/`.
+- `yarn run lint`: run ESLint against `src/` with warnings treated as errors.
+- `yarn run format`: auto-fix ESLint formatting issues in `src/`.
+- `yarn run format:check`: check formatting without modifying files.
 - `yarn run build`: run `lint --fix` and compile the extension.
 - `yarn run watch`: bundle `src/extension.ts` to `dist/extension.js` in watch mode.
 - `yarn test`: run VS Code extension tests via `vscode-test`.

@@ -113,7 +113,7 @@ export function extractLanguagesFromDiff(diff: string): string[] {
 	const filePattern = /^(?:diff --git a\/.*?\.(\w+)|[-+]{3} [ab]\/.*?\.(\w+))/gm;
 	const exts = new Set<string>();
 	let match: RegExpExecArray | null;
-	 
+
 	while ((match = filePattern.exec(diff)) !== null) {
 		const ext = match[1] || match[2];
 		if (ext) {

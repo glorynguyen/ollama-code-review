@@ -704,7 +704,7 @@ export async function activate(context: vscode.ExtensionContext) {
 			}
 			const repoPath = repo.rootUri.fsPath;
 			const diffResult = await runGitCommand(repoPath, ['diff', '--staged']);
-			
+
 			if (!diffResult || !diffResult.trim()) {
 				vscode.window.showInformationMessage('No staged changes found to scan.');
 				return;
@@ -1451,10 +1451,10 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	// Update impact status bar when switching editors
 	context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor(editor => {
-		if (editor) { 
-			updateImpactStatusBar(editor.document.uri); 
-		} else { 
-			impactStatusBarItem.hide(); 
+		if (editor) {
+			updateImpactStatusBar(editor.document.uri);
+		} else {
+			impactStatusBarItem.hide();
 		}
 	}));
 
@@ -1479,7 +1479,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
 		// Update registry (Phase 1)
 		await depRegistry.handleFileSave(doc.uri);
-		
+
 		// Persist hash for next check
 		context.globalState.update(`sig_hash_${relPath}`, currentHash);
 		updateImpactStatusBar(doc.uri, hasSigChange);
@@ -2278,7 +2278,7 @@ ${diff.slice(0, 12000)}
 					const secrets = scanDiffForSecrets(diffForScan);
 					if (secrets.length > 0) {
 						outputChannel.appendLine(`[Pre-Commit Guard] Blocked by Secret Scanner — ${secrets.length} secret(s) found.`);
-						
+
 						// Map secret findings directly into an assessment-like object to trigger the block modal
 						const assessment: SeverityAssessment = {
 							pass: false,
@@ -2305,7 +2305,7 @@ ${diff.slice(0, 12000)}
 							const metrics = getLastPerformanceMetrics();
 							OllamaReviewPanel.createOrShow(dummyReviewText, diffResult, context, metrics, undefined, 'Secret Scan');
 						}
-						
+
 						return; // Stop the flow
 					}
 				}

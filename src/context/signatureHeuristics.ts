@@ -1,6 +1,6 @@
 /**
  * Phase 2: Change Signature Heuristic (Impact Graph Agent)
- * 
+ *
  * Determines if the public API of a file has changed.
  * Includes hashing for efficient storage in globalState.
  */
@@ -19,7 +19,7 @@ export interface ExportSignature {
  */
 export function extractExports(content: string): ExportSignature[] {
 	const exports: ExportSignature[] = [];
-	
+
 	// 1. Handle "export { foo, bar as baz }" blocks
 	const blockRegex = /export\s+\{([^}]+)\}/g;
 	let match;
@@ -73,7 +73,7 @@ export function getSignatureHash(content: string): string {
 		.sort((a, b) => a.name.localeCompare(b.name))
 		.map(e => `${e.type}:${e.name}:${e.signature}`)
 		.join('|');
-	
+
 	return createHash('sha256').update(canonical).digest('hex');
 }
 

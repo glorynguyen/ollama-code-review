@@ -119,7 +119,7 @@ export function extractToolCalls(text: string): Array<{ name: string; arguments:
 	return toolCalls;
 }
 
-/** 
+/**
  * Safely extracts a balanced JSON object starting at the given index.
  * Handles strings, escapes, and nesting.
  */

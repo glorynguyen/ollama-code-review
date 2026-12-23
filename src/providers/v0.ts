@@ -48,7 +48,7 @@ export class V0Provider implements ModelProvider {
 		if (options.tools?.length) {
 			prompt += 'Mandatory Assistant Capabilities:\n';
 			prompt += 'You have access to MCP tools to interact with the user\'s workspace. Use them whenever you need to read, create, or modify files.\n\n';
-			prompt += 'Available MCP tools:\n' + options.tools.map(t => 
+			prompt += 'Available MCP tools:\n' + options.tools.map(t =>
 				`- ${t.name}: ${t.description}\n  Schema: ${JSON.stringify(t.inputSchema)}`
 			).join('\n') + '\n\n';
 			prompt += 'To call a tool, you MUST output a JSON block like this:\n';
@@ -61,7 +61,7 @@ export class V0Provider implements ModelProvider {
 			const sanitizedContent = m.content.replace(/^(USER|ASSISTANT|SYSTEM|TOOL):/i, '[$1]:');
 			return `${m.role.toUpperCase()}: ${sanitizedContent}`;
 		}).join('\n');
-		
+
 		const fullText = await this.generate(prompt, context, options);
 		options.onChunk(fullText);
 
