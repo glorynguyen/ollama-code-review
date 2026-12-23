@@ -6,4 +6,5 @@ export * from './agentLoop';
 export * from './agentJobs';
 export * from './ciRemediation';
 export * from './ciRemediationStatus';
+export * from './ciRemediationFeedback';
 export * from './observability';

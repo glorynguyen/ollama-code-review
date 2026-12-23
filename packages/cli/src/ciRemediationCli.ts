@@ -115,6 +115,7 @@ function summarizeStatus(status: CiRemediationStatusResponse): unknown {
     postApplyVerificationFailed: status.postApplyVerificationFailed,
     unsuccessful: status.unsuccessful,
     pending: status.pending,
+    ...(status.feedback ? { feedback: status.feedback } : {}),
     summary: status.summary,
   };
 }

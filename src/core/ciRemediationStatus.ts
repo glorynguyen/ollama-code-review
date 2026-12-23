@@ -1,4 +1,9 @@
-import type { AgentJob, AgentJobStatus } from './agentJobs';
+import type { AgentJob } from './agentJobs';
+import {
+	buildCiRemediationFeedback,
+	isCiRemediationUnsuccessfulStatus,
+	type CiRemediationFeedback,
+} from './ciRemediationFeedback';
 
 export type CiRemediationState = 'pending' | 'running' | 'approval_required' | 'applied' | 'failed' | 'cancelled' | 'partial';
 
@@ -14,26 +19,17 @@ export interface CiRemediationStatus {
 	unsuccessful: number;
 	pending: number;
 	jobs: AgentJob[];
+	feedback: CiRemediationFeedback;
 }
 
-const UNSUCCESSFUL_STATUSES = new Set<AgentJobStatus>([
-	'no_fix',
-	'verification_failed',
-	'post_apply_verification_failed',
-	'verification_unavailable',
-	'approval_denied',
-	'apply_unavailable',
-	'error',
-]);
-
-export function buildCiRemediationStatus(jobs: readonly AgentJob[]): CiRemediationStatus {
+export function buildCiRemediationStatus(jobs: readonly AgentJob[], feedbackJobs: readonly AgentJob[] = jobs): CiRemediationStatus {
 	const applied = jobs.filter(job => job.status === 'applied').length;
 	const approvalRequired = jobs.filter(job => job.status === 'approval_required').length;
 	const verificationPassed = jobs.filter(job => job.verification?.ran === true && job.verification.passed).length;
 	const verificationFailed = jobs.filter(job => job.verification?.ran === true && !job.verification.passed).length;
 	const postApplyVerificationPassed = jobs.filter(job => job.postApplyVerification?.ran === true && job.postApplyVerification.passed).length;
 	const postApplyVerificationFailed = jobs.filter(job => job.postApplyVerification?.ran === true && !job.postApplyVerification.passed).length;
-	const unsuccessful = jobs.filter(job => UNSUCCESSFUL_STATUSES.has(job.status)).length;
+	const unsuccessful = jobs.filter(job => isCiRemediationUnsuccessfulStatus(job.status)).length;
 	const pending = jobs.filter(job => job.status === 'queued' || job.status === 'running').length;
 	const cancelled = jobs.filter(job => job.status === 'cancelled').length;
 	let state: CiRemediationState = 'pending';
@@ -62,6 +58,7 @@ export function buildCiRemediationStatus(jobs: readonly AgentJob[]): CiRemediati
 		unsuccessful,
 		pending,
 		jobs: [...jobs],
+		feedback: buildCiRemediationFeedback(feedbackJobs),
 	};
 }
 
@@ -78,6 +75,9 @@ export function formatCiRemediationSummary(status: CiRemediationStatus): string 
 			: 'not run';
 		return `| ${escapeTable(job.id)} | ${escapeTable(location)} | ${job.status} | ${verification} | ${postApplyVerification} |`;
 	});
+	const feedbackRows = status.feedback.findings
+		.filter(item => item.recommendation !== 'none')
+		.map(item => `| ${escapeTable(item.findingId)} | ${item.attempts} | ${item.latestStatus} | ${item.failureStage ?? '—'} | ${item.recommendation} |`);
 	return [
 		'## CI Remediation',
 		'',
@@ -85,11 +85,25 @@ export function formatCiRemediationSummary(status: CiRemediationStatus): string 
 		`**Jobs:** ${status.totalJobs} total | ${status.applied} applied | ${status.approvalRequired} awaiting approval | ${status.unsuccessful} unsuccessful`,
 		`**Verification:** ${status.verificationPassed} passed | ${status.verificationFailed} failed`,
 		`**Post-apply verification:** ${status.postApplyVerificationPassed} passed | ${status.postApplyVerificationFailed} failed`,
+		`**Feedback:** ${status.feedback.totalFindings} findings | ${status.feedback.retryRecommended} retry with approval | ${status.feedback.manualReview} manual review`,
+		`**Recovery:** ${status.feedback.recoveredFindings}/${status.feedback.failedFindings} previously failed findings applied later (${formatPercentage(status.feedback.recoveryRate)})`,
 		'',
 		'| Job | Finding | Status | Verification | Post-apply |',
 		'|---|---|---|---|---|',
 		...(rows.length > 0 ? rows : ['| — | — | — | — | — |']),
+		...(feedbackRows.length > 0 ? [
+			'',
+			'### Feedback learning',
+			'',
+			'| Finding | Attempts | Latest status | Failure stage | Recommendation |',
+			'|---|---:|---|---|---|',
+			...feedbackRows,
+		] : []),
 	].join('\n');
+}
+
+function formatPercentage(value: number): string {
+	return `${Math.round(value * 100)}%`;
 }
 
 function escapeTable(value: string): string {

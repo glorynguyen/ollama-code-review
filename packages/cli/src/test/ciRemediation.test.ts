@@ -63,6 +63,24 @@ function statusPayload(status: CliScenarioStatus): Record<string, unknown> {
     postApplyVerificationFailed: status === 'failed' ? 1 : 0,
     unsuccessful,
     pending,
+    feedback: {
+      findings: [{
+        findingId: 'ci-test',
+        jobIds: ['job-1'],
+        attempts: 1,
+        latestJobId: 'job-1',
+        latestStatus: jobStatus,
+        ...(status === 'failed' ? { failureStage: 'post_apply_verification' } : {}),
+        recommendation: status === 'failed' ? 'manual_review' : 'none',
+        recovered: false,
+      }],
+      totalFindings: 1,
+      retryRecommended: 0,
+      manualReview: status === 'failed' ? 1 : 0,
+      failedFindings: status === 'failed' ? 1 : 0,
+      recoveredFindings: 0,
+      recoveryRate: 0,
+    },
     jobs: [{
       id: 'job-1',
       finding: { id: 'ci-test', message: 'SQL injection', file: 'src/db.ts', line: 2 },
@@ -186,6 +204,11 @@ test('CLI adapter reports post-apply verification failure with exit code 1', asy
       postApplyVerificationPassed: number;
       postApplyVerificationFailed: number;
       unsuccessful: number;
+      feedback: {
+        manualReview: number;
+        retryRecommended: number;
+        recoveryRate: number;
+      };
       summary: string;
     };
   };
@@ -193,5 +216,8 @@ test('CLI adapter reports post-apply verification failure with exit code 1', asy
   assert.strictEqual(output.status.postApplyVerificationPassed, 0);
   assert.strictEqual(output.status.postApplyVerificationFailed, 1);
   assert.strictEqual(output.status.unsuccessful, 1);
+  assert.strictEqual(output.status.feedback.manualReview, 1);
+  assert.strictEqual(output.status.feedback.retryRecommended, 0);
+  assert.strictEqual(output.status.feedback.recoveryRate, 0);
   assert.match(output.status.summary, /Post-apply verification:\*\* 0 passed \| 1 failed/);
 });

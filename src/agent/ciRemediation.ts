@@ -54,5 +54,15 @@ export function getCiRemediationStatus(manager: AgentJobManager, jobIds: readonl
 	if (jobs.some(job => !job.finding.id.startsWith('ci-'))) {
 		throw new Error('jobIds must reference CI remediation jobs.');
 	}
-	return buildCiRemediationStatus(jobs);
+	const findingIds = new Set(jobs.map(job => job.finding.id));
+	const history = typeof manager.listJobs === 'function'
+		? manager.listJobs().filter(job => job.finding.id.startsWith('ci-') && findingIds.has(job.finding.id))
+		: jobs;
+	const historyIds = new Set(history.map(job => job.id));
+	for (const job of jobs) {
+		if (!historyIds.has(job.id)) {
+			history.push(job);
+		}
+	}
+	return buildCiRemediationStatus(jobs, history);
 }

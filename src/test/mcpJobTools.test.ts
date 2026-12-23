@@ -147,6 +147,8 @@ suite('MCP Agent Job Tools Test Suite', () => {
 		const statusResult = await tools.get('get_ci_remediation_status')!({ job_ids: [job.id] });
 		const status = JSON.parse(statusResult.content[0].text);
 		assert.strictEqual(status.state, 'applied');
+		assert.strictEqual(status.feedback.totalFindings, 1);
+		assert.strictEqual(status.feedback.retryRecommended, 0);
 		assert.match(status.summary, /## CI Remediation/);
 	});
 
