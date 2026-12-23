@@ -18,7 +18,7 @@ Webview behavior stays in `src/setupGuide.ts`, `src/release/releaseWebviewPanel.
 
 `src/core/observability.ts` computes agent-job lifecycle metrics and weighted evaluation metrics from benchmark summaries. `src/analytics/observabilityHtml.ts` renders the transport-independent HTML dashboard. The HTTP adapter exposes authenticated `GET /api/agent/observability` JSON and `GET /api/agent/observability/dashboard` HTML routes; MCP exposes the read-only `get_agent_observability` tool. Evaluation runs are supplied by the host through `getEvaluationRuns`; when `agentPersistence.enabled` is true, the VS Code composition root supplies runs loaded from `AgentFileStore`.
 
-CLI benchmark history and schedule planning live in `packages/cli/src/benchmarkHistory.ts` and `packages/cli/src/benchmarkSchedule.ts`. `benchmark:schedule` is a dry-run planner only; `ci-templates/github-actions-benchmark.yml` is disabled by default and must not be enabled without explicit approval for provider costs.
+CLI benchmark history and schedule planning live in `packages/cli/src/benchmarkHistory.ts` and `packages/cli/src/benchmarkSchedule.ts`. `benchmark:schedule` is a dry-run planner only; `ci-templates/github-actions-benchmark.yml` is disabled by default and must not be enabled without explicit approval for provider costs. `packages/cli/src/ciRemediation.ts` and `ciRemediationCli.ts` provide the `ollama-review-ci-remediate` client: it reads SARIF files, requires `OCR_MCP_TOKEN`, permits only literal HTTP endpoints on `127.0.0.1`, creates jobs, polls status, and prints summaries without approving, pushing, deploying, or posting comments.
 
 ## Build, Test, and Development Commands
 

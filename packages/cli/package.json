@@ -10,7 +10,8 @@
     "directory": "packages/cli"
   },
   "bin": {
-    "ollama-review": "./dist/packages/cli/src/index.js"
+    "ollama-review": "./dist/packages/cli/src/index.js",
+    "ollama-review-ci-remediate": "./dist/packages/cli/src/ciRemediationCli.js"
   },
   "main": "./dist/packages/cli/src/index.js",
   "files": [
@@ -21,6 +22,7 @@
     "build": "tsc -p tsconfig.json",
     "benchmark:live": "npm run build && node dist/packages/cli/src/benchmarkCli.js",
     "benchmark:schedule": "npm run build && node dist/packages/cli/src/benchmarkScheduleCli.js",
+    "ci:remediate": "npm run build && node dist/packages/cli/src/ciRemediationCli.js",
     "dev": "ts-node src/index.ts",
     "test": "npm run build && node --test dist/packages/cli/src/test/*.test.js",
     "prepublishOnly": "npm run build"
