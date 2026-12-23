@@ -92,6 +92,12 @@ If you prefer to use your own LLM chat interface (e.g., ChatGPT, Claude.ai, or G
 
 Additionally, the extension includes a built-in **MCP (Model Context Protocol) server**. When enabled (`ollama-code-review.mcp.enabled`), it allows external MCP-compatible tools (like Claude Code) to directly access your local workspace context (diffs, files, branches) without manual copying.
 
+### Agent Review Handoff for VS Code and MCP
+
+After running a review, use **Ollama Code Review: Export Agent Review Handoff** from the Command Palette or the **Agent Handoff** button in the review panel to copy schema `1.0` JSON for a coding agent. The payload includes stable finding IDs, validated file/line anchors, diff evidence, suggested patches, and suggested verification commands.
+
+MCP clients can call the read-only `get_agent_review_handoff` tool with `review_text`, an optional `diff`, `repository_path`, and optional `verification_commands`. If `diff` is omitted, the tool uses the staged diff. The tool does not call an AI provider or execute verification commands; it only normalizes the review and returns handoff JSON.
+
 ---
 
 ## Usage

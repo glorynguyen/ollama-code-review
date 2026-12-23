@@ -2917,12 +2917,30 @@ ${diff.slice(0, 12000)}
 		}
 	);
 
+	const exportAgentHandoffCommand = vscode.commands.registerCommand(
+		'ollama-code-review.exportAgentHandoff',
+		async () => {
+			const panel = OllamaReviewPanel.currentPanel;
+			if (!panel) {
+				vscode.window.showWarningMessage('Run a review before exporting an agent handoff.');
+				return;
+			}
+			try {
+				await vscode.env.clipboard.writeText(JSON.stringify(panel.getAgentHandoff(), null, 2));
+				vscode.window.showInformationMessage('Agent handoff JSON copied to clipboard!');
+			} catch (error) {
+				handleError(error, 'Failed to export agent handoff.');
+			}
+		}
+	);
+
 	context.subscriptions.push(
 		reviewStagedChangesCommand,
 		scanSecretsCommand,
 		reviewCommitRangeCommand,
 		reviewChangesBetweenTwoBranchesCommand,
 		copyBranchDiffForLLMCommand,
+		exportAgentHandoffCommand,
 		generateCommitMessageCommand,
 		suggestRefactoringCommand,
 		reviewCommitCommand,

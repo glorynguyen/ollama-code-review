@@ -3,6 +3,7 @@ import { registerReviewTools } from './reviewTools';
 import { registerContextTools } from './contextTools';
 import { registerCommitTools } from './commitTools';
 import { registerUtilityTools } from './scoreTools';
+import { registerHandoffTools } from './handoffTools';
 import { registerBrowserTools } from './browserTools';
 import { registerImpactTools } from './impactTools';
 import { registerFileTools } from './fileTools';
@@ -19,6 +20,7 @@ export function registerAllTools(server: McpServer): void {
 	registerContextTools(server);      // get_review_context, get_review_prompt, *_review_bundle tools
 	registerCommitTools(server, { allowSetCommitMessage: allowWriteTools });       // get_commit_prompt, get_commit_prompt_bundle
 	registerUtilityTools(server);      // score_review, parse_findings, list_profiles, get_config
+	registerHandoffTools(server);
 	registerBrowserTools(server);      // get_workspace_repos
 	registerImpactTools(server);       // get_impacted_files (Phase 3: Impact Graph Agent)
 	if (allowWriteTools) {

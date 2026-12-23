@@ -7,9 +7,11 @@ import { ChatSidebarProvider } from './chat/sidebarProvider';
 import { toModelLimitChatMessage } from './chat/modelErrorUtils';
 import { getCredential } from './credentials';
 import {
+  normalizeReviewResult,
   renderValidatedReviewMarkdown,
   type ValidatedStructuredReviewResult,
 } from './reviewFindings';
+import { createVsCodeAgentHandoff, type AgentHandoff } from './agentHandoff';
 
 const CLAUDE_API_ENDPOINT = 'https://api.anthropic.com/v1/messages';
 const MINIMAX_API_ENDPOINT = 'https://api.minimax.io/v1/text/chatcompletion_v2';
@@ -204,6 +206,17 @@ export class OllamaReviewPanel {
 
   public getReviewPrompt(): string | null {
     return this._reviewPrompt;
+  }
+
+  public getAgentHandoff(): AgentHandoff {
+    const review = this._structuredReview ?? normalizeReviewResult(this._reviewContent, this._originalDiff);
+    return createVsCodeAgentHandoff(review, this._originalDiff, this._context, {
+      metadata: {
+        provider: this._metrics?.provider,
+        model: this._metrics?.model,
+        profile: this._metrics?.activeProfile,
+      },
+    });
   }
 
   private _removeStructuredFinding(findingId: string, score?: number): void {
@@ -466,6 +479,10 @@ export class OllamaReviewPanel {
         await vscode.env.clipboard.writeText(this._formatAsPrDescription(content));
         vscode.window.showInformationMessage('PR description copied to clipboard!');
         break;
+      case 'handoff':
+        await vscode.env.clipboard.writeText(JSON.stringify(this.getAgentHandoff(), null, 2));
+        vscode.window.showInformationMessage('Agent handoff JSON copied to clipboard!');
+        break;
       case 'gist':
         await this._createGist(content);
         break;
@@ -681,6 +698,7 @@ export class OllamaReviewPanel {
         <button class="export-btn" onclick="exportReview('clipboard')" title="Copy review to clipboard">📋 Copy</button>
         <button class="export-btn" onclick="copyDiff()" title="Copy original git diff to clipboard">📄 Copy Diff</button>
         <button class="export-btn" onclick="copyReviewPrompt()" title="Copy the exact review prompt, including diff and active skills">🧠 Copy Prompt</button>
+        <button class="export-btn" onclick="exportReview('handoff')" title="Copy structured handoff JSON for a coding agent">🤖 Agent Handoff</button>
         <button class="export-btn" onclick="exportReview('markdown')" title="Save as Markdown file">💾 Markdown</button>
         <button class="export-btn" onclick="exportReview('prDescription')" title="Copy as PR description">📄 PR Desc</button>
         <button class="export-btn" onclick="exportReview('gist')" title="Create GitHub Gist">🔗 Gist</button>

@@ -95,6 +95,12 @@
         "icon": "$(clippy)"
       },
       {
+        "command": "ollama-code-review.exportAgentHandoff",
+        "title": "Export Agent Review Handoff",
+        "category": "Ollama Code Review",
+        "icon": "$(hubot)"
+      },
+      {
         "command": "ollama-code-review.generateCommitMessage",
         "title": "Generate Commit Message",
         "category": "Ollama Code Review",
