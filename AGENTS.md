@@ -8,7 +8,9 @@ Provider code is split by responsibility: `src/commands/providerClients.ts` is t
 
 Webview behavior stays in `src/setupGuide.ts`, `src/release/releaseWebviewPanel.ts`, `src/chat/sidebarProvider.ts`, and `src/reviewProvider.ts`; their large HTML templates live in `src/setupGuideHtml.ts`, `src/release/releaseWebviewHtml.ts`, `src/chat/sidebarHtml.ts`, and `src/reviewPanelHtml.ts`.
 
-`src/core/` contains VS Code-independent review domain logic for finding identity, verification command resolution, and Agent Handoff. `src/agentHandoff.ts` and `packages/cli/src/handoff.ts` are runtime adapters that consume the shared core.
+`src/core/` contains VS Code-independent review domain logic for finding identity, verification command resolution, Agent Handoff, and verified agent loops. `src/agentHandoff.ts` and `packages/cli/src/handoff.ts` are runtime adapters that consume the shared core.
+
+`src/core/agentLoop.ts` requires verification and approval before an apply callback. `src/agent/verifiedFixLoop.ts` adapts the existing verification runner to a caller-provided `candidateWorkspaceRoot`; it does not apply changes itself.
 
 ## Build, Test, and Development Commands
 

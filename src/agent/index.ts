@@ -4,6 +4,8 @@
 
 export { runAgentReview, getAgentModeConfig, DEFAULT_AGENT_CONFIG } from './orchestrator';
 export { isAICallerFn } from './types';
+export { createVerifiedFixLoopVerification } from './verifiedFixLoop';
+export type { VerifiedFixLoopContext, VerifiedFixLoopVerificationOptions } from './verifiedFixLoop';
 export type {
 	AgentModeConfig,
 	AgentContext,

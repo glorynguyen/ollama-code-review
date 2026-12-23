@@ -29,8 +29,9 @@ The ADRs below preserve their original decision context. The current implementat
 - `src/commands/providerClients.ts` is the public provider API compatibility barrel and contains `checkActiveModels()`.
 - `src/commands/providerMetrics.ts`, `providerModelUtils.ts`, `cloudProviderClients.ts`, `chatClients.ts`, and `streamingClients.ts` contain the provider implementations by responsibility.
 - `src/providers/` contains the `ModelProvider` registry and provider classes.
-- `src/core/` contains VS Code-independent review domain logic for finding identity, verification command resolution, and Agent Handoff.
+- `src/core/` contains VS Code-independent review domain logic for finding identity, verification command resolution, Agent Handoff, and verified agent loops.
 - `src/agentHandoff.ts` and `packages/cli/src/handoff.ts` are runtime adapters that consume the shared core.
+- `src/core/agentLoop.ts` orchestrates generate, verify, approval, and apply callbacks; `src/agent/verifiedFixLoop.ts` adapts verification to a caller-provided candidate workspace without applying changes itself.
 - Webview behavior remains in `src/setupGuide.ts`, `src/release/releaseWebviewPanel.ts`, `src/chat/sidebarProvider.ts`, and `src/reviewProvider.ts`.
 - Their HTML templates are separated into `src/setupGuideHtml.ts`, `src/release/releaseWebviewHtml.ts`, `src/chat/sidebarHtml.ts`, and `src/reviewPanelHtml.ts`.
 
