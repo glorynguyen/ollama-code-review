@@ -1,0 +1,993 @@
+export function getChatSidebarHtml(data: Record<string, unknown>): string {
+	return `<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${data.value0} https: data: vscode-resource:; style-src ${data.value1} 'unsafe-inline'; script-src 'nonce-${data.value2}' https://cdn.jsdelivr.net;" />
+	<title>AI Review Chat</title>
+	<style>
+		:root {
+			color-scheme: light dark;
+			--apple-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', sans-serif;
+			--apple-bg: color-mix(in srgb, var(--vscode-editor-background) 96%, #0b0b0c);
+			--apple-surface: color-mix(in srgb, var(--vscode-editor-background) 88%, #1b1b1f);
+			--apple-surface-strong: color-mix(in srgb, var(--vscode-editor-background) 78%, #242428);
+			--apple-border: color-mix(in srgb, var(--vscode-panel-border) 62%, #3a3a40);
+			--apple-text: color-mix(in srgb, var(--vscode-foreground) 96%, #f5f5f7);
+			--apple-muted: color-mix(in srgb, var(--vscode-descriptionForeground) 88%, #c7c7cc);
+			--apple-accent: #0a84ff;
+			--apple-accent-strong: #0071e3;
+			--apple-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+		}
+		body {
+			margin: 0;
+			padding: 10px;
+			font-family: var(--apple-font);
+			color: var(--apple-text);
+			height: 100vh;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			box-sizing: border-box;
+			background:
+				radial-gradient(120% 70% at -10% -20%, rgba(10, 132, 255, 0.14) 0%, rgba(10, 132, 255, 0) 55%),
+				radial-gradient(100% 60% at 120% 120%, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 60%),
+				var(--apple-bg);
+		}
+		.header {
+			display: flex;
+			gap: 10px;
+			align-items: center;
+			padding: 8px;
+			border-radius: 14px;
+			background: linear-gradient(180deg, color-mix(in srgb, var(--apple-surface-strong) 92%, #111114), var(--apple-surface));
+			border: 1px solid var(--apple-border);
+			box-shadow: var(--apple-shadow);
+			backdrop-filter: blur(16px) saturate(140%);
+		}
+		.header img {
+			width: 18px;
+			height: 18px;
+			padding: 7px;
+			border-radius: 11px;
+			background: color-mix(in srgb, var(--apple-surface) 65%, #ffffff);
+			border: 1px solid var(--apple-border);
+		}
+		select, button, textarea {
+			font-family: inherit;
+			font-size: 12px;
+		}
+		#model {
+			flex: 1;
+			padding: 9px 12px;
+			border-radius: 11px;
+			border: 1px solid var(--apple-border);
+			background: color-mix(in srgb, var(--apple-surface) 82%, #ffffff);
+			color: var(--apple-text);
+			transition: border-color 120ms ease, box-shadow 120ms ease;
+		}
+		.controls {
+			display: flex;
+			gap: 8px;
+		}
+		#history {
+			flex: 1;
+			overflow-y: auto;
+			border: 1px solid var(--apple-border);
+			border-radius: 16px;
+			padding: 12px;
+			background: linear-gradient(180deg, color-mix(in srgb, var(--apple-surface) 92%, #121216), color-mix(in srgb, var(--apple-surface) 80%, #16161b));
+			box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), var(--apple-shadow);
+			backdrop-filter: blur(14px) saturate(130%);
+		}
+		.message {
+			margin-bottom: 11px;
+			padding: 11px 12px;
+			border-radius: 13px;
+			line-height: 1.5;
+			border: 1px solid transparent;
+			animation: riseIn 180ms ease;
+		}
+		@keyframes riseIn {
+			from {
+				opacity: 0;
+				transform: translateY(6px);
+			}
+			to {
+				opacity: 1;
+				transform: translateY(0);
+			}
+		}
+		.message.user {
+			background: linear-gradient(180deg, color-mix(in srgb, var(--apple-accent) 90%, #44a1ff), var(--apple-accent-strong));
+			color: #ffffff;
+			border-color: color-mix(in srgb, var(--apple-accent-strong) 80%, #ffffff);
+			box-shadow: 0 8px 18px rgba(10, 132, 255, 0.34);
+		}
+		.message.assistant {
+			background: color-mix(in srgb, var(--apple-surface) 88%, #101015);
+			border-color: var(--apple-border);
+			box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+		}
+		.message.system {
+			background: color-mix(in srgb, var(--apple-surface) 78%, #2b2414);
+			border-color: color-mix(in srgb, var(--apple-border) 60%, #ffbf47);
+			box-shadow: inset 0 0 0 1px rgba(255, 191, 71, 0.16);
+		}
+		.message .meta {
+			font-size: 11px;
+			opacity: 0.95;
+			margin-bottom: 6px;
+			font-weight: 600;
+			letter-spacing: 0.01em;
+			color: var(--apple-muted);
+		}
+		.input {
+			display: grid;
+			grid-template-columns: 1fr auto;
+			gap: 10px;
+			align-items: stretch;
+			padding: 8px;
+			border-radius: 14px;
+			border: 1px solid var(--apple-border);
+			background: linear-gradient(180deg, color-mix(in srgb, var(--apple-surface-strong) 92%, #121216), var(--apple-surface));
+			box-shadow: var(--apple-shadow);
+			backdrop-filter: blur(16px) saturate(140%);
+		}
+		#input {
+			resize: none;
+			height: 56px;
+			padding: 10px 12px;
+			width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			border-radius: 11px;
+			border: 1px solid var(--apple-border);
+			background: color-mix(in srgb, var(--apple-surface) 90%, #0f0f13);
+			color: var(--apple-text);
+			transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+		}
+		.command-suggestions {
+			position: relative;
+			width: 100%;
+			min-width: 0;
+		}
+		#commandList, #mentionList {
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: 100%;
+			margin-bottom: 8px;
+			max-height: 150px;
+			overflow-y: auto;
+			border: 1px solid var(--apple-border);
+			border-radius: 11px;
+			background: color-mix(in srgb, var(--apple-surface-strong) 90%, #121216);
+			display: none;
+			z-index: 5;
+			box-shadow: var(--apple-shadow);
+		}
+		.command-item {
+			padding: 8px 10px;
+			font-size: 12px;
+			cursor: pointer;
+			display: flex;
+			gap: 6px;
+			align-items: baseline;
+		}
+		.command-item:hover,
+		.command-item.active {
+			background: color-mix(in srgb, var(--apple-accent) 20%, transparent);
+		}
+		.mention-trigger {
+			font-weight: 600;
+			color: var(--vscode-symbolIcon-colorForeground, var(--vscode-charts-blue));
+			white-space: nowrap;
+		}
+		.mention-desc {
+			opacity: 0.75;
+			font-size: 11px;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		button {
+			padding: 9px 14px;
+			border: 1px solid color-mix(in srgb, var(--apple-accent-strong) 84%, #ffffff);
+			background: linear-gradient(180deg, color-mix(in srgb, var(--apple-accent) 88%, #45a5ff), var(--apple-accent-strong));
+			color: #ffffff;
+			border-radius: 11px;
+			cursor: pointer;
+			font-weight: 600;
+			letter-spacing: 0.01em;
+			transition: transform 120ms ease, box-shadow 120ms ease, filter 120ms ease;
+			box-shadow: 0 9px 18px rgba(10, 132, 255, 0.33);
+		}
+		#send {
+			min-width: 96px;
+		}
+		button.secondary {
+			background: color-mix(in srgb, var(--apple-surface) 86%, #111115);
+			color: var(--apple-text);
+			border-color: var(--apple-border);
+			box-shadow: 0 7px 14px rgba(0, 0, 0, 0.18);
+		}
+		button:hover {
+			transform: translateY(-1px);
+			filter: brightness(1.04);
+		}
+		button:active {
+			transform: translateY(0);
+			filter: brightness(0.98);
+		}
+		button:disabled {
+			opacity: 0.6;
+			cursor: default;
+			transform: none;
+			box-shadow: none;
+		}
+		select:focus,
+		textarea:focus,
+		button:focus-visible {
+			outline: none;
+			border-color: color-mix(in srgb, var(--apple-accent) 82%, #ffffff);
+			box-shadow: 0 0 0 3px color-mix(in srgb, var(--apple-accent) 30%, transparent);
+		}
+		.status {
+			min-height: 16px;
+			font-size: 11px;
+			opacity: 0.9;
+			color: var(--apple-muted);
+			padding: 0 4px;
+		}
+		.tool-call {
+			margin-top: 8px;
+			padding: 8px;
+			border-radius: 8px;
+			background: color-mix(in srgb, var(--apple-surface) 95%, #ffffff);
+			border: 1px solid var(--apple-border);
+			font-size: 12px;
+		}
+		.tool-call.pending {
+			border-style: dashed;
+			animation: pulse 2s infinite;
+		}
+		/* Code block actions */
+		.code-block-wrapper {
+			position: relative;
+			margin: 10px 0;
+			border-radius: 8px;
+			overflow: hidden;
+			background: var(--apple-surface-strong);
+			border: 1px solid var(--apple-border);
+		}
+		.code-block-header {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			padding: 4px 8px;
+			background: color-mix(in srgb, var(--apple-surface) 95%, #ffffff);
+			border-bottom: 1px solid var(--apple-border);
+			font-size: 11px;
+			color: var(--apple-muted);
+		}
+		.code-block-actions {
+			display: flex;
+			gap: 6px;
+		}
+		.code-block-actions button {
+			padding: 2px 6px;
+			font-size: 10px;
+			font-weight: 500;
+			border-radius: 4px;
+			background: color-mix(in srgb, var(--apple-surface) 80%, #ffffff);
+			color: var(--apple-text);
+			border: 1px solid var(--apple-border);
+			box-shadow: none;
+			min-width: 0;
+		}
+		.code-block-actions button:hover {
+			background: var(--apple-accent);
+			color: #fff;
+			border-color: var(--apple-accent-strong);
+			transform: none;
+		}
+		.code-block-wrapper pre {
+			margin: 0 !important;
+			padding: 12px;
+			overflow-x: auto;
+		}
+		@keyframes pulse {
+			0% { opacity: 0.7; }
+			50% { opacity: 1; }
+			100% { opacity: 0.7; }
+		}
+		@media (max-width: 520px) {
+			body {
+				padding: 8px;
+				gap: 8px;
+			}
+			.header,
+			.input {
+				padding: 7px;
+				border-radius: 12px;
+			}
+			.controls {
+				gap: 6px;
+			}
+			button {
+				padding: 8px 11px;
+			}
+			#input {
+				height: 52px;
+			}
+		}
+	</style>
+</head>
+<body>
+	<div class="header">
+		<img src="${data.value3}" alt="AI" />
+		<select id="model"></select>
+	</div>
+	<div class="controls">
+		<button id="newChat" class="secondary" type="button">New Chat</button>
+		<button id="clear" class="secondary" type="button">Clear</button>
+	</div>
+	<div id="history"></div>
+	<div class="input">
+		<div class="command-suggestions">
+			<div id="commandList"></div>
+			<div id="mentionList"></div>
+			<textarea id="input" placeholder="Ask a question... Type @ for context or /help for commands"></textarea>
+		</div>
+		<button id="send" type="button">Send</button>
+	</div>
+	<div id="status" class="status"></div>
+
+	<script nonce="${data.value4}" src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+	<script nonce="${data.value5}" src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+	<script nonce="${data.value6}">
+		const vscode = acquireVsCodeApi();
+		const historyEl = document.getElementById('history');
+		const inputEl = document.getElementById('input');
+		const sendBtn = document.getElementById('send');
+		const modelEl = document.getElementById('model');
+		const statusEl = document.getElementById('status');
+		const newChatBtn = document.getElementById('newChat');
+		const clearBtn = document.getElementById('clear');
+		const commandListEl = document.getElementById('commandList');
+		const mentionListEl = document.getElementById('mentionList');
+		const supportedCommands = ${data.value7};
+		const mentionDefs = ${data.value8};
+
+		let messages = [];
+		let renderedMessages = []; // Cache for parsed HTML
+		let isStreaming = false;
+		let streamingIndex = -1;
+		let streamRenderTimer = null;
+		let pendingToolCalls = new Map();
+		let completedToolCalls = new Map();
+
+		// / command state
+		let filteredCommands = [];
+		let activeCommandIndex = 0;
+
+		// @ mention state
+		let filteredMentions = [];
+		let activeMentionIndex = 0;
+
+		function escapeHtml(value) {
+			return value
+				.replace(/&/g, '&amp;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;')
+				.replace(/"/g, '&quot;')
+				.replace(/'/g, '&#039;');
+		}
+
+		function roleLabel(role) {
+			if (role === 'assistant') return 'AI';
+			if (role === 'system') return 'Context';
+			return 'You';
+		}
+
+		function setStreaming(value) {
+			isStreaming = value;
+			sendBtn.disabled = value;
+			inputEl.disabled = value;
+			statusEl.textContent = value ? 'Streaming response...' : '';
+		}
+
+		function scheduleStreamRender() {
+			if (streamRenderTimer) {
+				clearTimeout(streamRenderTimer);
+			}
+			streamRenderTimer = setTimeout(() => {
+				updateStreamingMessage();
+				streamRenderTimer = null;
+			}, 60);
+		}
+
+		// Configure marked with a custom renderer for code blocks
+		if (typeof marked !== 'undefined') {
+			const renderer = new marked.Renderer();
+
+			renderer.code = function(code, language, escaped) {
+				const codeStr = typeof code === 'object' ? code.text : code;
+				const lang = language || '';
+
+				// Modern Base64 encoding for UTF-8 - more efficient for large strings
+				const bytes = new TextEncoder().encode(codeStr);
+				let binString = "";
+				for (let i = 0; i < bytes.length; i++) {
+					binString += String.fromCharCode(bytes[i]);
+				}
+				const encodedCode = btoa(binString);
+
+				return [
+					'<div class="code-block-wrapper">',
+						'<div class="code-block-header">',
+							'<span>' + escapeHtml(lang) + '</span>',
+							'<div class="code-block-actions">',
+								'<button class="action-btn copy-btn" data-code="' + encodedCode + '">Copy</button>',
+								'<button class="action-btn insert-btn" data-code="' + encodedCode + '" data-lang="' + escapeHtml(lang) + '">Insert</button>',
+								'<button class="action-btn apply-btn" data-code="' + encodedCode + '" data-lang="' + escapeHtml(lang) + '">Apply</button>',
+								'<button class="action-btn create-btn" data-code="' + encodedCode + '" data-lang="' + escapeHtml(lang) + '">Create</button>',
+							'</div>',
+						'</div>',
+						'<pre><code class="language-' + escapeHtml(lang) + '">' + escapeHtml(codeStr) + '</code></pre>',
+					'</div>'
+				].join('');
+			};
+
+			marked.setOptions({ renderer });
+		}
+
+		function renderHistory() {
+			// Ensure cache stays in sync with messages length
+			if (renderedMessages.length > messages.length) {
+				renderedMessages = renderedMessages.slice(0, messages.length);
+			}
+
+			historyEl.innerHTML = '';
+			messages.forEach((message, index) => {
+				const messageEl = renderMessage(message, index);
+				historyEl.appendChild(messageEl);
+			});
+
+			// Container for tool calls that are NOT yet part of a message
+			const pendingContainer = document.createElement('div');
+			pendingContainer.id = 'pending-tool-calls';
+			historyEl.appendChild(pendingContainer);
+			renderPendingToolCalls();
+
+			historyEl.scrollTop = historyEl.scrollHeight;
+		}
+
+		function renderPendingToolCalls() {
+			const container = document.getElementById('pending-tool-calls');
+			if (!container) return;
+
+			container.innerHTML = '';
+			if (pendingToolCalls.size > 0) {
+				for (const [id, tc] of pendingToolCalls.entries()) {
+					if (!messages.some(m => m.tool_calls?.some(t => t.id === id))) {
+						const pendingEl = document.createElement('div');
+						pendingEl.className = 'message system';
+						pendingEl.innerHTML = '<div class="meta">System</div>' +
+							'<div class="tool-call pending">⚙️ Calling ' + tc.function.name + '...</div>';
+						container.appendChild(pendingEl);
+					}
+				}
+			}
+		}
+
+		function getToolStatusHash(message) {
+			if (!message.tool_calls) return '';
+			return message.tool_calls.map(tc => {
+				const isPending = pendingToolCalls.has(tc.id);
+				const result = completedToolCalls.get(tc.id);
+				const hasResult = !!result;
+				// Include a small hash of the result content if it exists
+				const resultHash = result ? JSON.stringify(result).length : 0;
+				return tc.id + ':' + (isPending ? 'p' : (hasResult ? 'r' : 'n')) + ':' + resultHash;
+			}).join('|');
+		}
+
+		function renderMessage(message, index) {
+			const statusHash = getToolStatusHash(message);
+			// Optimization: Cache rendered HTML for messages that haven't changed
+			if (!renderedMessages[index] ||
+				renderedMessages[index].content !== message.content ||
+				renderedMessages[index].role !== message.role ||
+				renderedMessages[index].statusHash !== statusHash
+			) {
+				let html;
+				try {
+					const rawContent = message.content || '';
+					if (typeof marked !== 'undefined') {
+						html = marked.parse(rawContent);
+						if (typeof DOMPurify !== 'undefined') {
+							html = DOMPurify.sanitize(html, {
+								ADD_ATTR: ['data-code', 'data-lang'],
+								ADD_TAGS: ['button']
+							});
+						}
+					} else {
+						html = '<p>' + escapeHtml(rawContent) + '</p>';
+					}
+				} catch (e) {
+					console.error('Markdown parse error:', e);
+					html = '<p>' + escapeHtml(message.content || '') + '</p>';
+				}
+				renderedMessages[index] = {
+					content: message.content,
+					role: message.role,
+					html: html,
+					statusHash: statusHash
+				};
+			}
+
+			const cached = renderedMessages[index];
+			const div = document.createElement('div');
+			div.className = 'message ' + message.role;
+			div.id = 'msg-' + index;
+
+			let toolHtml = '';
+			if (message.tool_calls) {
+				toolHtml = message.tool_calls.map(tc => {
+					const isPending = pendingToolCalls.has(tc.id);
+					const result = completedToolCalls.get(tc.id);
+					const status = isPending ? '⚙️ Calling' : '✅ Called';
+					let resultHtml = '';
+					if (result) {
+						const json = JSON.stringify(result, null, 2);
+						resultHtml = '<details><summary>Result</summary><pre>' + escapeHtml(json) + '</pre></details>';
+						// Sanitize the result HTML just in case
+						if (typeof DOMPurify !== 'undefined') {
+							resultHtml = DOMPurify.sanitize(resultHtml);
+						}
+					}
+					return '<div class="tool-call ' + (isPending ? 'pending' : '') + '">' +
+						'<b>' + status + ' ' + tc.function.name + '</b>' +
+						resultHtml +
+					'</div>';
+				}).join('');
+			}
+
+			div.innerHTML = '<div class="meta">' + roleLabel(message.role) + '</div>' +
+				'<div class="content">' + cached.html + '</div>' +
+				toolHtml;
+
+			return div;
+		}
+
+		function updateStreamingMessage() {
+			if (streamingIndex < 0 || !messages[streamingIndex]) return;
+
+			const message = messages[streamingIndex];
+			const messageEl = document.getElementById('msg-' + streamingIndex);
+
+			if (messageEl) {
+				const newContentEl = renderMessage(message, streamingIndex);
+				messageEl.innerHTML = newContentEl.innerHTML;
+			} else {
+				// Fallback to full render if element not found
+				renderHistory();
+			}
+			historyEl.scrollTop = historyEl.scrollHeight;
+		}
+
+		// Event delegation for code block actions
+		historyEl.addEventListener('click', (e) => {
+			try {
+				const target = e.target;
+				if (!target || !(target instanceof HTMLElement) || !target.classList.contains('action-btn')) {
+					return;
+				}
+
+				const encodedCode = target.getAttribute('data-code');
+				if (!encodedCode) return;
+
+				// Modern Base64 decoding for UTF-8
+				let code;
+				try {
+					const binString = atob(encodedCode);
+					const bytes = Uint8Array.from(binString, (m) => m.charCodeAt(0));
+					code = new TextDecoder().decode(bytes);
+				} catch (err) {
+					console.error('Failed to decode code block:', err);
+					statusEl.textContent = 'Failed to decode code block.';
+					setTimeout(() => { statusEl.textContent = ''; }, 3000);
+					return;
+				}
+
+				// Validation to ensure we're dealing with string data
+				if (typeof code !== 'string') {
+					return;
+				}
+
+				const lang = target.getAttribute('data-lang');
+
+				if (target.classList.contains('copy-btn')) {
+					vscode.postMessage({ type: 'copyCode', code });
+					const originalText = target.textContent;
+					target.textContent = 'Copied!';
+					setTimeout(() => { target.textContent = originalText; }, 2000);
+				} else if (target.classList.contains('insert-btn')) {
+					vscode.postMessage({ type: 'insertCode', code, languageId: lang });
+				} else if (target.classList.contains('apply-btn')) {
+					vscode.postMessage({ type: 'applyCode', code, languageId: lang });
+				} else if (target.classList.contains('create-btn')) {
+					vscode.postMessage({ type: 'createFile', code });
+				}
+			} catch (err) {
+				console.error('Error in code block action handler:', err);
+			}
+		});
+
+		function sendCurrentMessage() {
+			const content = inputEl.value.trim();
+			if (!content || isStreaming) {
+				return;
+			}
+			hideCommandSuggestions();
+			hideMentionSuggestions();
+			vscode.postMessage({ type: 'sendMessage', content });
+			inputEl.value = '';
+		}
+
+		// ── / command suggestions ──────────────────────────────────────────────
+
+		function hideCommandSuggestions() {
+			filteredCommands = [];
+			activeCommandIndex = 0;
+			commandListEl.style.display = 'none';
+			commandListEl.innerHTML = '';
+		}
+
+		function applyCommandSelection() {
+			if (!filteredCommands.length) return;
+			const selected = filteredCommands[activeCommandIndex] || filteredCommands[0];
+			inputEl.value = selected + ' ';
+			hideCommandSuggestions();
+		}
+
+		function renderCommandSuggestions() {
+			const query = inputEl.value.trim();
+			if (!query.startsWith('/')) {
+				hideCommandSuggestions();
+				return;
+			}
+
+			filteredCommands = supportedCommands.filter((command) => command.startsWith(query));
+			if (!filteredCommands.length) {
+				hideCommandSuggestions();
+				return;
+			}
+
+			if (activeCommandIndex >= filteredCommands.length) {
+				activeCommandIndex = 0;
+			}
+
+			commandListEl.innerHTML = filteredCommands.map((command, index) => {
+				const activeClass = index === activeCommandIndex ? ' active' : '';
+				return '<div class="command-item' + activeClass + '" data-command="' + command + '">' + command + '</div>';
+			}).join('');
+			commandListEl.style.display = 'block';
+		}
+
+		// ── @ mention suggestions ──────────────────────────────────────────────
+
+		/**
+		 * Returns the @-mention "token" currently being typed at the cursor,
+		 * or null if no @-mention is active.
+		 * Example: "check @fi" at cursor pos 9 → { query: 'fi', start: 6 }
+		 */
+		function getAtMentionAtCursor() {
+			const pos = inputEl.selectionStart;
+			const textBeforeCursor = inputEl.value.slice(0, pos);
+			const match = textBeforeCursor.match(/@(\\w*)$/);
+			if (!match) return null;
+			return { query: match[1].toLowerCase(), start: pos - match[0].length };
+		}
+
+		function hideMentionSuggestions() {
+			filteredMentions = [];
+			activeMentionIndex = 0;
+			mentionListEl.style.display = 'none';
+			mentionListEl.innerHTML = '';
+		}
+
+		function renderMentionSuggestions() {
+			const atMention = getAtMentionAtCursor();
+			if (!atMention) {
+				hideMentionSuggestions();
+				return;
+			}
+			// Hide / suggestions when @ is active
+			hideCommandSuggestions();
+
+			filteredMentions = mentionDefs.filter((m) =>
+				m.trigger.slice(1).startsWith(atMention.query)
+			);
+			if (!filteredMentions.length) {
+				hideMentionSuggestions();
+				return;
+			}
+			if (activeMentionIndex >= filteredMentions.length) {
+				activeMentionIndex = 0;
+			}
+
+			mentionListEl.innerHTML = filteredMentions.map((m, index) => {
+				const activeClass = index === activeMentionIndex ? ' active' : '';
+				return '<div class="command-item' + activeClass + '" data-trigger="' + m.trigger + '">' +
+					'<span class="mention-trigger">' + escapeHtml(m.trigger) + '</span>' +
+					'<span class="mention-desc">' + escapeHtml(m.description) + '</span>' +
+				'</div>';
+			}).join('');
+			mentionListEl.style.display = 'block';
+		}
+
+		function applyMentionSelection() {
+			if (!filteredMentions.length) return;
+			const selected = filteredMentions[activeMentionIndex] || filteredMentions[0];
+			const atMention = getAtMentionAtCursor();
+			if (!atMention) return;
+
+			const val = inputEl.value;
+			const before = val.slice(0, atMention.start);
+			const after = val.slice(inputEl.selectionStart);
+			hideMentionSuggestions();
+
+			if (selected.trigger === '@file') {
+				// Insert @file placeholder and ask extension to open file picker
+				const inserted = '@file ';
+				inputEl.value = before + inserted + after;
+				const newPos = atMention.start + inserted.length;
+				inputEl.setSelectionRange(newPos, newPos);
+				vscode.postMessage({ type: 'pickFile', insertOffset: atMention.start });
+			} else {
+				// Insert the trigger + space so user can keep typing their message
+				const inserted = selected.trigger + ' ';
+				inputEl.value = before + inserted + after;
+				const newPos = atMention.start + inserted.length;
+				inputEl.setSelectionRange(newPos, newPos);
+				inputEl.focus();
+			}
+		}
+
+		// ── event listeners ────────────────────────────────────────────────────
+
+		sendBtn.addEventListener('click', sendCurrentMessage);
+
+		inputEl.addEventListener('keydown', (event) => {
+			const mentionOpen = mentionListEl.style.display === 'block';
+			const commandOpen = commandListEl.style.display === 'block';
+
+			if (mentionOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+				event.preventDefault();
+				if (event.key === 'ArrowDown') {
+					activeMentionIndex = (activeMentionIndex + 1) % filteredMentions.length;
+				} else {
+					activeMentionIndex = (activeMentionIndex - 1 + filteredMentions.length) % filteredMentions.length;
+				}
+				renderMentionSuggestions();
+				return;
+			}
+			if (mentionOpen && (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey))) {
+				event.preventDefault();
+				applyMentionSelection();
+				return;
+			}
+			if (mentionOpen && event.key === 'Escape') {
+				event.preventDefault();
+				hideMentionSuggestions();
+				return;
+			}
+
+			if (commandOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+				event.preventDefault();
+				if (event.key === 'ArrowDown') {
+					activeCommandIndex = (activeCommandIndex + 1) % filteredCommands.length;
+				} else {
+					activeCommandIndex = (activeCommandIndex - 1 + filteredCommands.length) % filteredCommands.length;
+				}
+				renderCommandSuggestions();
+				return;
+			}
+			if (commandOpen && (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey))) {
+				event.preventDefault();
+				applyCommandSelection();
+				return;
+			}
+
+			if (event.key === 'Enter' && !event.shiftKey) {
+				event.preventDefault();
+				sendCurrentMessage();
+			}
+		});
+
+		inputEl.addEventListener('input', () => {
+			// Only one dropdown at a time: @ takes priority over /
+			const atMention = getAtMentionAtCursor();
+			if (atMention !== null) {
+				hideCommandSuggestions();
+				renderMentionSuggestions();
+			} else {
+				hideMentionSuggestions();
+				renderCommandSuggestions();
+			}
+		});
+
+		inputEl.addEventListener('blur', () => {
+			setTimeout(() => {
+				hideCommandSuggestions();
+				hideMentionSuggestions();
+			}, 100);
+		});
+
+		commandListEl.addEventListener('mousedown', (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) return;
+			const selected = target.closest('[data-command]')?.getAttribute('data-command');
+			if (!selected) return;
+			inputEl.value = selected + ' ';
+			hideCommandSuggestions();
+			inputEl.focus();
+		});
+
+		mentionListEl.addEventListener('mousedown', (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) return;
+			const trigger = target.closest('[data-trigger]')?.getAttribute('data-trigger');
+			if (!trigger) return;
+			// Simulate selecting the mention by setting the filteredMentions and applying
+			const idx = filteredMentions.findIndex(m => m.trigger === trigger);
+			if (idx >= 0) { activeMentionIndex = idx; }
+			applyMentionSelection();
+			inputEl.focus();
+		});
+
+		modelEl.addEventListener('change', () => {
+			vscode.postMessage({ type: 'setModel', modelId: modelEl.value });
+		});
+
+		newChatBtn.addEventListener('click', () => {
+			vscode.postMessage({ type: 'newConversation' });
+		});
+
+		clearBtn.addEventListener('click', () => {
+			vscode.postMessage({ type: 'clearHistory' });
+		});
+
+		// ── extension → webview messages ───────────────────────────────────────
+
+		window.addEventListener('message', (event) => {
+			const message = event.data;
+
+			switch (message.type) {
+				case 'hydrate':
+					messages = message.conversation.messages || [];
+					modelEl.innerHTML = (message.availableModels || []).map((model) => {
+						const selected = model === message.activeModel ? ' selected' : '';
+						return '<option value="' + escapeHtml(model) + '"' + selected + '>' + escapeHtml(model) + '</option>';
+					}).join('');
+					renderHistory();
+					break;
+				case 'messageAdded':
+					messages.push(message.message);
+					const msgIndex = messages.length - 1;
+					const msgEl = renderMessage(message.message, msgIndex);
+					historyEl.insertBefore(msgEl, document.getElementById('pending-tool-calls'));
+					historyEl.scrollTop = historyEl.scrollHeight;
+					break;
+				case 'streamStart':
+					setStreaming(true);
+					if (streamRenderTimer) {
+						clearTimeout(streamRenderTimer);
+						streamRenderTimer = null;
+					}
+					messages.push({ role: 'assistant', content: '', timestamp: Date.now() });
+					streamingIndex = messages.length - 1;
+					const streamEl = renderMessage(messages[streamingIndex], streamingIndex);
+					historyEl.insertBefore(streamEl, document.getElementById('pending-tool-calls'));
+					historyEl.scrollTop = historyEl.scrollHeight;
+					break;
+				case 'streamChunk':
+					if (streamingIndex >= 0 && messages[streamingIndex]) {
+						messages[streamingIndex].content += message.chunk;
+						scheduleStreamRender();
+					}
+					break;
+				case 'streamEnd':
+					setStreaming(false);
+					if (streamingIndex >= 0) {
+						updateStreamingMessage();
+					}
+					streamingIndex = -1;
+					if (!messages.length && message.content) {
+						messages.push({ role: 'assistant', content: message.content, timestamp: Date.now() });
+						renderHistory();
+					}
+					inputEl.focus();
+					break;
+				case 'toolCallStart':
+					pendingToolCalls.set(message.toolCall.id, message.toolCall);
+					renderPendingToolCalls();
+					historyEl.scrollTop = historyEl.scrollHeight;
+					break;
+				case 'toolCallResult':
+					pendingToolCalls.delete(message.toolCallId);
+					completedToolCalls.set(message.toolCallId, message.result);
+
+					// Find which message this tool call belongs to and update it
+					const ownerIndex = messages.findIndex(m => m.tool_calls?.some(tc => tc.id === message.toolCallId));
+					if (ownerIndex >= 0) {
+						const ownerEl = document.getElementById('msg-' + ownerIndex);
+						if (ownerEl) {
+							const updatedEl = renderMessage(messages[ownerIndex], ownerIndex);
+							ownerEl.innerHTML = updatedEl.innerHTML;
+						}
+					}
+					renderPendingToolCalls();
+					break;
+				case 'historyCleared':
+					messages = [];
+					renderedMessages = [];
+					renderHistory();
+					break;
+				case 'modelUpdated':
+					statusEl.textContent = 'Model set to ' + message.modelId;
+					setTimeout(() => {
+						if (!isStreaming) { statusEl.textContent = ''; }
+					}, 1500);
+					break;
+				case 'conversationCreated':
+					messages = message.conversation.messages || [];
+					renderedMessages = [];
+					renderHistory();
+					break;
+				case 'contextInjected':
+					statusEl.textContent = 'Context added to this conversation.';
+					setTimeout(() => {
+						if (!isStreaming) { statusEl.textContent = ''; }
+					}, 2500);
+					break;
+				case 'filePicked': {
+					// Insert the selected file path at the offset where @file was placed
+					const insertOffset = message.insertOffset ?? 0;
+					const prefix = '@file ';
+					const val = inputEl.value;
+					// Find the end of the '@file ' prefix starting at insertOffset
+					const prefixEnd = insertOffset + prefix.length;
+					const before = val.slice(0, prefixEnd);
+					const after = val.slice(prefixEnd);
+					const relativePath = message.relativePath || '';
+					inputEl.value = before + relativePath + ' ' + after;
+					const newCursorPos = prefixEnd + relativePath.length + 1;
+					inputEl.setSelectionRange(newCursorPos, newCursorPos);
+					inputEl.focus();
+					break;
+				}
+				case 'mentionWarning':
+					if (message.mentions && message.mentions.length > 0) {
+						statusEl.textContent = 'Could not resolve: ' + message.mentions.join(', ');
+						setTimeout(() => {
+							if (!isStreaming) { statusEl.textContent = ''; }
+						}, 3000);
+					}
+					break;
+				case 'error':
+					setStreaming(false);
+					statusEl.textContent = message.error || 'An error occurred.';
+					break;
+			}
+		});
+
+		vscode.postMessage({ type: 'ready' });
+	</script>
+</body>
+</html>`;
+}
