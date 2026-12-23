@@ -11,7 +11,7 @@ export type Provider =
   | 'glm'
   | 'minimax';
 
-export type OutputFormat = 'text' | 'json' | 'markdown' | 'sarif' | 'github' | 'gitlab';
+export type OutputFormat = 'text' | 'json' | 'markdown' | 'sarif' | 'github' | 'gitlab' | 'handoff';
 
 export interface CliConfig {
   /** AI provider to use */

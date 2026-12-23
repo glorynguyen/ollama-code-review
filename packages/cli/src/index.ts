@@ -55,8 +55,9 @@ async function main(): Promise<void> {
     .option('--diff-file <path>', 'Read diff from a file instead of git')
     .option('--diff-base <ref>', 'Compute diff: git diff <ref>...HEAD (e.g. origin/main)')
     .option('--fail-on-severity <level>', 'Exit with code 1 if findings at this severity: critical|high|medium|low|none', 'none')
-    .option('--output-format <format>', 'Output format: text|json|markdown|sarif|github|gitlab', 'text')
+    .option('--output-format <format>', 'Output format: text|json|markdown|sarif|github|gitlab|handoff', 'text')
     .option('--output-file <path>', 'Write formatted output to a file instead of stdout')
+    .option('--verify-command <command>', 'Verification command to include in agent handoff output')
     .option('--baseline <path>', 'Baseline file with known findings; used with --fail-on-new')
     .option('--update-baseline <path>', 'Write current findings to a baseline file and exit successfully')
     .option('--fail-on-new', 'Only fail when findings are not present in the baseline')
@@ -176,6 +177,9 @@ async function main(): Promise<void> {
     findings: effectiveFindings,
     config,
     diffSummary,
+    diff,
+    workspaceRoot: process.cwd(),
+    verificationCommands: opts.verifyCommand ? [opts.verifyCommand] : undefined,
   });
 
   if (config.outputFile) {
