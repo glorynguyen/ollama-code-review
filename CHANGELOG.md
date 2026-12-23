@@ -1,3 +1,10 @@
+# [7.17.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.16.0...v7.17.0) (2026-12-23)
+
+
+### Features
+
+* **cli:** add CI remediation adapter ([b6a41f6](https://github.com/glorynguyen/ollama-code-review/commit/b6a41f6e1672f3eeb5b417836f38348db5fe84e4))
+
 # [7.16.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.15.0...v7.16.0) (2026-12-23)
 
 
