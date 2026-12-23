@@ -144,6 +144,10 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(approved.status, 200);
 		const applied = await waitForHttpStatus(server!.port, id, 'applied');
 		assert.strictEqual(applied.body.approved, true);
+		const status = await request(server!.port, 'POST', '/api/agent/ci-remediation/status', { jobIds: [id] });
+		assert.strictEqual(status.status, 200);
+		assert.strictEqual(status.body.state, 'applied');
+		assert.match(status.body.summary, /## CI Remediation/);
 	});
 
 	test('rejects malformed CI remediation input without creating jobs', async () => {

@@ -4,9 +4,11 @@ import { AgentJobError, type AgentJobManager } from '../core/agentJobs';
 import type { AgentLoopFinding } from '../core/agentLoop';
 import {
 	createCiRemediationJobs,
+	getCiRemediationStatus,
 	MAX_CI_REMEDIATION_JOBS,
 } from '../agent/ciRemediation';
 import { CiRemediationInputError } from '../core/ciRemediation';
+import { formatCiRemediationSummary } from '../core/ciRemediationStatus';
 import { buildAgentObservabilitySnapshot, type EvaluationRunProvider } from '../core/observability';
 import { renderObservabilityDashboardHtml } from '../analytics/observabilityHtml';
 
@@ -62,7 +64,8 @@ export function createAgentJobHttpServer(
 			const pathname = new URL(req.url || '/', 'http://127.0.0.1').pathname;
 			const isObservabilityRoute = pathname === '/api/agent/observability' || pathname === '/api/agent/observability/dashboard';
 			const isCiRemediationRoute = pathname === '/api/agent/ci-remediation';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute) {
+			const isCiRemediationStatusRoute = pathname === '/api/agent/ci-remediation/status';
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -84,6 +87,17 @@ export function createAgentJobHttpServer(
 				} else {
 					sendJson(res, 200, snapshot);
 				}
+				return;
+			}
+
+			if (isCiRemediationStatusRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const jobIds = parseCiRemediationStatusRequest(await readJsonBody(req));
+				const status = getCiRemediationStatus(manager, jobIds);
+				sendJson(res, 200, { ...status, summary: formatCiRemediationSummary(status) });
 				return;
 			}
 
@@ -229,6 +243,21 @@ function parseCreateJobRequest(value: unknown): CreateJobRequest {
 		throw new HttpBadRequest('candidateWorkspaceRoot is required.');
 	}
 	return { finding, candidateWorkspaceRoot };
+}
+
+function parseCiRemediationStatusRequest(value: unknown): string[] {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		throw new HttpBadRequest('Request body must be a JSON object.');
+	}
+	const body = value as Record<string, unknown>;
+	const jobIds = body.jobIds ?? body.job_ids;
+	if (!Array.isArray(jobIds) || jobIds.length > MAX_CI_REMEDIATION_JOBS || jobIds.some(id => typeof id !== 'string' || !id.trim())) {
+		throw new HttpBadRequest(`jobIds must be an array of at most ${MAX_CI_REMEDIATION_JOBS} non-empty job IDs.`);
+	}
+	if (new Set(jobIds).size !== jobIds.length) {
+		throw new HttpBadRequest('jobIds must be unique.');
+	}
+	return jobIds as string[];
 }
 
 function parseCreateCiRemediationRequest(value: unknown): CreateCiRemediationRequest {

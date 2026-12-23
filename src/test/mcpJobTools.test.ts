@@ -88,7 +88,7 @@ suite('MCP Agent Job Tools Test Suite', () => {
 	test('registers read-only job tools by default', () => {
 		const { tools, server } = createServer();
 		registerJobTools(server, manager, false);
-		assert.deepStrictEqual([...tools.keys()], ['list_agent_jobs', 'get_agent_job', 'get_agent_observability']);
+		assert.deepStrictEqual([...tools.keys()], ['list_agent_jobs', 'get_agent_job', 'get_agent_observability', 'get_ci_remediation_status']);
 	});
 
 	test('registers lifecycle mutation tools only with write access', () => {
@@ -144,6 +144,10 @@ suite('MCP Agent Job Tools Test Suite', () => {
 		const approved = await tools.get('approve_agent_job')!({ job_id: job.id });
 		assert.strictEqual(approved.isError, undefined);
 		await waitForStatus(manager, job.id, 'applied');
+		const statusResult = await tools.get('get_ci_remediation_status')!({ job_ids: [job.id] });
+		const status = JSON.parse(statusResult.content[0].text);
+		assert.strictEqual(status.state, 'applied');
+		assert.match(status.summary, /## CI Remediation/);
 	});
 
 	test('checks write access again when a handler runs', async () => {

@@ -91,6 +91,7 @@ suite('CI Remediation Test Suite', () => {
 		const { manager, findings } = managerStub();
 		const result = createCiRemediationJobs(manager, sarif, { candidateWorkspaceRoot: '/tmp/candidate' }, { maxJobs: 1 });
 		assert.strictEqual(result.jobs.length, 1);
+		assert.deepStrictEqual(result.jobIds, ['job-1']);
 		assert.strictEqual(findings.length, 1);
 		assert.strictEqual(result.totalFindings, 2);
 		assert.strictEqual(result.omittedFindings, 1);

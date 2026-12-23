@@ -3,9 +3,11 @@ import { z } from 'zod';
 import type { AgentJobManager } from '../../core/agentJobs';
 import {
 	createCiRemediationJobs,
+	getCiRemediationStatus,
 	DEFAULT_CI_REMEDIATION_MAX_JOBS,
 	MAX_CI_REMEDIATION_JOBS,
 } from '../../agent/ciRemediation';
+import { formatCiRemediationSummary } from '../../core/ciRemediationStatus';
 import { buildAgentObservabilitySnapshot, type EvaluationRunProvider } from '../../core/observability';
 import { mcpBridge } from '../context';
 
@@ -85,6 +87,20 @@ export function registerJobTools(
 		async () => runJobTool(manager, async current => {
 			const evaluationRuns = await getEvaluationRuns?.() ?? [];
 			return buildAgentObservabilitySnapshot(current.listJobs(), evaluationRuns);
+		}),
+	);
+
+	server.registerTool(
+		'get_ci_remediation_status',
+		{
+			description: 'Aggregate CI remediation jobs and render a Markdown CI summary. Read-only; no AI calls or command execution.',
+			inputSchema: {
+				job_ids: z.array(z.string().min(1)).max(MAX_CI_REMEDIATION_JOBS),
+			},
+		},
+		async ({ job_ids }) => runJobTool(manager, current => {
+			const status = getCiRemediationStatus(current, job_ids);
+			return { ...status, summary: formatCiRemediationSummary(status) };
 		}),
 	);
 
