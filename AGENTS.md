@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This repository contains a TypeScript VS Code extension for AI-assisted code review. Core extension code lives in `src/`, with modules such as `src/autoReview/`, `src/context/`, and `src/rag/`. The extension entry is `src/extension.ts` and outputs to `dist/`. The headless CLI is in `packages/cli/src/`. The companion Chrome extension is in `chrome-extension/`, with build output in `chrome-extension/dist/`. Static assets are split between `images/` for documentation screenshots, `media/` for webview assets, and `ci-templates/` for pipeline examples. Roadmap and architecture notes live under `docs/`.
+This repository contains a TypeScript VS Code extension for AI-assisted code review. Core extension code lives in `src/`, with modules such as `src/autoReview/`, `src/context/`, and `src/rag/`. The extension entry is `src/extension.ts` and outputs to `dist/`. Command registration is split into focused modules under `src/commands/`; use `CommandContext` for shared extension services and keep `src/commands/index.ts` as the composition root. The headless CLI is in `packages/cli/src/`. The companion Chrome extension is in `chrome-extension/`, with build output in `chrome-extension/dist/`. Static assets are split between `images/` for documentation screenshots, `media/` for webview assets, and `ci-templates/` for pipeline examples. Roadmap and architecture notes live under `docs/`.
 
 ## Build, Test, and Development Commands
 

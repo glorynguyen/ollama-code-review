@@ -1,6 +1,6 @@
 # Test Suite Ownership
 
-The repository uses three test layers. CI runs the root unit, contract, and VS Code integration suites on pull requests. Coverage is collected for unit tests only.
+The repository uses three test layers. CI runs the root unit, contract, and VS Code integration suites on pull requests, plus the CLI package tests. Coverage is collected for unit tests only.
 
 | Test file | Suite | Reason |
 | --- | --- | --- |
@@ -27,3 +27,4 @@ The contract files are listed by `test:contract`. The integration files are list
 - `yarn run test:extension` — bundle and launch the VS Code test host.
 - `yarn test` — compile, lint, and run all three suites.
 - `yarn run coverage` — unit coverage report.
+- `npm test --prefix packages/cli` — CLI build and tests.
