@@ -1,3 +1,10 @@
+# [7.24.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.23.0...v7.24.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** add review feedback optimizer ([6650999](https://github.com/glorynguyen/ollama-code-review/commit/665099975c81f09b637ed44ee04823fb7ddcacbd))
+
 # [7.23.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.22.0...v7.23.0) (2026-12-24)
 
 
