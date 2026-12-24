@@ -80,6 +80,21 @@ Existing test files are appended only after stale-content checks; new test files
 
 If an approved test-file write fails after the source edit, the job reports an error without automatic rollback. Configure focused test commands through the host runtime when ordinary verification commands are broader than the regression test.
 
+## Agentic review feedback optimizer
+
+`optimize_review_feedback` is a read-only MCP planner for turning review feedback into prioritized, evidence-backed recommendations. The authenticated loopback HTTP equivalent is `POST /api/agent/review-feedback` with the same JSON fields and token requirements as other agent routes.
+
+Inputs are aggregate only:
+
+- `lifecycle`: optional `totalFindings`, `dismissedFalsePositives`, `acceptedRisk`, `recurring`, and `resolved` counts.
+- `benchmarks`: up to 20 aggregate signals with `model`, `totalCases`, `totalExpected`, `recall`, `falsePositiveRate`, `anchorAccuracy`, and `averageScore`. Benchmark cases, diffs, findings, and raw errors are not accepted.
+- `ciFeedback`: optional aggregate `failedFindings`, `manualReview`, `retryRecommended`, `recoveredFindings`, and `recoveryRate`.
+- Optional `currentProfile` and `currentModel` context.
+
+Recommendations cover false-positive noise, low recall, weak anchors, recurring findings, repeated CI remediation failures, and model comparison. A model switch is suggested only when another evaluated model has at least a 0.1 average-score advantage without lower recall. Minimums include 3 benchmark cases, 3 expected findings for recall analysis, 3 false-positive dismissals, 3 recurring findings, and 2 CI failures; insufficient evidence returns `none`.
+
+The plan is always read-only. `approval_required` means a human must approve any profile, prompt, skill, or model change; `manual_review` is used when the evidence calls for human inspection rather than configuration tuning. Every recommendation includes aggregate evidence and either `benchmark` or `manual_review` validation. No profile, prompt, skill, model, or other configuration is changed by the planner.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

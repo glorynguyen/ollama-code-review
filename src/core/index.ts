@@ -10,3 +10,4 @@ export * from './ciRemediationFeedback';
 export * from './observability';
 export * from './regressionTriage';
 export * from './testFirstLoop';
+export * from './reviewFeedbackOptimizer';
