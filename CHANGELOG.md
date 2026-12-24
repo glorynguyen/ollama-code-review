@@ -1,3 +1,10 @@
+# [7.22.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.21.0...v7.22.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** add regression triage planner ([1dcafce](https://github.com/glorynguyen/ollama-code-review/commit/1dcafce337c71e5da9fca611e3a9cb72c6f688ed))
+
 # [7.21.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.20.0...v7.21.0) (2026-12-24)
 
 
