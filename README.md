@@ -41,6 +41,7 @@ It leverages the power of local large language models to provide feedback on:
 - **Agentic Regression Triage** — read-only trend + CI planning with root-cause hypotheses, bounded recommendations, and MCP/authenticated HTTP adapters.
 - **Test-first Agentic Remediation** — red/green regression tests in disposable candidates with approval-gated source and test-file apply.
 - **Agentic Review Feedback Optimizer** — read-only lifecycle, benchmark, and CI feedback analysis with prioritized configuration recommendations and validation gates.
+- **Agentic Review Change Simulator** — read-only baseline/candidate what-if analysis with ranked promote, keep, and manual-review decisions plus validation gates.
 - **Agent Observability and Persistence** — pre-apply/post-apply verification, approval/apply metrics, provider/model evaluation grouping, and opt-in terminal job/evaluation history.
 - **File-Type Templates and TODO Finder** — per-glob prompt guidance and unresolved-marker detection in added lines.
 
@@ -564,6 +565,7 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 - `get_ci_remediation_status`
 - `get_regression_triage`
 - `optimize_review_feedback`
+- `simulate_review_change`
 
 **Write-gated agent job tools** (registered only when `mcp.allowWriteTools` is enabled):
 - `create_agent_job`
@@ -581,6 +583,8 @@ The VS Code composition root injects a production agent-job runtime into MCP. `r
 `create_test_first_job` is an opt-in write-gated workflow for test-first remediation. It generates a focused regression test, requires a failing pre-fix run, generates and verifies a fix, requires a passing post-fix run, and only then requests approval before applying source and test changes. Candidate workspaces are disposable; test files are not written to the real workspace before approval. The authenticated HTTP equivalent is `POST /api/agent/test-first`. Verification must be enabled with trusted commands, and test-first CI jobs cannot use the ordinary retry path. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#test-first-agentic-remediation) for the full contract.
 
 `optimize_review_feedback` is a read-only planner over aggregate finding-lifecycle, benchmark, and CI feedback signals. It recommends profile, prompt, or model changes with evidence, priority, and required benchmark/manual-review validation; it never changes configuration or accepts raw review, finding, diff, benchmark-case, or verification content. The authenticated HTTP equivalent is `POST /api/agent/review-feedback`. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#agentic-review-feedback-optimizer) for thresholds and the approval contract.
+
+`simulate_review_change` compares a baseline with up to 10 candidate aggregate benchmark signals and returns at most five ranked what-if simulations. Both sides need at least three cases and three expected findings. Promotion requires an average-score gain of at least `0.05`, no recall regression, and bounded false-positive/anchor-accuracy regressions; smaller gains keep the baseline, while insufficient evidence or material regressions require manual review. Inputs and outputs contain only target identifiers and aggregate metrics, never raw review, finding, diff, benchmark-case, or verification content. The authenticated HTTP equivalent is `POST /api/agent/review-change-simulator`. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#agentic-review-change-simulator) for the full contract.
 
 **Current MCP resources**
 - `review://scores`

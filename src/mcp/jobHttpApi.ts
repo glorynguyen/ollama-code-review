@@ -26,6 +26,15 @@ import {
 	type ReviewFeedbackOptimizationInput,
 	type ReviewLifecycleSignal,
 } from '../core/reviewFeedbackOptimizer';
+import {
+	buildReviewChangeSimulation,
+	formatReviewChangeSimulationSummary,
+	REVIEW_CHANGE_SIMULATOR_ID_PATTERN,
+	REVIEW_CHANGE_SIMULATOR_MAX_CANDIDATES,
+	type ReviewChangeCandidate,
+	type ReviewChangeSignal,
+	type ReviewChangeSimulatorInput,
+} from '../core/reviewChangeSimulator';
 
 export interface AgentJobHttpServerOptions {
 	getAuthToken(): string | Promise<string>;
@@ -83,7 +92,8 @@ export function createAgentJobHttpServer(
 			const isRegressionTriageRoute = pathname === '/api/agent/regression-triage';
 			const isTestFirstRoute = pathname === '/api/agent/test-first';
 			const isReviewFeedbackRoute = pathname === '/api/agent/review-feedback';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isTestFirstRoute && !isReviewFeedbackRoute) {
+			const isReviewChangeSimulatorRoute = pathname === '/api/agent/review-change-simulator';
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -105,6 +115,17 @@ export function createAgentJobHttpServer(
 				} else {
 					sendJson(res, 200, snapshot);
 				}
+				return;
+			}
+
+			if (isReviewChangeSimulatorRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseReviewChangeSimulatorRequest(await readJsonBody(req));
+				const plan = buildReviewChangeSimulation(request);
+				sendJson(res, 200, { ...plan, summary: formatReviewChangeSimulationSummary(plan) });
 				return;
 			}
 
@@ -319,6 +340,62 @@ function parseRetryJobRequest(value: unknown): { candidateWorkspaceRoot: string 
 		throw new HttpBadRequest('candidateWorkspaceRoot is required.');
 	}
 	return { candidateWorkspaceRoot };
+}
+
+function parseReviewChangeSimulatorRequest(value: unknown): ReviewChangeSimulatorInput {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	if (body.baseline === undefined) {
+		throw new HttpBadRequest('baseline is required.');
+	}
+	return {
+		baseline: parseReviewChangeSignal(body.baseline, 'baseline'),
+		...(body.candidates !== undefined ? { candidates: parseReviewChangeCandidates(body.candidates) } : {}),
+	};
+}
+
+function parseReviewChangeSignal(value: unknown, field: string): ReviewChangeSignal {
+	const record = expectJsonRecord(value, `${field} must be a JSON object.`);
+	const profile = record.profile === undefined ? undefined : parseReviewChangeText(record.profile, `${field}.profile`);
+	const model = record.model === undefined ? undefined : parseReviewChangeText(record.model, `${field}.model`);
+	const promptVariant = record.promptVariant === undefined ? undefined : parseReviewChangeText(record.promptVariant, `${field}.promptVariant`);
+	return {
+		...(profile ? { profile } : {}),
+		...(model ? { model } : {}),
+		...(promptVariant ? { promptVariant } : {}),
+		totalCases: parseNumber(record.totalCases, `${field}.totalCases`, 1, undefined, true),
+		totalExpected: parseNumber(record.totalExpected, `${field}.totalExpected`, 0, undefined, true),
+		recall: parseNumber(record.recall, `${field}.recall`, 0, 1, false),
+		falsePositiveRate: parseNumber(record.falsePositiveRate, `${field}.falsePositiveRate`, 0, 1, false),
+		anchorAccuracy: parseNumber(record.anchorAccuracy, `${field}.anchorAccuracy`, 0, 1, false),
+		averageScore: parseNumber(record.averageScore, `${field}.averageScore`, 0, 1, false),
+	};
+}
+
+function parseReviewChangeCandidates(value: unknown): ReviewChangeCandidate[] {
+	if (!Array.isArray(value) || value.length > REVIEW_CHANGE_SIMULATOR_MAX_CANDIDATES) {
+		throw new HttpBadRequest(`candidates must be an array of at most ${REVIEW_CHANGE_SIMULATOR_MAX_CANDIDATES} aggregate signals.`);
+	}
+	const ids = new Set<string>();
+	return value.map((entry, index) => {
+		const record = expectJsonRecord(entry, `candidates[${index}] must be a JSON object.`);
+		const id = parseNonEmptyString(record.id, `candidates[${index}].id`);
+		if (!REVIEW_CHANGE_SIMULATOR_ID_PATTERN.test(id)) {
+			throw new HttpBadRequest(`candidates[${index}].id must be a stable identifier of at most 80 characters.`);
+		}
+		if (ids.has(id)) {
+			throw new HttpBadRequest(`candidates[${index}].id must be unique.`);
+		}
+		ids.add(id);
+		return { id, ...parseReviewChangeSignal(record, `candidates[${index}]`) };
+	});
+}
+
+function parseReviewChangeText(value: unknown, field: string): string {
+	const text = parseNonEmptyString(value, field);
+	if (text.length > 120 || /[\r\n]/.test(text)) {
+		throw new HttpBadRequest(`${field} must be a single-line identifier of at most 120 characters.`);
+	}
+	return text;
 }
 
 function parseReviewFeedbackOptimizationRequest(value: unknown): ReviewFeedbackOptimizationInput {
