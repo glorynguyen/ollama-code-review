@@ -1,3 +1,10 @@
+# [7.26.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.25.0...v7.26.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** add review rollout planner ([81badac](https://github.com/glorynguyen/ollama-code-review/commit/81badacde4fe5ddb17cd7c4b7e7b32a69cfa5d2d))
+
 # [7.25.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.24.0...v7.25.0) (2026-12-24)
 
 
