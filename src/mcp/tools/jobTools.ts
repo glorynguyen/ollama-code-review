@@ -156,6 +156,27 @@ export function registerJobTools(
 	);
 
 	server.registerTool(
+		'create_test_first_job',
+		{
+			description: 'Create an opt-in test-first verified agent job. The host must reproduce the regression test before fix generation, require it to pass after the fix, and obtain explicit approval before applying source and test changes.',
+			inputSchema: {
+				finding: findingSchema,
+				candidate_workspace_root: z.string().min(1).describe('Workspace root used for disposable test-first candidate workspaces.'),
+			},
+		},
+		async ({ finding, candidate_workspace_root }) => {
+			const disabled = writeAccessResult();
+			if (disabled) {
+				return disabled;
+			}
+			return runJobTool(manager, async current => {
+				const candidateWorkspaceRoot = await mcpBridge.resolveRepositoryPath(candidate_workspace_root);
+				return current.createTestFirstJob(finding, { candidateWorkspaceRoot });
+			});
+		},
+	);
+
+	server.registerTool(
 		'retry_agent_job',
 		{
 			description: 'Create one bounded retry for the latest CI remediation verification failure. The new job requires verification and explicit approval before apply; no retry is created for post-apply or runtime failures.',

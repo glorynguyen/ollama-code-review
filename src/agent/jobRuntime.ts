@@ -4,7 +4,7 @@ import {
 	type AgentJobDependencies,
 	type AgentJobStore,
 } from '../core/agentJobs';
-import type { AgentLoopFinding, AgentLoopVerificationResult } from '../core/agentLoop';
+import type { AgentLoopFinding, AgentLoopVerificationResult, TestFirstArtifact, TestFirstPhase } from '../core/agentLoop';
 import {
 	createVerifiedFixLoopVerification,
 	type VerifiedFixLoopContext,
@@ -18,6 +18,9 @@ export interface AgentJobRuntimeOptions<TFix> extends VerifiedFixLoopVerificatio
 	applyFix?(fix: TFix, context: VerifiedFixLoopContext): Promise<void>;
 	verifyAppliedFix?(fix: TFix, context: VerifiedFixLoopContext): Promise<AgentLoopVerificationResult>;
 	isCancelled?(context: VerifiedFixLoopContext): boolean | Promise<boolean>;
+	generateTest?(finding: AgentLoopFinding, context: VerifiedFixLoopContext): Promise<TestFirstArtifact | undefined>;
+	runTest?(artifact: TestFirstArtifact, phase: TestFirstPhase, context: VerifiedFixLoopContext, fix?: TFix): Promise<AgentLoopVerificationResult>;
+	applyTest?(artifact: TestFirstArtifact, fix: TFix, context: VerifiedFixLoopContext): Promise<void>;
 }
 
 export function createAgentJobRuntime<TFix>(options: AgentJobRuntimeOptions<TFix>): AgentJobManager {
@@ -37,6 +40,15 @@ export function createAgentJobRuntime<TFix>(options: AgentJobRuntimeOptions<TFix
 	}
 	if (options.verifyAppliedFix) {
 		dependencies.verifyAppliedFix = (fix, context) => options.verifyAppliedFix!(fix as TFix, context);
+	}
+	if (options.generateTest && options.runTest) {
+		dependencies.testFirst = {
+			generateTest: (finding, context) => options.generateTest!(finding, context),
+			runTest: (artifact, phase, context, fix) => options.runTest!(artifact, phase, context, fix as TFix | undefined),
+			...(options.applyTest ? {
+				applyTest: (artifact, fix, context) => options.applyTest!(artifact, fix as TFix, context),
+			} : {}),
+		};
 	}
 	return new AgentJobManager(dependencies, { jobStore: options.jobStore });
 }

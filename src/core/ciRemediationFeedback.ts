@@ -46,7 +46,7 @@ export function isCiRemediationUnsuccessfulStatus(status: AgentJobStatus): boole
 export function buildCiRemediationFeedback(jobs: readonly AgentJob[]): CiRemediationFeedback {
 	const groups = new Map<string, Array<{ job: AgentJob; index: number }>>();
 	jobs.forEach((job, index) => {
-		if (!job.finding.id.startsWith('ci-')) {
+		if (job.testFirst || !job.finding.id.startsWith('ci-')) {
 			return;
 		}
 		const group = groups.get(job.finding.id) ?? [];

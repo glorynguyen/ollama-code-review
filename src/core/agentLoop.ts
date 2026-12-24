@@ -1,3 +1,29 @@
+export type TestFirstPhase = 'pre_fix' | 'post_fix';
+
+export interface TestFirstRunEvidence {
+	ran: boolean;
+	passed: boolean;
+}
+
+export interface TestFirstEvidence {
+	testFile: string;
+	preFix: TestFirstRunEvidence;
+	postFix?: TestFirstRunEvidence;
+}
+
+export interface TestFirstArtifact {
+	filePath: string;
+	code: string;
+	originalCode?: string;
+	exists?: boolean;
+}
+
+export interface TestFirstContext {
+	testFile: string;
+	testCode: string;
+	preFix: TestFirstRunEvidence;
+}
+
 export type AgentLoopStatus =
 	| 'applied'
 	| 'no_fix'
@@ -31,6 +57,7 @@ export interface AgentLoopStep {
 export interface AgentLoopResult<TFix> {
 	status: AgentLoopStatus;
 	finding: AgentLoopFinding;
+	testFirst?: TestFirstEvidence;
 	fix?: TFix;
 	verification?: AgentLoopVerificationResult;
 	postApplyVerification?: AgentLoopVerificationResult;

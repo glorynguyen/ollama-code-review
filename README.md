@@ -39,6 +39,7 @@ It leverages the power of local large language models to provide feedback on:
 - **Review Quality Lab** — compare models on labeled cases with recall, false-positive, and anchor-accuracy metrics.
 - **Review Trend Alerts** — rolling 7-day baselines, greater-than-threshold regression warnings, and an Analytics Dashboard sparkline.
 - **Agentic Regression Triage** — read-only trend + CI planning with root-cause hypotheses, bounded recommendations, and MCP/authenticated HTTP adapters.
+- **Test-first Agentic Remediation** — red/green regression tests in disposable candidates with approval-gated source and test-file apply.
 - **Agent Observability and Persistence** — pre-apply/post-apply verification, approval/apply metrics, provider/model evaluation grouping, and opt-in terminal job/evaluation history.
 - **File-Type Templates and TODO Finder** — per-glob prompt guidance and unresolved-marker detection in added lines.
 
@@ -565,6 +566,7 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 **Write-gated agent job tools** (registered only when `mcp.allowWriteTools` is enabled):
 - `create_agent_job`
 - `create_ci_remediation_jobs`
+- `create_test_first_job`
 - `retry_agent_job`
 - `approve_agent_job`
 - `deny_agent_job`
@@ -573,6 +575,8 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 The VS Code composition root injects a production agent-job runtime into MCP. `retry_agent_job` explicitly creates one linked retry for an eligible CI pre-apply verification failure, capped at two attempts, with the same verification and approval boundary. Job creation reads the finding file and generates a replacement for its `file` + `line` without editing the source or other lines; verification runs in a bounded temporary candidate workspace with `.git` and symlinks excluded. The source remains unchanged until verification passes and the caller explicitly approves the job. Generated fixes are scanned for hardcoded secrets before verification, and invalid verification timeouts use safe defaults. Apply then uses a VS Code workspace edit and aborts if the source or editor content changed. The VS Code runtime then verifies the already-applied source again in a fresh candidate copy and stores that evidence separately; an explicit post-apply failure is reported as `post_apply_verification_failed` without automatically rolling back the edit. Verification is disabled by default; enable `verification.enabled` and configure trusted commands before using write-gated jobs. The standalone HTTP adapter remains opt-in, binds to `127.0.0.1`, and requires a token for job and observability routes: `GET /api/agent/observability` returns JSON and `GET /api/agent/observability/dashboard` returns HTML. Observability includes pre-apply/post-apply verification, approval, and apply-failure metrics, plus evaluation quality grouped by provider and model. Set `ollama-code-review.agentPersistence.enabled` to `true` to persist terminal job history and successful benchmark evaluation runs in VS Code global storage; generated fix content is omitted, and active or `approval_required` jobs are not restored after a restart.
 
 `get_regression_triage` provides a read-only agentic planning layer over CI job history and optional aggregate F-039 trend evidence. It returns root-cause hypotheses, bounded recommended actions, and a Markdown summary through MCP or authenticated `POST /api/agent/regression-triage`. It never calls AI, executes commands, or changes files; `retry_with_approval` only recommends the existing write-gated retry tool and still requires explicit approval. See the [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#agentic-regression-triage) guide for the input contract.
+
+`create_test_first_job` is an opt-in write-gated workflow for test-first remediation. It generates a focused regression test, requires a failing pre-fix run, generates and verifies a fix, requires a passing post-fix run, and only then requests approval before applying source and test changes. Candidate workspaces are disposable; test files are not written to the real workspace before approval. The authenticated HTTP equivalent is `POST /api/agent/test-first`. Verification must be enabled with trusted commands, and test-first CI jobs cannot use the ordinary retry path. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#test-first-agentic-remediation) for the full contract.
 
 **Current MCP resources**
 - `review://scores`

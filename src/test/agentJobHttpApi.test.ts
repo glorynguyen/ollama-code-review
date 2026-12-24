@@ -93,6 +93,10 @@ suite('Agent Job HTTP API Test Suite', () => {
 			generateFix: async () => ({ code: 'fixed' }),
 			verifyFix: async () => ({ ran: true, passed: true, summary: 'passed' }),
 			applyFix: async () => {},
+			testFirst: {
+				generateTest: async () => ({ filePath: 'src/example.test.ts', code: 'test code' }),
+				runTest: async (_artifact, phase) => ({ ran: true, passed: phase === 'post_fix', summary: 'test result' }),
+			},
 		});
 		server = createAgentJobHttpServer(manager, {
 			getAuthToken: () => 'secret',
@@ -129,6 +133,27 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(approved.status, 200);
 		const applied = await waitForHttpStatus(server!.port, id, 'applied');
 		assert.strictEqual(applied.body.approved, true);
+	});
+
+	test('creates and approves a test-first job through the HTTP API', async () => {
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/test-first', {
+			finding,
+			candidateWorkspaceRoot: '/tmp/candidate',
+		}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const created = await request(server!.port, 'POST', '/api/agent/test-first', {
+			finding,
+			candidateWorkspaceRoot: '/tmp/candidate',
+		});
+		assert.strictEqual(created.status, 202);
+		const id = created.body.id as string;
+		await waitForHttpStatus(server!.port, id, 'approval_required');
+		const pending = await request(server!.port, 'GET', `/api/agent/jobs/${id}`);
+		assert.strictEqual(pending.body.testFirst.preFix.passed, false);
+		const approved = await request(server!.port, 'POST', `/api/agent/jobs/${id}/approve`);
+		assert.strictEqual(approved.status, 200);
+		const applied = await waitForHttpStatus(server!.port, id, 'applied');
+		assert.strictEqual(applied.body.testFirst.postFix.passed, true);
 	});
 
 	test('creates and approves CI remediation jobs through the HTTP API', async () => {
