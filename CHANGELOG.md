@@ -1,3 +1,10 @@
+# [7.21.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.20.0...v7.21.0) (2026-12-24)
+
+
+### Features
+
+* **analytics:** add review trend alerts ([87b205f](https://github.com/glorynguyen/ollama-code-review/commit/87b205f19703a01cb9f9ab51840ea3edff6fc113))
+
 # [7.20.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.19.0...v7.20.0) (2026-12-23)
 
 
