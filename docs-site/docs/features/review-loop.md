@@ -174,6 +174,26 @@ The four stages are:
 
 Dependencies are `triage` → `remediation` → `verification` → `rollout`. Manual review and cancellation block downstream stages, active jobs remain `pending`, and approval/retry recommendations remain `approval_required`. The overall plan is always `dryRun: true`. It never creates jobs, retries, applies changes, executes verification, changes configuration, pushes, or deploys; those actions remain in their separate explicit approval flows.
 
+## Agentic review rollout evaluator
+
+`evaluate_review_rollout` is a read-only MCP evaluator for aggregate canary outcomes. The authenticated loopback HTTP equivalent is `POST /api/agent/review-rollout-evaluation` with the same token requirements as other agent routes.
+
+It accepts:
+
+- `baseline` and `candidate`: the same aggregate target identifiers and benchmark metrics as `simulate_review_change`. The candidate has a stable `id`; raw benchmark cases, review text, findings, diffs, and other payload content are not copied into the result.
+- `rollout`: optional F-065 rollout options. Sample size and rollback thresholds are reused; defaults are sample size `5` and `0.05` for each rollback rate. Schedule metadata remains `dry_run`.
+- `evaluation`: aggregate canary results with a stable `runId`, optional `jobId` and `findingId`, `status` (`completed`, `running`, `failed`, or `cancelled`), `sampleSize`, `totalExpected`, and unit-interval `recall`, `falsePositiveRate`, `anchorAccuracy`, and `averageScore`. MCP accepts camelCase fields and snake_case aliases; HTTP accepts both forms.
+
+A completed evaluation needs at least the planned sample size (minimum `3`) and at least `3` expected findings. Running or incomplete evidence returns `insufficient_evidence`; failed/cancelled runs and invalid or manual-review simulation evidence return `manual_review`.
+
+For sufficient completed evidence, the evaluator compares canary metrics with the normalized baseline:
+
+- `rollback_review` when recall drop, false-positive increase, average-score drop, or anchor-accuracy drop exceeds its configured rollback threshold.
+- `promote` when there is no rollback breach, average score improves by at least `0.05`, recall does not decrease, false-positive increase is at most `0.05`, and anchor accuracy decreases by at most `0.05`.
+- `continue` otherwise, when more observation is needed or the improvement is below the promotion threshold.
+
+`promote` returns `approval_required` with benchmark validation; `rollback_review`, `manual_review`, and `insufficient_evidence` return `manual_review`; `continue` returns `none`. Every plan is `dryRun: true`. The evaluator never promotes, rolls back, calls providers, changes configuration, pushes, or deploys; those actions require separate explicit approval flows. Outputs contain stable IDs, aggregate metrics/deltas, reasons, thresholds, and approval boundaries only.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

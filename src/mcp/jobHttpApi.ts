@@ -52,6 +52,12 @@ import {
 	type ReviewRolloutPlannerInput,
 } from '../core/reviewRolloutPlanner';
 import {
+	buildReviewRolloutEvaluation,
+	formatReviewRolloutEvaluationSummary,
+	type ReviewRolloutEvaluatorInput,
+	type ReviewRolloutEvaluationSignal,
+} from '../core/reviewRolloutEvaluator';
+import {
 	buildReviewKnowledgeSteward,
 	formatReviewKnowledgeStewardSummary,
 	REVIEW_KNOWLEDGE_STEWARD_MAX_EXISTING_IDS,
@@ -124,9 +130,10 @@ export function createAgentJobHttpServer(
 			const isReviewFeedbackRoute = pathname === '/api/agent/review-feedback';
 			const isReviewChangeSimulatorRoute = pathname === '/api/agent/review-change-simulator';
 			const isReviewRolloutRoute = pathname === '/api/agent/review-rollout';
+			const isReviewRolloutEvaluationRoute = pathname === '/api/agent/review-rollout-evaluation';
 			const isKnowledgeStewardRoute = pathname === '/api/agent/knowledge-steward';
 			const isReviewLoopRoute = pathname === '/api/agent/review-loop';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isKnowledgeStewardRoute && !isReviewLoopRoute) {
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isReviewLoopRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -170,6 +177,17 @@ export function createAgentJobHttpServer(
 				const request = parseReviewKnowledgeStewardRequest(await readJsonBody(req));
 				const plan = buildReviewKnowledgeSteward(request);
 				sendJson(res, 200, { ...plan, summary: formatReviewKnowledgeStewardSummary(plan) });
+				return;
+			}
+
+			if (isReviewRolloutEvaluationRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseReviewRolloutEvaluationRequest(await readJsonBody(req));
+				const plan = buildReviewRolloutEvaluation(request);
+				sendJson(res, 200, { ...plan, summary: formatReviewRolloutEvaluationSummary(plan) });
 				return;
 			}
 
@@ -499,6 +517,56 @@ function parseExistingKnowledgeIds(value: unknown): string[] {
 		ids.add(id);
 	}
 	return [...ids];
+}
+
+function parseReviewRolloutEvaluationRequest(value: unknown): ReviewRolloutEvaluatorInput {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	if (body.baseline === undefined) {
+		throw new HttpBadRequest('baseline is required.');
+	}
+	if (body.candidate === undefined) {
+		throw new HttpBadRequest('candidate is required.');
+	}
+	const candidates = parseReviewChangeCandidates([body.candidate]);
+	return {
+		baseline: parseReviewChangeSignal(body.baseline, 'baseline'),
+		candidate: candidates[0],
+		...(body.rollout !== undefined ? { rollout: parseReviewRolloutOptions(body.rollout) } : {}),
+		evaluation: parseReviewRolloutEvaluation(body.evaluation),
+	};
+}
+
+function parseReviewRolloutEvaluation(value: unknown): ReviewRolloutEvaluationSignal {
+	const record = expectJsonRecord(value, 'evaluation must be a JSON object.');
+	const runId = parseEvaluationId(record.runId ?? record.run_id, 'evaluation.runId');
+	const rawJobId = record.jobId ?? record.job_id;
+	const rawFindingId = record.findingId ?? record.finding_id;
+	const jobId = rawJobId === undefined ? undefined : parseEvaluationId(rawJobId, 'evaluation.jobId');
+	const findingId = rawFindingId === undefined ? undefined : parseEvaluationId(rawFindingId, 'evaluation.findingId');
+	const status = record.status;
+	if (status !== 'completed' && status !== 'running' && status !== 'failed' && status !== 'cancelled') {
+		throw new HttpBadRequest('evaluation.status must be completed, running, failed, or cancelled.');
+	}
+	return {
+		runId,
+		...(jobId ? { jobId } : {}),
+		...(findingId ? { findingId } : {}),
+		status,
+		sampleSize: parseNumber(record.sampleSize ?? record.sample_size, 'evaluation.sampleSize', 1, REVIEW_ROLLOUT_MAX_SAMPLE_SIZE, true),
+		totalExpected: parseNumber(record.totalExpected ?? record.total_expected, 'evaluation.totalExpected', 0, undefined, true),
+		recall: parseNumber(record.recall, 'evaluation.recall', 0, 1, false),
+		falsePositiveRate: parseNumber(record.falsePositiveRate ?? record.false_positive_rate, 'evaluation.falsePositiveRate', 0, 1, false),
+		anchorAccuracy: parseNumber(record.anchorAccuracy ?? record.anchor_accuracy, 'evaluation.anchorAccuracy', 0, 1, false),
+		averageScore: parseNumber(record.averageScore ?? record.average_score, 'evaluation.averageScore', 0, 1, false),
+	};
+}
+
+function parseEvaluationId(value: unknown, field: string): string {
+	const id = parseNonEmptyString(value, field);
+	if (!REVIEW_CHANGE_SIMULATOR_ID_PATTERN.test(id)) {
+		throw new HttpBadRequest(`${field} must be a stable identifier of at most 80 characters.`);
+	}
+	return id;
 }
 
 function parseReviewRolloutRequest(value: unknown): ReviewRolloutPlannerInput {

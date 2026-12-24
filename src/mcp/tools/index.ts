@@ -13,6 +13,7 @@ import { registerRegressionTriageTools } from './regressionTriageTools';
 import { registerReviewFeedbackOptimizerTools } from './reviewFeedbackOptimizerTools';
 import { registerReviewChangeSimulatorTools } from './reviewChangeSimulatorTools';
 import { registerReviewRolloutPlannerTools } from './reviewRolloutPlannerTools';
+import { registerReviewRolloutEvaluatorTools } from './reviewRolloutEvaluatorTools';
 import { registerReviewKnowledgeStewardTools } from './reviewKnowledgeStewardTools';
 import { registerReviewLoopOrchestratorTools } from './reviewLoopOrchestratorTools';
 import { registerRemediationWorkflowOrchestratorTools } from './remediationWorkflowOrchestratorTools';
@@ -41,6 +42,7 @@ export function registerAllTools(server: McpServer, options: RegisterAllToolsOpt
 	registerReviewFeedbackOptimizerTools(server);
 	registerReviewChangeSimulatorTools(server);
 	registerReviewRolloutPlannerTools(server);
+	registerReviewRolloutEvaluatorTools(server);
 	registerReviewKnowledgeStewardTools(server);
 	registerReviewLoopOrchestratorTools(server);
 	registerRemediationWorkflowOrchestratorTools(server, options.agentJobs);
