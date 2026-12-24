@@ -1,3 +1,10 @@
+# [7.23.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.22.0...v7.23.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** add test-first remediation ([3d0afcd](https://github.com/glorynguyen/ollama-code-review/commit/3d0afcdf072a8eccee03361c4ccbc3cc94820a65))
+
 # [7.22.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.21.0...v7.22.0) (2026-12-24)
 
 
