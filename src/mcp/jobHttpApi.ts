@@ -35,6 +35,20 @@ import {
 	type ReviewChangeSignal,
 	type ReviewChangeSimulatorInput,
 } from '../core/reviewChangeSimulator';
+import {
+	buildReviewRolloutPlan,
+	formatReviewRolloutSummary,
+	REVIEW_ROLLOUT_MAX_CANARY_PERCENT,
+	REVIEW_ROLLOUT_MAX_INTERVAL_MINUTES,
+	REVIEW_ROLLOUT_MAX_RUNS,
+	REVIEW_ROLLOUT_MAX_SAMPLE_SIZE,
+	REVIEW_ROLLOUT_MIN_CANARY_PERCENT,
+	REVIEW_ROLLOUT_MIN_INTERVAL_MINUTES,
+	REVIEW_ROLLOUT_MIN_RUNS,
+	REVIEW_ROLLOUT_MIN_SAMPLE_SIZE,
+	type ReviewRolloutOptions,
+	type ReviewRolloutPlannerInput,
+} from '../core/reviewRolloutPlanner';
 
 export interface AgentJobHttpServerOptions {
 	getAuthToken(): string | Promise<string>;
@@ -93,7 +107,8 @@ export function createAgentJobHttpServer(
 			const isTestFirstRoute = pathname === '/api/agent/test-first';
 			const isReviewFeedbackRoute = pathname === '/api/agent/review-feedback';
 			const isReviewChangeSimulatorRoute = pathname === '/api/agent/review-change-simulator';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute) {
+			const isReviewRolloutRoute = pathname === '/api/agent/review-rollout';
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -115,6 +130,17 @@ export function createAgentJobHttpServer(
 				} else {
 					sendJson(res, 200, snapshot);
 				}
+				return;
+			}
+
+			if (isReviewRolloutRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseReviewRolloutRequest(await readJsonBody(req));
+				const plan = buildReviewRolloutPlan(request);
+				sendJson(res, 200, { ...plan, summary: formatReviewRolloutSummary(plan) });
 				return;
 			}
 
@@ -340,6 +366,50 @@ function parseRetryJobRequest(value: unknown): { candidateWorkspaceRoot: string 
 		throw new HttpBadRequest('candidateWorkspaceRoot is required.');
 	}
 	return { candidateWorkspaceRoot };
+}
+
+function parseReviewRolloutRequest(value: unknown): ReviewRolloutPlannerInput {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	const simulationRequest = parseReviewChangeSimulatorRequest(body);
+	const candidateId = body.candidateId === undefined ? undefined : parseNonEmptyString(body.candidateId, 'candidateId');
+	if (candidateId && !REVIEW_CHANGE_SIMULATOR_ID_PATTERN.test(candidateId)) {
+		throw new HttpBadRequest('candidateId must be a stable identifier of at most 80 characters.');
+	}
+	return {
+		...simulationRequest,
+		...(candidateId ? { candidateId } : {}),
+		...(body.rollout !== undefined ? { rollout: parseReviewRolloutOptions(body.rollout) } : {}),
+	};
+}
+
+function parseReviewRolloutOptions(value: unknown): ReviewRolloutOptions {
+	const record = expectJsonRecord(value, 'rollout must be a JSON object.');
+	const schedule = record.schedule === undefined ? undefined : parseReviewRolloutSchedule(record.schedule);
+	const rollback = record.rollback === undefined ? undefined : parseReviewRolloutRollback(record.rollback);
+	return {
+		...(record.sampleSize !== undefined ? { sampleSize: parseNumber(record.sampleSize, 'rollout.sampleSize', REVIEW_ROLLOUT_MIN_SAMPLE_SIZE, REVIEW_ROLLOUT_MAX_SAMPLE_SIZE, true) } : {}),
+		...(record.canaryPercent !== undefined ? { canaryPercent: parseNumber(record.canaryPercent, 'rollout.canaryPercent', REVIEW_ROLLOUT_MIN_CANARY_PERCENT, REVIEW_ROLLOUT_MAX_CANARY_PERCENT, true) } : {}),
+		...(schedule ? { schedule } : {}),
+		...(rollback ? { rollback } : {}),
+	};
+}
+
+function parseReviewRolloutSchedule(value: unknown): NonNullable<ReviewRolloutOptions['schedule']> {
+	const record = expectJsonRecord(value, 'rollout.schedule must be a JSON object.');
+	return {
+		...(record.intervalMinutes !== undefined ? { intervalMinutes: parseNumber(record.intervalMinutes, 'rollout.schedule.intervalMinutes', REVIEW_ROLLOUT_MIN_INTERVAL_MINUTES, REVIEW_ROLLOUT_MAX_INTERVAL_MINUTES, true) } : {}),
+		...(record.maxRuns !== undefined ? { maxRuns: parseNumber(record.maxRuns, 'rollout.schedule.maxRuns', REVIEW_ROLLOUT_MIN_RUNS, REVIEW_ROLLOUT_MAX_RUNS, true) } : {}),
+	};
+}
+
+function parseReviewRolloutRollback(value: unknown): NonNullable<ReviewRolloutOptions['rollback']> {
+	const record = expectJsonRecord(value, 'rollout.rollback must be a JSON object.');
+	return {
+		...(record.recallDrop !== undefined ? { recallDrop: parseNumber(record.recallDrop, 'rollout.rollback.recallDrop', 0, 1, false) } : {}),
+		...(record.falsePositiveIncrease !== undefined ? { falsePositiveIncrease: parseNumber(record.falsePositiveIncrease, 'rollout.rollback.falsePositiveIncrease', 0, 1, false) } : {}),
+		...(record.averageScoreDrop !== undefined ? { averageScoreDrop: parseNumber(record.averageScoreDrop, 'rollout.rollback.averageScoreDrop', 0, 1, false) } : {}),
+		...(record.anchorAccuracyDrop !== undefined ? { anchorAccuracyDrop: parseNumber(record.anchorAccuracyDrop, 'rollout.rollback.anchorAccuracyDrop', 0, 1, false) } : {}),
+	};
 }
 
 function parseReviewChangeSimulatorRequest(value: unknown): ReviewChangeSimulatorInput {

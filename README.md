@@ -42,6 +42,7 @@ It leverages the power of local large language models to provide feedback on:
 - **Test-first Agentic Remediation** — red/green regression tests in disposable candidates with approval-gated source and test-file apply.
 - **Agentic Review Feedback Optimizer** — read-only lifecycle, benchmark, and CI feedback analysis with prioritized configuration recommendations and validation gates.
 - **Agentic Review Change Simulator** — read-only baseline/candidate what-if analysis with ranked promote, keep, and manual-review decisions plus validation gates.
+- **Agentic Review Rollout Planner** — read-only dry-run canary planning with sample size, schedule, rollback thresholds, and explicit approval gates.
 - **Agent Observability and Persistence** — pre-apply/post-apply verification, approval/apply metrics, provider/model evaluation grouping, and opt-in terminal job/evaluation history.
 - **File-Type Templates and TODO Finder** — per-glob prompt guidance and unresolved-marker detection in added lines.
 
@@ -566,6 +567,7 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 - `get_regression_triage`
 - `optimize_review_feedback`
 - `simulate_review_change`
+- `plan_review_rollout`
 
 **Write-gated agent job tools** (registered only when `mcp.allowWriteTools` is enabled):
 - `create_agent_job`
@@ -585,6 +587,8 @@ The VS Code composition root injects a production agent-job runtime into MCP. `r
 `optimize_review_feedback` is a read-only planner over aggregate finding-lifecycle, benchmark, and CI feedback signals. It recommends profile, prompt, or model changes with evidence, priority, and required benchmark/manual-review validation; it never changes configuration or accepts raw review, finding, diff, benchmark-case, or verification content. The authenticated HTTP equivalent is `POST /api/agent/review-feedback`. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#agentic-review-feedback-optimizer) for thresholds and the approval contract.
 
 `simulate_review_change` compares a baseline with up to 10 candidate aggregate benchmark signals and returns at most five ranked what-if simulations. Both sides need at least three cases and three expected findings. Promotion requires an average-score gain of at least `0.05`, no recall regression, and bounded false-positive/anchor-accuracy regressions; smaller gains keep the baseline, while insufficient evidence or material regressions require manual review. Inputs and outputs contain only target identifiers and aggregate metrics, never raw review, finding, diff, benchmark-case, or verification content. The authenticated HTTP equivalent is `POST /api/agent/review-change-simulator`. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#agentic-review-change-simulator) for the full contract.
+
+`plan_review_rollout` reuses the simulator's aggregate baseline/candidate inputs and creates a dry-run canary plan only for a promotable candidate. It supports bounded sample size (3–20), canary percentage (1–50), interval/max-run schedule, and rollback thresholds for recall, false positives, average score, and anchors; defaults are 5 cases, 10% canary, 60 minutes, 3 runs, and 5% rollback rates. The authenticated HTTP equivalent is `POST /api/agent/review-rollout`. Plans never call providers, schedule work, change configuration, push, or deploy; live benchmark and rollout require explicit approval. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#agentic-review-rollout-planner) for the full contract.
 
 **Current MCP resources**
 - `review://scores`
