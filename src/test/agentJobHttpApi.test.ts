@@ -400,6 +400,62 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.listJobs().length, 0);
 	});
 
+	test('exposes read-only review-loop orchestration through authenticated HTTP', async () => {
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/review-loop', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/review-loop', {
+			benchmarks: [{
+				model: 'model-a',
+				totalCases: 4,
+				totalExpected: 10,
+				recall: 0.8,
+				falsePositiveRate: 0.1,
+				anchorAccuracy: 0.9,
+				averageScore: 0.8,
+				cases: [{ error: 'raw benchmark error' }],
+			}],
+			baseline: {
+				profile: 'general',
+				model: 'model-a',
+				totalCases: 4,
+				totalExpected: 10,
+				recall: 0.8,
+				falsePositiveRate: 0.1,
+				anchorAccuracy: 0.9,
+				averageScore: 0.7,
+			},
+			candidates: [{
+				id: 'candidate-b',
+				profile: 'security',
+				model: 'model-b',
+				promptVariant: 'strict-v2',
+				totalCases: 4,
+				totalExpected: 10,
+				recall: 0.85,
+				falsePositiveRate: 0.05,
+				anchorAccuracy: 0.95,
+				averageScore: 0.9,
+				diff: 'private diff',
+			}],
+			patterns: [{ id: 'sql-migration', fileGlob: '**/*.sql', total: 10, recurring: 4, resolved: 1, message: 'private review text' }],
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'approval_required');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.stages.length, 4);
+		assert.strictEqual(response.body.approval.providerCalls, false);
+		assert.strictEqual(response.body.approval.jobCreation, false);
+		assert.match(response.body.summary, /Read-only orchestration plan/);
+		assert.strictEqual(response.text.includes('raw benchmark error'), false);
+		assert.strictEqual(response.text.includes('private diff'), false);
+		assert.strictEqual(response.text.includes('private review text'), false);
+		const invalid = await request(server!.port, 'POST', '/api/agent/review-loop', {
+			candidates: [{ id: 'candidate-b', totalCases: 4, totalExpected: 10, recall: 0.85, falsePositiveRate: 0.05, anchorAccuracy: 0.95, averageScore: 0.9 }],
+		});
+		assert.strictEqual(invalid.status, 400);
+		assert.strictEqual(manager.listJobs().length, 0);
+	});
+
 	test('exposes read-only regression triage through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/regression-triage', {}, '');
 		assert.strictEqual(unauthorized.status, 401);
