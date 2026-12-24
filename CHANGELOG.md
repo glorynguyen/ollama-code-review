@@ -1,3 +1,10 @@
+# [7.25.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.24.0...v7.25.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** add review change simulator ([00f76b2](https://github.com/glorynguyen/ollama-code-review/commit/00f76b2cba3b27fd1a3ab5ccadd57c22098ff9a0))
+
 # [7.24.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.23.0...v7.24.0) (2026-12-24)
 
 
