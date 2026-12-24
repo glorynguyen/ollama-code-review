@@ -1,3 +1,10 @@
+# [7.28.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.27.0...v7.28.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** add agentic review loop orchestrator ([db8005c](https://github.com/glorynguyen/ollama-code-review/commit/db8005c6015dbc658124001b22d5b2775a676727))
+
 # [7.27.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.26.0...v7.27.0) (2026-12-24)
 
 
