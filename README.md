@@ -37,6 +37,7 @@ It leverages the power of local large language models to provide feedback on:
 - **Adaptive Review Planner** — score the diff locally and recommend a risk level, profile, and review depth.
 - **Supply Chain 2.0** — fixed-version guidance, license policy findings, and CycloneDX SBOM export.
 - **Review Quality Lab** — compare models on labeled cases with recall, false-positive, and anchor-accuracy metrics.
+- **Review Trend Alerts** — rolling 7-day baselines, greater-than-threshold regression warnings, and an Analytics Dashboard sparkline.
 - **Agent Observability and Persistence** — pre-apply/post-apply verification, approval/apply metrics, provider/model evaluation grouping, and opt-in terminal job/evaluation history.
 - **File-Type Templates and TODO Finder** — per-glob prompt guidance and unresolved-marker detection in added lines.
 
@@ -622,6 +623,7 @@ Score is clamped between 0 and 100. Sub-scores for correctness, security, mainta
 - Line chart (Chart.js) showing score trends over time
 - Summary cards: latest score, average, and best score
 - Full sortable table of past reviews with model, profile, and branch info
+- **F-039 Trend Alerts**: compare each new score with prior reviews in the same repo/branch over a rolling 7-day window, require at least two prior samples by default, and warn only when the drop is greater than the configured percentage (default: 20%). The Analytics Dashboard includes a 7-day sparkline. Local warnings are enabled by default; Slack/Teams delivery requires `trendAlerts.externalNotifications: true` and configured webhooks.
 
 > Score history is persisted locally (up to 500 entries) — no external database required.
 
@@ -651,6 +653,8 @@ Automatically post review summaries to your team communication channels after ea
 3. Optionally adjust `triggerOn` to control which severity levels trigger notifications
 
 > Notification failures are logged to the output channel but never interrupt the review flow.
+
+F-039 trend alerts are separate from these routine summaries. They use aggregate score evidence only and require the separate `trendAlerts.externalNotifications: true` opt-in before Slack/Teams delivery; Discord is not used for trend alerts.
 
 ### 34. Agentic Multi-Step Reviews
 Go beyond single-pass reviews with a 5-step AI pipeline that analyses context, detects codebase patterns, and self-critiques its own findings.
@@ -718,6 +722,7 @@ Get a comprehensive, visual overview of your review history with the analytics d
 |-----------|------|-------------|
 | **Summary cards** | Grid | Total reviews, average score, best score, total issues, this week, this month |
 | **Score trend** | Line chart | Score over all reviews |
+| **7-day trend sparkline** | Inline SVG | Rolling review-score points with no additional dependency |
 | **Severity distribution** | Doughnut chart | Critical / High / Medium / Low / Info breakdown |
 | **Category distribution** | Horizontal bar | Issues grouped by category (security, performance, bugs, style, maintainability, accessibility, documentation) |
 | **Review types** | Doughnut chart | Breakdown by review type (staged, commit, PR, file, folder, selection, agent) |

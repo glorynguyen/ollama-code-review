@@ -946,6 +946,44 @@
             }
           }
         },
+        "ollama-code-review.trendAlerts": {
+          "type": "object",
+          "default": {},
+          "markdownDescription": "**F-039** — Review quality trend alerts using a rolling window of review scores. Local VS Code warnings are enabled by default; Slack/Teams notifications require explicit opt-in.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Enable review quality trend analysis and local VS Code warning notifications."
+            },
+            "windowDays": {
+              "type": "number",
+              "default": 7,
+              "minimum": 1,
+              "maximum": 30,
+              "description": "Rolling window in days used to calculate the previous-review baseline."
+            },
+            "dropPercent": {
+              "type": "number",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Alert when the current score is more than this percentage below the rolling average."
+            },
+            "minSamples": {
+              "type": "number",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 20,
+              "description": "Minimum number of previous reviews required before emitting a trend alert."
+            },
+            "externalNotifications": {
+              "type": "boolean",
+              "default": false,
+              "description": "Also send trend alerts to configured Slack and Microsoft Teams webhooks. Never enabled by default."
+            }
+          }
+        },
         "ollama-code-review.skills.defaultRepository": {
           "type": "string",
           "default": "vercel-labs/agent-skills",

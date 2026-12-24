@@ -58,6 +58,7 @@ import type { AgentJobManager } from '../core/agentJobs';
 import { createEvaluationRunProvider } from '../core/observability';
 import { generateMermaidDiagram } from '../diagramGenerator';
 import { parseIssueCategories, extractFilesFromDiff } from '../analytics';
+import { checkReviewTrendAlert } from '../analytics/trendAlertService';
 import {
 	JsonVectorStore,
 	resolveRagStoragePath,
@@ -190,6 +191,7 @@ function checkCodeHealthRegression(scoreEntry: ReviewScore, store: ReviewScoreSt
 			codeHealthTreeProvider?.refresh();
 		}
 	} catch { /* non-fatal */ }
+	checkReviewTrendAlert(scoreEntry, store, outputChannel);
 }
 
 export interface SelectedFilesClipboardBundle {

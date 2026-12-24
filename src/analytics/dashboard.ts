@@ -9,6 +9,7 @@
 import * as vscode from 'vscode';
 import type { ReviewScore } from '../reviewScore';
 import { computeAnalytics, exportAsCSV, exportAsJSON, type AnalyticsSummary } from './tracker';
+import { getReviewTrendPoints, renderReviewTrendSparkline } from './trendAlerts';
 
 export class AnalyticsDashboardPanel {
 	static currentPanel: AnalyticsDashboardPanel | undefined;
@@ -129,6 +130,8 @@ export class AnalyticsDashboardPanel {
     .panel h2 { font-size: 0.95em; margin-bottom: 12px; opacity: 0.85; }
     .chart-container { position: relative; height: 200px; }
     .chart-container-wide { position: relative; height: 180px; }
+    .review-trend-sparkline { display: block; width: min(100%, 320px); height: 64px; color: #569cd6; }
+    .trend-empty { opacity: 0.6; font-size: 0.82em; }
 
     /* Tables */
     table { width: 100%; border-collapse: collapse; font-size: 0.82em; }
@@ -155,6 +158,11 @@ export class AnalyticsDashboardPanel {
   ${this._renderCards(analytics)}
 
   <div class="grid">
+    <div class="panel grid-full">
+      <h2>7-day Review Trend</h2>
+      ${renderReviewTrendSparkline(getReviewTrendPoints(scores))}
+    </div>
+
     <!-- Score trend (full width) -->
     <div class="panel grid-full">
       <h2>Score Trend</h2>
