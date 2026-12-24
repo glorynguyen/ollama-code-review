@@ -1,3 +1,10 @@
+# [7.30.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.29.0...v7.30.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** add agentic rollout evaluator ([7524d5c](https://github.com/glorynguyen/ollama-code-review/commit/7524d5c505e60572c176d144b751eb79e64ee5a8))
+
 # [7.29.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.28.0...v7.29.0) (2026-12-24)
 
 
