@@ -27,11 +27,11 @@ const benchmarkFields = {
 	anchorAccuracy: unitRate,
 	averageScore: unitRate,
 };
-const signalSchema = z.object({
+export const reviewChangeSignalSchema = z.object({
 	...targetFields,
 	...benchmarkFields,
 });
-const candidateSchema = z.object({
+export const reviewChangeCandidateSchema = z.object({
 	id: z.string().regex(REVIEW_CHANGE_SIMULATOR_ID_PATTERN),
 	...targetFields,
 	...benchmarkFields,
@@ -52,8 +52,8 @@ export function registerReviewChangeSimulatorTools(server: McpServer): void {
 		{
 			description: 'Build a read-only what-if simulation comparing a baseline review configuration with candidate profile, prompt-variant, or model aggregate benchmark signals. Returns ranked decisions and approval/validation requirements; no AI calls, commands, raw review content, or configuration changes.',
 			inputSchema: {
-				baseline: signalSchema.describe('Aggregate baseline metrics and target identifiers only; never include review text, findings, diffs, or benchmark cases.'),
-				candidates: z.array(candidateSchema).max(REVIEW_CHANGE_SIMULATOR_MAX_CANDIDATES).optional().describe('Bounded aggregate candidate signals with stable IDs; raw payload fields are not accepted.'),
+				baseline: reviewChangeSignalSchema.describe('Aggregate baseline metrics and target identifiers only; never include review text, findings, diffs, or benchmark cases.'),
+				candidates: z.array(reviewChangeCandidateSchema).max(REVIEW_CHANGE_SIMULATOR_MAX_CANDIDATES).optional().describe('Bounded aggregate candidate signals with stable IDs; raw payload fields are not accepted.'),
 			},
 		},
 		async ({ baseline, candidates }) => {

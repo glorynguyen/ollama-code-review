@@ -108,6 +108,22 @@ Both baseline and candidate need at least 3 cases and 3 expected findings for a 
 
 The plan ranks at most 5 simulations and includes signed metric deltas, reasons, risk, and per-candidate validation. `recommendedCandidateId` is present only for a promotable candidate. `approval_required` still requires explicit human approval and benchmark validation; insufficient evidence or regressions require manual review. The simulator never changes configuration or executes AI commands.
 
+## Agentic review rollout planner
+
+`plan_review_rollout` is a read-only MCP planner for turning a promotable F-064 simulation into a dry-run canary rollout plan. The authenticated loopback HTTP equivalent is `POST /api/agent/review-rollout` with the same token requirements as other agent routes.
+
+It accepts the same `baseline` and `candidates` aggregate signals as `simulate_review_change`, plus optional `candidateId` and `rollout` options. The planner recomputes the simulation and produces an `approval_required` rollout only for a `promote` candidate. If `candidateId` is omitted, it uses the recommended candidate; when no recommendation exists, it uses the first bounded simulation to explain keep/manual-review decisions.
+
+`rollout` options are bounded and optional:
+
+- `sampleSize`: 3–20, default `5`.
+- `canaryPercent`: 1–50, default `10`.
+- `schedule.intervalMinutes`: 15–10080, default `60`.
+- `schedule.maxRuns`: 1–10, default `3`.
+- `rollback`: optional `recallDrop`, `falsePositiveIncrease`, `averageScoreDrop`, and `anchorAccuracyDrop` rates from `0` to `1`; each defaults to `0.05`.
+
+The response includes the selected aggregate simulation, canary sample and schedule, rollback thresholds, reasons, and explicit approval boundaries. `dryRun` and the schedule mode are always `true`/`dry_run`. The planner never calls a provider, schedules work, changes configuration, pushes, or deploys. `approval_required` means explicit human approval is required before a live provider benchmark or configuration rollout; `manual_review` is used for insufficient evidence or quality regressions. Inputs and outputs never include raw review text, findings, diffs, benchmark cases, or verification output.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

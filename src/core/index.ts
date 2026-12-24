@@ -12,3 +12,4 @@ export * from './regressionTriage';
 export * from './testFirstLoop';
 export * from './reviewFeedbackOptimizer';
 export * from './reviewChangeSimulator';
+export * from './reviewRolloutPlanner';
