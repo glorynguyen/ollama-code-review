@@ -13,7 +13,9 @@ import { buildAgentObservabilitySnapshot, type EvaluationRunProvider } from '../
 import { renderObservabilityDashboardHtml } from '../analytics/observabilityHtml';
 import { getRegressionTriagePlan, RegressionTriageInputError, type RegressionTriageOptions } from '../agent/regressionTriage';
 import { getRemediationWorkflowOrchestration, RemediationWorkflowInputError, type RemediationWorkflowOptions } from '../agent/remediationWorkflowOrchestrator';
+import { getRemediationOutcomeLearning, RemediationOutcomeLearnerInputError, type RemediationOutcomeLearnerOptions } from '../agent/remediationOutcomeLearner';
 import { formatRemediationWorkflowOrchestrationSummary, REMEDIATION_WORKFLOW_MAX_JOBS } from '../core/remediationWorkflowOrchestrator';
+import { formatRemediationOutcomeLearningSummary, REMEDIATION_OUTCOME_MAX_JOBS } from '../core/remediationOutcomeLearner';
 import {
 	formatRegressionTriageSummary,
 	REGRESSION_TRIAGE_MAX_JOBS,
@@ -126,6 +128,7 @@ export function createAgentJobHttpServer(
 			const isCiRemediationStatusRoute = pathname === '/api/agent/ci-remediation/status';
 			const isRegressionTriageRoute = pathname === '/api/agent/regression-triage';
 			const isRemediationWorkflowRoute = pathname === '/api/agent/remediation-workflow';
+			const isRemediationOutcomeLearnerRoute = pathname === '/api/agent/remediation-outcome-learner';
 			const isTestFirstRoute = pathname === '/api/agent/test-first';
 			const isReviewFeedbackRoute = pathname === '/api/agent/review-feedback';
 			const isReviewChangeSimulatorRoute = pathname === '/api/agent/review-change-simulator';
@@ -133,7 +136,7 @@ export function createAgentJobHttpServer(
 			const isReviewRolloutEvaluationRoute = pathname === '/api/agent/review-rollout-evaluation';
 			const isKnowledgeStewardRoute = pathname === '/api/agent/knowledge-steward';
 			const isReviewLoopRoute = pathname === '/api/agent/review-loop';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isReviewLoopRoute) {
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isRemediationOutcomeLearnerRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isReviewLoopRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -236,6 +239,17 @@ export function createAgentJobHttpServer(
 				}
 				const job = manager.createTestFirstJob(request.finding, { candidateWorkspaceRoot });
 				sendJson(res, 202, job);
+				return;
+			}
+
+			if (isRemediationOutcomeLearnerRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseRemediationOutcomeLearnerRequest(await readJsonBody(req));
+				const plan = getRemediationOutcomeLearning(manager, request);
+				sendJson(res, 200, { ...plan, summary: formatRemediationOutcomeLearningSummary(plan) });
 				return;
 			}
 
@@ -764,6 +778,22 @@ function parseNumber(
 	return value;
 }
 
+function parseRemediationOutcomeLearnerRequest(value: unknown): RemediationOutcomeLearnerOptions {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	const rawJobIds = body.jobIds ?? body.job_ids;
+	if (rawJobIds === undefined) {
+		return {};
+	}
+	if (!Array.isArray(rawJobIds) || rawJobIds.length > REMEDIATION_OUTCOME_MAX_JOBS
+		|| rawJobIds.some(id => typeof id !== 'string' || !id.trim())) {
+		throw new HttpBadRequest(`jobIds must be an array of at most ${REMEDIATION_OUTCOME_MAX_JOBS} non-empty job IDs.`);
+	}
+	if (new Set(rawJobIds).size !== rawJobIds.length) {
+		throw new HttpBadRequest('jobIds must be unique.');
+	}
+	return { jobIds: rawJobIds as string[] };
+}
+
 function parseRemediationWorkflowRequest(value: unknown): RemediationWorkflowOptions {
 	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
 	const rawJobIds = body.jobIds ?? body.job_ids;
@@ -957,7 +987,7 @@ function errorStatus(error: unknown): number {
 		}
 		return 409;
 	}
-	if (error instanceof HttpBadRequest || error instanceof CiRemediationInputError || error instanceof RegressionTriageInputError || error instanceof RemediationWorkflowInputError || error instanceof SyntaxError) {
+	if (error instanceof HttpBadRequest || error instanceof CiRemediationInputError || error instanceof RegressionTriageInputError || error instanceof RemediationWorkflowInputError || error instanceof RemediationOutcomeLearnerInputError || error instanceof SyntaxError) {
 		return 400;
 	}
 	return 500;

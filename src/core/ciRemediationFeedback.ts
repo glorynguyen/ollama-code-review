@@ -66,7 +66,7 @@ export function buildCiRemediationFeedback(jobs: readonly AgentJob[]): CiRemedia
 		if (hasFailure) {
 			failedFindings += 1;
 		}
-		const failureStage = getFailureStage(latest);
+		const failureStage = getCiRemediationFailureStage(latest);
 		return {
 			findingId,
 			jobIds: ordered.map(job => job.id),
@@ -92,7 +92,7 @@ export function buildCiRemediationFeedback(jobs: readonly AgentJob[]): CiRemedia
 	};
 }
 
-function getFailureStage(job: AgentJob): CiRemediationFailureStage | undefined {
+export function getCiRemediationFailureStage(job: AgentJob): CiRemediationFailureStage | undefined {
 	if (job.status === 'error') {
 		const failedStep = [...job.steps].reverse().find(step => step.status === 'failed');
 		if (failedStep) {

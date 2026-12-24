@@ -512,6 +512,40 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.listJobs().length, 0);
 	});
 
+	test('exposes read-only remediation outcome learning through authenticated HTTP', async () => {
+		const created = await request(server!.port, 'POST', '/api/agent/ci-remediation', {
+			sarif: ciSarif,
+			candidateWorkspaceRoot: '/tmp/candidate',
+		});
+		assert.strictEqual(created.status, 202);
+		const id = created.body.jobs[0].id as string;
+		await waitForHttpStatus(server!.port, id, 'approval_required');
+		await request(server!.port, 'POST', `/api/agent/jobs/${id}/approve`);
+		await waitForHttpStatus(server!.port, id, 'applied');
+
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/remediation-outcome-learner', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/remediation-outcome-learner', {
+			jobIds: [id],
+			sarif: 'raw-sarif-secret',
+			jobs: [{ id, fix: { code: 'generated-fix-secret' } }],
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'monitor');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.metrics.totalJobs, 1);
+		assert.strictEqual(response.body.findings[0].outcome, 'applied');
+		assert.strictEqual(response.body.approval.retry, false);
+		assert.strictEqual(response.body.approval.testFirst, false);
+		assert.match(response.body.summary, /Read-only outcome learning/);
+		assert.strictEqual(response.text.includes('raw-sarif-secret'), false);
+		assert.strictEqual(response.text.includes('generated-fix-secret'), false);
+		assert.strictEqual(response.text.includes('SQL injection'), false);
+		assert.strictEqual(response.text.includes('src/db.ts'), false);
+		const invalid = await request(server!.port, 'POST', '/api/agent/remediation-outcome-learner', { jobIds: [id, id] });
+		assert.strictEqual(invalid.status, 400);
+	});
+
 	test('exposes read-only remediation workflow orchestration through authenticated HTTP', async () => {
 		const created = await request(server!.port, 'POST', '/api/agent/ci-remediation', {
 			sarif: ciSarif,

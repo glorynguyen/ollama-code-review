@@ -194,6 +194,21 @@ For sufficient completed evidence, the evaluator compares canary metrics with th
 
 `promote` returns `approval_required` with benchmark validation; `rollback_review`, `manual_review`, and `insufficient_evidence` return `manual_review`; `continue` returns `none`. Every plan is `dryRun: true`. The evaluator never promotes, rolls back, calls providers, changes configuration, pushes, or deploys; those actions require separate explicit approval flows. Outputs contain stable IDs, aggregate metrics/deltas, reasons, thresholds, and approval boundaries only.
 
+## Agentic remediation outcome learner
+
+`learn_remediation_outcomes` is a read-only MCP learner for bounded CI/test-first remediation history. The authenticated loopback HTTP equivalent is `POST /api/agent/remediation-outcome-learner` with the same token requirements as other agent routes.
+
+It accepts only `job_ids` (HTTP: `jobIds` or `job_ids`): up to 20 unique CI remediation or test-first job IDs. Their finding history is loaded through the existing job manager; omit the IDs to use the latest bounded history. Raw SARIF, complete jobs, findings, diffs, generated fixes, test code, and verification output are not accepted into the plan or returned.
+
+The response contains stable finding/job IDs, lifecycle and failure-stage labels, attempts, recovery state, red/green test-first evidence booleans, per-finding and aggregate verification counts, actions, aggregate patterns, and explicit approval boundaries. Recommendations are:
+
+- `retry_with_approval`: only for the latest eligible CI pre-apply verification failure with fewer than two attempts and no active/later job or existing retry. After two attempts, the finding remains `manual_review`.
+- `test_first_with_approval`: for repeated generate or pre-apply verification patterns with sufficient evidence, low aggregate recovery (below 50%), and remaining bounded history. Test-first failures and exhausted retry histories remain `manual_review`; this recommendation never uses ordinary CI retry.
+- `manual_review`: for approval/cancellation gates, failed or incomplete test-first evidence, post-apply failures, and outcomes that do not meet retry/test-first gates.
+- `monitor`: for active, recovered, or verified applied outcomes without a new action.
+
+A learned pattern requires at least two findings with the same failure stage; singleton patterns are omitted. Test-first candidates and aggregate pattern strategy use a 50% recovery threshold. The plan is always `dryRun: true`; it never creates jobs, retries, applies changes, executes verification, pushes, or deploys. Retry and test-first recommendations remain in their separate explicit approval flows.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:
