@@ -58,6 +58,7 @@
 | F-065 | Agentic Review Rollout Planner (read-only dry-run canary plan with schedule, rollback thresholds, and approval gates) | Implemented |
 | F-066 | Agentic Knowledge Steward (read-only knowledge/rule recommendations from aggregate evidence with deduplication and validation gates) | Implemented |
 | F-067 | Agentic Review Loop Orchestrator (read-only multi-stage planning with dependency gates and approval boundaries) | Implemented |
+| F-068 | Agentic Remediation Workflow Orchestrator (read-only CI/test-first triage, remediation, verification, and rollout evaluation with stable IDs and aggregate status) | Implemented |
 | F-039 | Review Trend Alerts (rolling baselines, threshold warnings, dashboard sparkline, opt-in Slack/Teams) | Implemented |
 | F-035 | File-Type Review Templates | Implemented |
 | F-036 | TODO / FIXME Finder | Implemented |
@@ -175,5 +176,6 @@ The following items appeared below as proposed, but are present in the current c
 | F-065 Agentic Review Rollout Planner | Read-only dry-run canary planning with bounded sample size, schedule, canary percentage, rollback thresholds, and explicit approval gates through MCP and authenticated HTTP |
 | F-066 Agentic Knowledge Steward | Read-only knowledge/rule recommendations from aggregate lifecycle, benchmark, CI, and pattern signals with deduplication, bounded output, and approval/validation gates through MCP and authenticated HTTP |
 | F-067 Agentic Review Loop Orchestrator | Read-only feedback, simulation, rollout, and knowledge stages with dependency gates, combined validation, bounded output, and explicit approval boundaries through MCP and authenticated HTTP |
+| F-068 Agentic Remediation Workflow Orchestrator | Read-only CI/test-first triage, remediation, verification, and optional rollout-evaluation stages with bounded job history, stable IDs, aggregate status, dependency/cancellation/manual-review gates, and explicit approval boundaries through MCP and authenticated HTTP |
 | F-035 File Templates | Glob-based prompt guidance from `.ollama-review.yaml` |
 | F-036 TODO Finder | TODO/FIXME/HACK/XXX detection in added lines |
