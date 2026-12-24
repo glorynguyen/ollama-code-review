@@ -1,3 +1,10 @@
+# [7.27.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.26.0...v7.27.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** add agentic knowledge steward ([533e338](https://github.com/glorynguyen/ollama-code-review/commit/533e338370ea5a1b2e26bff780b32fe803851382))
+
 # [7.26.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.25.0...v7.26.0) (2026-12-24)
 
 
