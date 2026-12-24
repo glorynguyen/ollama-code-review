@@ -51,12 +51,12 @@ export function getCiRemediationStatus(manager: AgentJobManager, jobIds: readonl
 		throw new Error('jobIds must be unique.');
 	}
 	const jobs = jobIds.map(id => manager.getJob(id));
-	if (jobs.some(job => !job.finding.id.startsWith('ci-'))) {
-		throw new Error('jobIds must reference CI remediation jobs.');
+	if (jobs.some(job => job.testFirst || !job.finding.id.startsWith('ci-'))) {
+		throw new Error('jobIds must reference CI remediation jobs without test-first metadata.');
 	}
 	const findingIds = new Set(jobs.map(job => job.finding.id));
 	const history = typeof manager.listJobs === 'function'
-		? manager.listJobs().filter(job => job.finding.id.startsWith('ci-') && findingIds.has(job.finding.id))
+		? manager.listJobs().filter(job => !job.testFirst && job.finding.id.startsWith('ci-') && findingIds.has(job.finding.id))
 		: jobs;
 	const historyIds = new Set(history.map(job => job.id));
 	for (const job of jobs) {

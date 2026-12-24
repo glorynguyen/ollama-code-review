@@ -1,10 +1,16 @@
 import {
 	runVerifiedAgentLoop,
+	type AgentLoopDependencies,
 	type AgentLoopFinding,
 	type AgentLoopStatus,
 	type AgentLoopStep,
 	type AgentLoopVerificationResult,
+	type TestFirstArtifact,
+	type TestFirstContext,
+	type TestFirstEvidence,
+	type TestFirstPhase,
 } from './agentLoop';
+import { runTestFirstAgentLoop } from './testFirstLoop';
 
 export const AGENT_JOB_MAX_ATTEMPTS = 2;
 
@@ -19,6 +25,7 @@ export interface AgentJobRetryContext {
 export interface AgentJobContext {
 	candidateWorkspaceRoot: string;
 	retry?: AgentJobRetryContext;
+	testFirst?: TestFirstContext;
 }
 
 export interface AgentJob {
@@ -27,6 +34,7 @@ export interface AgentJob {
 	retryOf?: string;
 	attempt?: number;
 	status: AgentJobStatus;
+	testFirst?: TestFirstEvidence;
 	fix?: unknown;
 	verification?: AgentLoopVerificationResult;
 	postApplyVerification?: AgentLoopVerificationResult;
@@ -37,12 +45,19 @@ export interface AgentJob {
 	updatedAt: string;
 }
 
+export interface TestFirstAgentDependencies {
+	generateTest(finding: AgentLoopFinding, context: AgentJobContext): Promise<TestFirstArtifact | undefined>;
+	runTest(artifact: TestFirstArtifact, phase: TestFirstPhase, context: AgentJobContext, fix?: unknown): Promise<AgentLoopVerificationResult>;
+	applyTest?(artifact: TestFirstArtifact, fix: unknown, context: AgentJobContext): Promise<void>;
+}
+
 export interface AgentJobDependencies {
 	generateFix(finding: AgentLoopFinding, context: AgentJobContext): Promise<unknown>;
 	verifyFix(fix: unknown, context: AgentJobContext): Promise<AgentLoopVerificationResult>;
 	applyFix?(fix: unknown, context: AgentJobContext): Promise<void>;
 	verifyAppliedFix?(fix: unknown, context: AgentJobContext): Promise<AgentLoopVerificationResult>;
 	isCancelled?(context: AgentJobContext): boolean | Promise<boolean>;
+	testFirst?: TestFirstAgentDependencies;
 }
 
 export interface AgentJobStore {
@@ -56,7 +71,7 @@ export interface AgentJobManagerOptions {
 	jobStore?: AgentJobStore;
 }
 
-export type AgentJobErrorCode = 'NOT_FOUND' | 'NOT_WAITING_FOR_APPROVAL' | 'ALREADY_FINISHED' | 'RETRY_NOT_ALLOWED';
+export type AgentJobErrorCode = 'NOT_FOUND' | 'NOT_WAITING_FOR_APPROVAL' | 'ALREADY_FINISHED' | 'RETRY_NOT_ALLOWED' | 'TEST_FIRST_UNAVAILABLE' | 'TEST_FIRST_ACTIVE';
 
 export class AgentJobError extends Error {
 	constructor(public readonly code: AgentJobErrorCode, message: string) {
@@ -73,6 +88,7 @@ interface InternalAgentJob {
 	job: AgentJob;
 	context: AgentJobContext;
 	cancelRequested: boolean;
+	testFirst: boolean;
 	pendingApproval?: PendingApproval;
 }
 
@@ -110,9 +126,21 @@ export class AgentJobManager {
 		return this.startJob(finding, context);
 	}
 
+	createTestFirstJob(finding: AgentLoopFinding, context: AgentJobContext): AgentJob {
+		if (!this.dependencies.testFirst) {
+			throw new AgentJobError('TEST_FIRST_UNAVAILABLE', 'Test-first remediation runtime is not configured.');
+		}
+		const hasActiveJob = [...this.jobs.values()].some(candidate => candidate.job.finding.id === finding.id
+			&& !isTerminalStatus(candidate.job.status));
+		if (hasActiveJob) {
+			throw new AgentJobError('TEST_FIRST_ACTIVE', 'An active job already exists for this finding.');
+		}
+		return this.startJob(finding, context, undefined, true);
+	}
+
 	retryJob(id: string, context: AgentJobContext): AgentJob {
 		const source = this.requireJob(id);
-		if (!source.job.finding.id.startsWith('ci-') || source.job.status !== 'verification_failed') {
+		if (source.job.testFirst || !source.job.finding.id.startsWith('ci-') || source.job.status !== 'verification_failed') {
 			throw new AgentJobError('RETRY_NOT_ALLOWED', 'Only the latest CI remediation verification failure can be retried.');
 		}
 		if (typeof context?.candidateWorkspaceRoot !== 'string' || !context.candidateWorkspaceRoot.trim()) {
@@ -138,7 +166,7 @@ export class AgentJobManager {
 		});
 	}
 
-	private startJob(finding: AgentLoopFinding, context: AgentJobContext, retry?: RetryMetadata): AgentJob {
+	private startJob(finding: AgentLoopFinding, context: AgentJobContext, retry?: RetryMetadata, testFirst = false): AgentJob {
 		const id = this.createId();
 		if (this.jobs.has(id)) {
 			throw new Error(`Agent job ID already exists: ${id}`);
@@ -165,6 +193,7 @@ export class AgentJobManager {
 				} : {}),
 			},
 			cancelRequested: false,
+			testFirst,
 		};
 		this.jobs.set(id, internal);
 		internal.job.status = 'running';
@@ -205,55 +234,70 @@ export class AgentJobManager {
 
 	private async execute(internal: InternalAgentJob): Promise<void> {
 		try {
-			const result = await runVerifiedAgentLoop<unknown, AgentJobContext>(
-				internal.job.finding,
-				internal.context,
-				{
-					generateFix: async (finding, context) => {
+			const dependencies: AgentLoopDependencies<unknown, AgentJobContext> = {
+				generateFix: async (finding, context) => {
+					if (internal.cancelRequested) {
+						return undefined;
+					}
+					const fix = await this.dependencies.generateFix(finding, context);
+					if (fix !== undefined && fix !== null) {
+						internal.job.fix = fix;
+						this.touch(internal);
+					}
+					return fix;
+				},
+				verifyFix: async (fix, context) => {
+					if (internal.cancelRequested) {
+						return { ran: false, passed: false, summary: 'Cancelled' };
+					}
+					const verification = await this.dependencies.verifyFix(fix, context);
+					internal.job.verification = verification;
+					this.touch(internal);
+					return verification;
+				},
+				requestApproval: (fix, verification) => this.requestApproval(internal, fix, verification),
+				applyFix: this.dependencies.applyFix
+					? async (fix, context) => {
 						if (internal.cancelRequested) {
-							return undefined;
+							throw new Error('Agent job cancelled');
 						}
-						const fix = await this.dependencies.generateFix(finding, context);
-						if (fix !== undefined && fix !== null) {
-							internal.job.fix = fix;
-							this.touch(internal);
-						}
-						return fix;
-					},
-					verifyFix: async (fix, context) => {
+						internal.job.status = 'running';
+						this.touch(internal);
+						await this.dependencies.applyFix!(fix, context);
+					}
+					: undefined,
+				verifyAppliedFix: this.dependencies.verifyAppliedFix
+					? async (fix, context) => {
 						if (internal.cancelRequested) {
 							return { ran: false, passed: false, summary: 'Cancelled' };
 						}
-						const verification = await this.dependencies.verifyFix(fix, context);
-						internal.job.verification = verification;
+						const verification = await this.dependencies.verifyAppliedFix!(fix, context);
+						internal.job.postApplyVerification = verification;
 						this.touch(internal);
 						return verification;
+					}
+					: undefined,
+				isCancelled: async context => internal.cancelRequested || await this.dependencies.isCancelled?.(context) === true,
+			};
+			const result = internal.testFirst && this.dependencies.testFirst
+				? await runTestFirstAgentLoop(internal.job.finding, internal.context, {
+					...dependencies,
+					generateTest: this.dependencies.testFirst.generateTest,
+					runTest: this.dependencies.testFirst.runTest,
+					applyTest: this.dependencies.testFirst.applyTest,
+					onEvidence: evidence => {
+						internal.job.testFirst = evidence;
+						this.touch(internal);
 					},
-					requestApproval: (fix, verification) => this.requestApproval(internal, fix, verification),
-					applyFix: this.dependencies.applyFix
-						? async (fix, context) => {
-							if (internal.cancelRequested) {
-								throw new Error('Agent job cancelled');
-							}
-							internal.job.status = 'running';
-							this.touch(internal);
-							await this.dependencies.applyFix!(fix, context);
-						}
-						: undefined,
-					verifyAppliedFix: this.dependencies.verifyAppliedFix
-						? async (fix, context) => {
-							if (internal.cancelRequested) {
-								return { ran: false, passed: false, summary: 'Cancelled' };
-							}
-							const verification = await this.dependencies.verifyAppliedFix!(fix, context);
-							internal.job.postApplyVerification = verification;
-							this.touch(internal);
-							return verification;
-						}
-						: undefined,
-					isCancelled: async context => internal.cancelRequested || await this.dependencies.isCancelled?.(context) === true,
-				},
-			);
+				})
+				: await runVerifiedAgentLoop<unknown, AgentJobContext>(
+					internal.job.finding,
+					internal.context,
+					dependencies,
+				);
+			if (result.testFirst !== undefined) {
+				internal.job.testFirst = result.testFirst;
+			}
 			if (result.fix !== undefined) {
 				internal.job.fix = result.fix;
 			}
@@ -314,6 +358,13 @@ export class AgentJobManager {
 			...internal.job,
 			finding: { ...internal.job.finding },
 			steps: internal.job.steps.map(step => ({ ...step })),
+			...(internal.job.testFirst ? {
+				testFirst: {
+					...internal.job.testFirst,
+					preFix: { ...internal.job.testFirst.preFix },
+					...(internal.job.testFirst.postFix ? { postFix: { ...internal.job.testFirst.postFix } } : {}),
+				},
+			} : {}),
 		};
 	}
 
@@ -344,6 +395,7 @@ export class AgentJobManager {
 				job,
 				context: { candidateWorkspaceRoot: '' },
 				cancelRequested: true,
+				testFirst: false,
 			});
 		}
 	}

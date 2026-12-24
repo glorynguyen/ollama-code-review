@@ -65,6 +65,21 @@ Call it with optional `job_ids` (maximum 20, unique) and an optional `trend` obj
 
 The authenticated loopback HTTP equivalent is `POST /api/agent/regression-triage` with the same fields in camelCase (`jobIds`, `trend`). It requires the same token as other job routes. `retry_with_approval` actions recommend the existing write-gated `retry_agent_job` tool, but the planner never executes it. `manual_review`, `monitor`, and `none` do not recommend an automatic mutation. Any actual retry, apply, push, deploy, or comment still requires the existing explicit approval flow.
 
+## Test-first agentic remediation
+
+`create_test_first_job` is an opt-in, write-gated MCP tool for a red/green remediation workflow. The authenticated loopback HTTP equivalent is `POST /api/agent/test-first` with `finding` and `candidateWorkspaceRoot`; it uses the same token and workspace-boundary checks as other job routes.
+
+The host must provide a finding with `file` and `line`, enable `verification.enabled`, and configure trusted verification commands. The workflow is:
+
+1. Generate a focused regression test and scan it for hardcoded secrets.
+2. Stage the test only in a disposable candidate workspace and run it against the unfixed source. The run must execute and fail; a passing or unavailable pre-fix test stops the job before fix generation.
+3. Generate a fix and run ordinary verification plus the focused test against the fixed candidate. Both must pass before approval is requested.
+4. Wait for explicit approval. Only then apply the source edit and the approved test-file change, followed by optional post-apply verification in a fresh candidate copy.
+
+Existing test files are appended only after stale-content checks; new test files are created only inside the candidate until approval. Source and test files are never changed before approval. Generated test code and raw test output are not included in persisted `testFirst` evidence, and generated fix content remains omitted from persistence. Duplicate active jobs for the same finding are rejected, and test-first CI jobs cannot use the ordinary `retry_agent_job` path or ordinary CI feedback grouping.
+
+If an approved test-file write fails after the source edit, the job reports an error without automatic rollback. Configure focused test commands through the host runtime when ordinary verification commands are broader than the regression test.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

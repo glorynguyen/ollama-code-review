@@ -72,7 +72,8 @@ export function createAgentJobHttpServer(
 			const isCiRemediationRoute = pathname === '/api/agent/ci-remediation';
 			const isCiRemediationStatusRoute = pathname === '/api/agent/ci-remediation/status';
 			const isRegressionTriageRoute = pathname === '/api/agent/regression-triage';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute) {
+			const isTestFirstRoute = pathname === '/api/agent/test-first';
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isTestFirstRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -94,6 +95,21 @@ export function createAgentJobHttpServer(
 				} else {
 					sendJson(res, 200, snapshot);
 				}
+				return;
+			}
+
+			if (isTestFirstRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseCreateJobRequest(await readJsonBody(req));
+				const candidateWorkspaceRoot = await options.resolveCandidateWorkspaceRoot(request.candidateWorkspaceRoot);
+				if (!candidateWorkspaceRoot.trim()) {
+					throw new HttpBadRequest('Resolved candidate workspace root is empty.');
+				}
+				const job = manager.createTestFirstJob(request.finding, { candidateWorkspaceRoot });
+				sendJson(res, 202, job);
 				return;
 			}
 

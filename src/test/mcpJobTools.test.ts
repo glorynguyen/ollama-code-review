@@ -68,6 +68,10 @@ suite('MCP Agent Job Tools Test Suite', () => {
 			generateFix: async () => ({ code: 'fixed' }),
 			verifyFix: async () => ({ ran: true, passed: true, summary: 'passed' }),
 			applyFix: async () => {},
+			testFirst: {
+				generateTest: async () => ({ filePath: 'src/example.test.ts', code: 'test code' }),
+				runTest: async (_artifact, phase) => ({ ran: true, passed: phase === 'post_fix', summary: 'test result' }),
+			},
 		});
 		originalGetConfig = mcpBridge.getConfig;
 		originalResolveRepositoryPath = mcpBridge.resolveRepositoryPath;
@@ -94,7 +98,7 @@ suite('MCP Agent Job Tools Test Suite', () => {
 	test('registers lifecycle mutation tools only with write access', () => {
 		const { tools, server } = createServer();
 		registerJobTools(server, manager, true);
-		for (const name of ['create_agent_job', 'create_ci_remediation_jobs', 'retry_agent_job', 'approve_agent_job', 'deny_agent_job', 'cancel_agent_job']) {
+		for (const name of ['create_agent_job', 'create_ci_remediation_jobs', 'create_test_first_job', 'retry_agent_job', 'approve_agent_job', 'deny_agent_job', 'cancel_agent_job']) {
 			assert.strictEqual(tools.has(name), true, name);
 		}
 	});
@@ -124,6 +128,24 @@ suite('MCP Agent Job Tools Test Suite', () => {
 		const approved = await tools.get('approve_agent_job')!({ job_id: job.id });
 		assert.strictEqual(approved.isError, undefined);
 		await waitForStatus(manager, job.id, 'applied');
+	});
+
+	test('creates and approves a test-first job through MCP', async () => {
+		allowWriteTools = true;
+		const { tools, server } = createServer();
+		registerJobTools(server, manager, true);
+		const created = await tools.get('create_test_first_job')!({
+			finding,
+			candidate_workspace_root: '/tmp/candidate',
+		});
+		assert.strictEqual(created.isError, undefined);
+		const job = JSON.parse(created.content[0].text);
+		await waitForStatus(manager, job.id, 'approval_required');
+		assert.strictEqual(manager.getJob(job.id).testFirst?.preFix.passed, false);
+		const approved = await tools.get('approve_agent_job')!({ job_id: job.id });
+		assert.strictEqual(approved.isError, undefined);
+		await waitForStatus(manager, job.id, 'applied');
+		assert.strictEqual(manager.getJob(job.id).testFirst?.postFix?.passed, true);
 	});
 
 	test('creates and approves CI remediation jobs from SARIF through MCP', async () => {
@@ -199,6 +221,19 @@ suite('MCP Agent Job Tools Test Suite', () => {
 		registerJobTools(server, manager, true);
 		allowWriteTools = false;
 		const result = await tools.get('create_agent_job')!({
+			finding,
+			candidate_workspace_root: '/tmp/candidate',
+		});
+		assert.strictEqual(result.isError, true);
+		assert.match(result.content[0].text, /disabled/);
+		assert.strictEqual(manager.listJobs().length, 0);
+	});
+
+	test('checks write access again for test-first jobs', async () => {
+		const { tools, server } = createServer();
+		registerJobTools(server, manager, true);
+		allowWriteTools = false;
+		const result = await tools.get('create_test_first_job')!({
 			finding,
 			candidate_workspace_root: '/tmp/candidate',
 		});

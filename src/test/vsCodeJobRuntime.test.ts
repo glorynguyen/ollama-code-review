@@ -141,6 +141,71 @@ suite('VS Code Agent Job Runtime Test Suite', () => {
 		}
 	});
 
+	test('runs test-first red/green evidence in candidates and applies test changes only after approval', async () => {
+		const root = createWorkspace();
+		const testPath = path.join(root, 'src', 'file.test.ts');
+		const originalTestCode = 'original test\n';
+		const generatedTestCode = 'test("regression");';
+		fs.writeFileSync(testPath, originalTestCode);
+		const observations: Array<{ code: string; testCode?: string; cwd: string }> = [];
+		const exitCodes = [1, 0, 0];
+		const spawn = ((_command: string, _args: readonly string[], options: { cwd: string }) => {
+			const invocation = observations.length;
+			const candidateTestPath = path.join(options.cwd, 'src', 'file.test.ts');
+			observations.push({
+				code: fs.readFileSync(path.join(options.cwd, 'src', 'file.ts'), 'utf8'),
+				testCode: fs.existsSync(candidateTestPath) ? fs.readFileSync(candidateTestPath, 'utf8') : undefined,
+				cwd: options.cwd,
+			});
+			const child = new EventEmitter() as unknown as ChildProcess;
+			(child as unknown as { stdout: EventEmitter }).stdout = new EventEmitter();
+			(child as unknown as { stderr: EventEmitter }).stderr = new EventEmitter();
+			child.kill = () => true;
+			setImmediate(() => child.emit('close', exitCodes[invocation] ?? 0));
+			return child;
+		}) as SpawnFunction;
+		try {
+			const manager = createVsCodeAgentJobRuntime({
+				generateFix: async () => ({ code: fixedCode, explanation: 'fixed' }),
+				generateTests: async () => ({ code: generatedTestCode, explanation: 'regression test' }),
+				getLanguageId: () => 'typescript',
+				getTestFramework: () => 'jest',
+				getVerificationConfig: () => ({ enabled: true, autoDetect: false, commands: [], timeoutMs: 1_000 }),
+				configuredCommands: ['fake-check'],
+				testFirstCommands: [{ label: 'fake-test', command: 'fake-test' }],
+				spawnFn: spawn,
+				applyEdit: async (fix: VsCodeAgentJobFix) => {
+					const updatedCode = fix.originalFileCode.slice(0, fix.startOffset)
+						+ fix.fixedCode
+						+ fix.originalFileCode.slice(fix.endOffset);
+					fs.writeFileSync(path.join(root, 'src', 'file.ts'), updatedCode);
+				},
+			});
+			const created = manager.createTestFirstJob(finding, { candidateWorkspaceRoot: root });
+			await waitForStatus(manager, created.id, 'approval_required');
+			assert.strictEqual(readSource(root), originalCode);
+			assert.strictEqual(fs.readFileSync(testPath, 'utf8'), originalTestCode);
+			assert.strictEqual(observations.length, 3);
+			assert.strictEqual(observations[0].code, originalCode);
+			assert.strictEqual(observations[1].code, fixedFileCode);
+			assert.strictEqual(observations[2].code, fixedFileCode);
+			assert.strictEqual(observations[0].testCode, `${originalTestCode}${generatedTestCode}`);
+			assert.strictEqual(observations[2].testCode, `${originalTestCode}${generatedTestCode}`);
+			for (const observation of observations) {
+				assert.notStrictEqual(observation.cwd, root);
+				assert.throws(() => fs.statSync(observation.cwd), /ENOENT/);
+			}
+			manager.approveJob(created.id);
+			await waitForStatus(manager, created.id, 'applied');
+			assert.strictEqual(readSource(root), fixedFileCode);
+			assert.strictEqual(fs.readFileSync(testPath, 'utf8'), `${originalTestCode}${generatedTestCode}`);
+			assert.strictEqual(manager.getJob(created.id).testFirst?.preFix.passed, false);
+			assert.strictEqual(manager.getJob(created.id).testFirst?.postFix?.passed, true);
+		} finally {
+			fs.rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test('uses retry metadata in the generation prompt without raw verification output', async () => {
 		const root = createWorkspace();
 		try {
