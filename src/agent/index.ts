@@ -15,6 +15,8 @@ export {
 	MAX_CI_REMEDIATION_JOBS,
 } from './ciRemediation';
 export type { CiRemediationJobOptions, CiRemediationJobResult } from './ciRemediation';
+export { getRegressionTriagePlan, RegressionTriageInputError } from './regressionTriage';
+export type { RegressionTriageOptions } from './regressionTriage';
 export { createVsCodeAgentJobRuntime } from './vsCodeJobRuntime';
 export type { VsCodeAgentJobFix, VsCodeAgentJobRuntimeOptions } from './vsCodeJobRuntime';
 export { AgentFileStore } from './persistence';

@@ -57,6 +57,14 @@ To execute an eligible recommendation, call the write-gated MCP tool `retry_agen
 
 The Markdown summary and CLI JSON expose these recommendations, retry linkage, and recovery counts. The summary can be copied into a CI log or PR manually; the status APIs and CLI do not approve jobs, post comments, push changes, or independently rerun verification. Post-apply verification is performed by the host after an approved apply, and a failed post-apply check makes the CLI exit unsuccessfully without rolling back the edit.
 
+## Agentic regression triage
+
+`get_regression_triage` is a read-only MCP planning tool for coding agents. It combines bounded CI remediation history with optional aggregate F-039 trend evidence and returns a status, priority, root-cause hypotheses, evidence, and recommended next actions. It does not call an AI provider, execute verification commands, or change files.
+
+Call it with optional `job_ids` (maximum 20, unique) and an optional `trend` object containing `repo`, `branch`, `currentScore`, `baselineAverage`, `dropPercent`, and optional `thresholdPercent`, `windowDays`, and `sampleSize`. Omit `job_ids` to use the latest bounded CI history. Job IDs select the CI context; the planner does not infer repository/branch metadata from jobs. A trend signal is present only when `dropPercent` is strictly greater than the threshold (default `20`); exactly 20% does not alert. The response includes a Markdown `summary` and never includes review text, findings, diffs, generated fixes, or raw verification output.
+
+The authenticated loopback HTTP equivalent is `POST /api/agent/regression-triage` with the same fields in camelCase (`jobIds`, `trend`). It requires the same token as other job routes. `retry_with_approval` actions recommend the existing write-gated `retry_agent_job` tool, but the planner never executes it. `manual_review`, `monitor`, and `none` do not recommend an automatic mutation. Any actual retry, apply, push, deploy, or comment still requires the existing explicit approval flow.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

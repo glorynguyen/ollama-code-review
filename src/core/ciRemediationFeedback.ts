@@ -136,7 +136,7 @@ function getRecommendation(job: AgentJob, attempts: number): CiRemediationFeedba
 	if (job.status === 'verification_failed') {
 		return attempts < CI_REMEDIATION_FEEDBACK_MAX_ATTEMPTS ? 'retry_with_approval' : 'manual_review';
 	}
-	if (['no_fix', 'verification_unavailable', 'post_apply_verification_failed', 'apply_unavailable', 'error'].includes(job.status)) {
+	if (['no_fix', 'verification_unavailable', 'approval_denied', 'post_apply_verification_failed', 'apply_unavailable', 'error'].includes(job.status)) {
 		return 'manual_review';
 	}
 	return 'none';

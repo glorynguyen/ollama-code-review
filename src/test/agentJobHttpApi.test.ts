@@ -211,6 +211,26 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.listJobs().length, 0);
 	});
 
+	test('exposes read-only regression triage through authenticated HTTP', async () => {
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/regression-triage', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/regression-triage', {
+			trend: {
+				repo: 'repo-a',
+				branch: 'main',
+				currentScore: 50,
+				baselineAverage: 100,
+				dropPercent: 50,
+				thresholdPercent: 20,
+			},
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'manual_review');
+		assert.strictEqual(response.body.trendRegression, true);
+		assert.match(response.body.summary, /## Agentic Regression Triage/);
+		assert.strictEqual(manager.listJobs().length, 0);
+	});
+
 	test('exposes observability JSON and an HTML dashboard', async () => {
 		evaluationRuns = [{
 			model: 'model-a',

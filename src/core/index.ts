@@ -8,3 +8,4 @@ export * from './ciRemediation';
 export * from './ciRemediationStatus';
 export * from './ciRemediationFeedback';
 export * from './observability';
+export * from './regressionTriage';
