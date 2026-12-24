@@ -138,6 +138,21 @@ The planner returns at most five recommendations. Repeated false positives (at l
 
 The response includes aggregate metrics, prioritized recommendations, evidence, targets, and explicit approval boundaries. `dryRun` is always `true`; knowledge-base changes, rule changes, configuration changes, pushes, and deploys are always `false`. Benchmark-backed knowledge/rule changes require `approval_required`; false-positive and CI evidence require `manual_review`; mixed evidence requires `benchmark_and_manual_review`. No files or configuration are changed.
 
+## Agentic review loop orchestrator
+
+`orchestrate_review_loop` is a read-only MCP planner that coordinates the existing F-063–F-066 planners. The authenticated loopback HTTP equivalent is `POST /api/agent/review-loop` with the same token requirements as other agent routes.
+
+It accepts the aggregate lifecycle, benchmark, CI, baseline/candidate, rollout, pattern, and existing-knowledge inputs defined by those planners. The response contains four dependency-linked stages:
+
+- `feedback`: feedback optimization with no upstream dependency.
+- `simulation`: change simulation depending on `feedback`; it is skipped when baseline is missing.
+- `rollout`: dry-run rollout depending on `simulation`; it runs only when simulation is `approval_required` with a promotable candidate.
+- `knowledge`: knowledge stewardship depending on `feedback`.
+
+A stage with `manual_review` status skips its downstream stages and preserves the reason. A combined `benchmark_and_manual_review` validation is retained in the overall plan; it does not execute anything and still requires both approval and the relevant validation before real changes. Each stage includes its status, approval requirement, validation, dependencies, and optional skipped reason.
+
+The orchestrator never calls providers, creates jobs, changes files or configuration, pushes, or deploys. Remediation and test-first job execution remain in their existing separate explicit approval flows. Inputs and outputs remain aggregate-only and do not include raw review text, findings, diffs, benchmark cases, verification output, knowledge YAML, or rule content.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

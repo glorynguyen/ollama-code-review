@@ -20,6 +20,7 @@ All roadmap features (F-001 through F-034, F-037, F-043, F-044), plus F-045 and 
 - **F-064 Agentic Review Change Simulator** — read-only baseline/candidate what-if analysis with ranked promote, keep, and manual-review decisions, aggregate-only inputs, and approval/validation gates through MCP and authenticated HTTP.
 - **F-065 Agentic Review Rollout Planner** — read-only dry-run canary planning with bounded sample size, schedule, canary percentage, rollback thresholds, and explicit approval gates through MCP and authenticated HTTP.
 - **F-066 Agentic Knowledge Steward** — read-only knowledge/rule recommendations from aggregate lifecycle, benchmark, CI, and pattern signals with existing-knowledge deduplication and approval/validation gates through MCP and authenticated HTTP.
+- **F-067 Agentic Review Loop Orchestrator** — read-only feedback, simulation, rollout, and knowledge stages with dependency gates, combined validation, and explicit approval boundaries through MCP and authenticated HTTP.
 - **F-035 File-Type Templates** — glob-based prompt guidance from `.ollama-review.yaml`.
 - **F-036 TODO Finder** — TODO/FIXME/HACK/XXX detection in added lines.
 - **Agent Runtime and Observability** — VS Code-independent verified loop, HTTP/MCP job adapters, dashboard metrics, benchmark history, and dry-run schedule planning.
@@ -123,4 +124,4 @@ Validation priorities:
 4. Review benchmark history and per-model schedule plans before approving any paid live run.
 5. Only after explicit approval, run an opt-in live-provider benchmark and enable the disabled CI schedule template.
 
-After that, revisit the remaining product proposal: F-053 (team scorecard). F-064 Agentic Review Change Simulator, F-065 Agentic Review Rollout Planner, and F-066 Agentic Knowledge Steward are now implemented as read-only planners with aggregate-only inputs, ranked decisions, dry-run boundaries, and explicit approval/validation gates.
+After that, revisit the remaining product proposal: F-053 (team scorecard). F-064 Agentic Review Change Simulator, F-065 Agentic Review Rollout Planner, F-066 Agentic Knowledge Steward, and F-067 Agentic Review Loop Orchestrator are now implemented as read-only planners with aggregate-only inputs, ranked decisions, dependency gates, dry-run boundaries, and explicit approval/validation gates.

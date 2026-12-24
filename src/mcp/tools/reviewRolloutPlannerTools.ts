@@ -25,7 +25,7 @@ interface ToolResult {
 }
 
 const unitRate = z.number().min(0).max(1);
-const rolloutSchema = z.object({
+export const reviewRolloutOptionsSchema = z.object({
 	sampleSize: z.number().int().min(REVIEW_ROLLOUT_MIN_SAMPLE_SIZE).max(REVIEW_ROLLOUT_MAX_SAMPLE_SIZE).optional(),
 	canaryPercent: z.number().int().min(REVIEW_ROLLOUT_MIN_CANARY_PERCENT).max(REVIEW_ROLLOUT_MAX_CANARY_PERCENT).optional(),
 	schedule: z.object({
@@ -58,7 +58,7 @@ export function registerReviewRolloutPlannerTools(server: McpServer): void {
 				baseline: reviewChangeSignalSchema.describe('Aggregate baseline metrics and target identifiers only.'),
 				candidates: z.array(reviewChangeCandidateSchema).max(REVIEW_CHANGE_SIMULATOR_MAX_CANDIDATES).optional().describe('Bounded aggregate candidate signals; raw payload fields are not accepted.'),
 				candidateId: z.string().regex(REVIEW_CHANGE_SIMULATOR_ID_PATTERN).optional().describe('Candidate to plan; defaults to the simulator recommended candidate.'),
-				rollout: rolloutSchema.optional().describe('Dry-run canary sample, schedule and rollback thresholds; no execution is performed.'),
+				rollout: reviewRolloutOptionsSchema.optional().describe('Dry-run canary sample, schedule and rollback thresholds; no execution is performed.'),
 			},
 		},
 		async ({ baseline, candidates, candidateId, rollout }) => {

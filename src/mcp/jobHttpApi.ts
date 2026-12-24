@@ -57,6 +57,11 @@ import {
 	type ReviewKnowledgePatternSignal,
 	type ReviewKnowledgeStewardInput,
 } from '../core/reviewKnowledgeSteward';
+import {
+	buildReviewLoopOrchestration,
+	formatReviewLoopOrchestrationSummary,
+	type ReviewLoopOrchestratorInput,
+} from '../core/reviewLoopOrchestrator';
 
 export interface AgentJobHttpServerOptions {
 	getAuthToken(): string | Promise<string>;
@@ -117,7 +122,8 @@ export function createAgentJobHttpServer(
 			const isReviewChangeSimulatorRoute = pathname === '/api/agent/review-change-simulator';
 			const isReviewRolloutRoute = pathname === '/api/agent/review-rollout';
 			const isKnowledgeStewardRoute = pathname === '/api/agent/knowledge-steward';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isKnowledgeStewardRoute) {
+			const isReviewLoopRoute = pathname === '/api/agent/review-loop';
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isKnowledgeStewardRoute && !isReviewLoopRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -139,6 +145,17 @@ export function createAgentJobHttpServer(
 				} else {
 					sendJson(res, 200, snapshot);
 				}
+				return;
+			}
+
+			if (isReviewLoopRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseReviewLoopOrchestratorRequest(await readJsonBody(req));
+				const plan = buildReviewLoopOrchestration(request);
+				sendJson(res, 200, { ...plan, summary: formatReviewLoopOrchestrationSummary(plan) });
 				return;
 			}
 
@@ -386,6 +403,25 @@ function parseRetryJobRequest(value: unknown): { candidateWorkspaceRoot: string 
 		throw new HttpBadRequest('candidateWorkspaceRoot is required.');
 	}
 	return { candidateWorkspaceRoot };
+}
+
+function parseReviewLoopOrchestratorRequest(value: unknown): ReviewLoopOrchestratorInput {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	if (body.baseline === undefined && body.candidates !== undefined) {
+		throw new HttpBadRequest('baseline is required when candidates are provided.');
+	}
+	const candidateId = body.candidateId === undefined ? undefined : parseNonEmptyString(body.candidateId, 'candidateId');
+	if (candidateId && !REVIEW_CHANGE_SIMULATOR_ID_PATTERN.test(candidateId)) {
+		throw new HttpBadRequest('candidateId must be a stable identifier of at most 80 characters.');
+	}
+	return {
+		...parseReviewFeedbackOptimizationRequest(body),
+		...(body.baseline !== undefined ? parseReviewChangeSimulatorRequest(body) : {}),
+		...(candidateId ? { candidateId } : {}),
+		...(body.rollout !== undefined ? { rollout: parseReviewRolloutOptions(body.rollout) } : {}),
+		...(body.patterns !== undefined ? { patterns: parseKnowledgePatterns(body.patterns) } : {}),
+		...(body.existingKnowledgeIds !== undefined ? { existingKnowledgeIds: parseExistingKnowledgeIds(body.existingKnowledgeIds) } : {}),
+	};
 }
 
 function parseReviewKnowledgeStewardRequest(value: unknown): ReviewKnowledgeStewardInput {

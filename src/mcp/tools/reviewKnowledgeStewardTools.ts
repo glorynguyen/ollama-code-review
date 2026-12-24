@@ -20,7 +20,7 @@ interface ToolResult {
 }
 
 const optionalCount = z.number().int().nonnegative().optional();
-const patternSchema = z.object({
+export const reviewKnowledgePatternSchema = z.object({
 	id: z.string().regex(REVIEW_CHANGE_SIMULATOR_ID_PATTERN),
 	fileGlob: z.string().min(1).max(120).optional(),
 	category: z.string().min(1).max(120).optional(),
@@ -29,6 +29,7 @@ const patternSchema = z.object({
 	resolved: optionalCount,
 	falsePositives: optionalCount,
 });
+export const reviewExistingKnowledgeIdsSchema = z.array(z.string().regex(REVIEW_CHANGE_SIMULATOR_ID_PATTERN)).max(REVIEW_KNOWLEDGE_STEWARD_MAX_EXISTING_IDS).optional();
 
 function jsonResult(value: unknown): ToolResult {
 	return { content: [{ type: 'text', text: JSON.stringify(value ?? null, null, 2) }] };
@@ -48,8 +49,8 @@ export function registerReviewKnowledgeStewardTools(server: McpServer): void {
 				lifecycle: reviewLifecycleSchema.describe('Aggregate finding lifecycle counts only.'),
 				benchmarks: reviewBenchmarksSchema.describe('Aggregate benchmark metrics only; cases and raw errors are not accepted.'),
 				ciFeedback: reviewCiFeedbackSchema.describe('Aggregate CI remediation feedback only.'),
-				patterns: z.array(patternSchema).max(REVIEW_KNOWLEDGE_STEWARD_MAX_PATTERNS).optional().describe('Bounded aggregate pattern identifiers, optional workspace-relative glob/category identifiers, and counts only.'),
-				existingKnowledgeIds: z.array(z.string().regex(REVIEW_CHANGE_SIMULATOR_ID_PATTERN)).max(REVIEW_KNOWLEDGE_STEWARD_MAX_EXISTING_IDS).optional().describe('Stable IDs of existing knowledge entries or rules used only for deduplication.'),
+				patterns: z.array(reviewKnowledgePatternSchema).max(REVIEW_KNOWLEDGE_STEWARD_MAX_PATTERNS).optional().describe('Bounded aggregate pattern identifiers, optional workspace-relative glob/category identifiers, and counts only.'),
+				existingKnowledgeIds: reviewExistingKnowledgeIdsSchema.describe('Stable IDs of existing knowledge entries or rules used only for deduplication.'),
 			},
 		},
 		async ({ lifecycle, benchmarks, ciFeedback, patterns, existingKnowledgeIds }) => {

@@ -14,6 +14,7 @@ import { registerReviewFeedbackOptimizerTools } from './reviewFeedbackOptimizerT
 import { registerReviewChangeSimulatorTools } from './reviewChangeSimulatorTools';
 import { registerReviewRolloutPlannerTools } from './reviewRolloutPlannerTools';
 import { registerReviewKnowledgeStewardTools } from './reviewKnowledgeStewardTools';
+import { registerReviewLoopOrchestratorTools } from './reviewLoopOrchestratorTools';
 import { mcpBridge } from '../context';
 import type { AgentJobManager } from '../../core/agentJobs';
 import type { EvaluationRunProvider } from '../../core/observability';
@@ -40,6 +41,7 @@ export function registerAllTools(server: McpServer, options: RegisterAllToolsOpt
 	registerReviewChangeSimulatorTools(server);
 	registerReviewRolloutPlannerTools(server);
 	registerReviewKnowledgeStewardTools(server);
+	registerReviewLoopOrchestratorTools(server);
 	registerBrowserTools(server);      // get_workspace_repos
 	registerImpactTools(server);       // get_impacted_files (Phase 3: Impact Graph Agent)
 	if (allowWriteTools) {
