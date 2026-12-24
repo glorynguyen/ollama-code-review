@@ -40,6 +40,7 @@ It leverages the power of local large language models to provide feedback on:
 - **Review Trend Alerts** — rolling 7-day baselines, greater-than-threshold regression warnings, and an Analytics Dashboard sparkline.
 - **Agentic Regression Triage** — read-only trend + CI planning with root-cause hypotheses, bounded recommendations, and MCP/authenticated HTTP adapters.
 - **Test-first Agentic Remediation** — red/green regression tests in disposable candidates with approval-gated source and test-file apply.
+- **Agentic Review Feedback Optimizer** — read-only lifecycle, benchmark, and CI feedback analysis with prioritized configuration recommendations and validation gates.
 - **Agent Observability and Persistence** — pre-apply/post-apply verification, approval/apply metrics, provider/model evaluation grouping, and opt-in terminal job/evaluation history.
 - **File-Type Templates and TODO Finder** — per-glob prompt guidance and unresolved-marker detection in added lines.
 
@@ -562,6 +563,7 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 - `get_agent_observability`
 - `get_ci_remediation_status`
 - `get_regression_triage`
+- `optimize_review_feedback`
 
 **Write-gated agent job tools** (registered only when `mcp.allowWriteTools` is enabled):
 - `create_agent_job`
@@ -577,6 +579,8 @@ The VS Code composition root injects a production agent-job runtime into MCP. `r
 `get_regression_triage` provides a read-only agentic planning layer over CI job history and optional aggregate F-039 trend evidence. It returns root-cause hypotheses, bounded recommended actions, and a Markdown summary through MCP or authenticated `POST /api/agent/regression-triage`. It never calls AI, executes commands, or changes files; `retry_with_approval` only recommends the existing write-gated retry tool and still requires explicit approval. See the [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#agentic-regression-triage) guide for the input contract.
 
 `create_test_first_job` is an opt-in write-gated workflow for test-first remediation. It generates a focused regression test, requires a failing pre-fix run, generates and verifies a fix, requires a passing post-fix run, and only then requests approval before applying source and test changes. Candidate workspaces are disposable; test files are not written to the real workspace before approval. The authenticated HTTP equivalent is `POST /api/agent/test-first`. Verification must be enabled with trusted commands, and test-first CI jobs cannot use the ordinary retry path. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#test-first-agentic-remediation) for the full contract.
+
+`optimize_review_feedback` is a read-only planner over aggregate finding-lifecycle, benchmark, and CI feedback signals. It recommends profile, prompt, or model changes with evidence, priority, and required benchmark/manual-review validation; it never changes configuration or accepts raw review, finding, diff, benchmark-case, or verification content. The authenticated HTTP equivalent is `POST /api/agent/review-feedback`. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#agentic-review-feedback-optimizer) for thresholds and the approval contract.
 
 **Current MCP resources**
 - `review://scores`

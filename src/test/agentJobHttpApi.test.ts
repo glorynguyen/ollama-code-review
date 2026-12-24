@@ -236,6 +236,34 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.listJobs().length, 0);
 	});
 
+	test('exposes read-only review feedback optimization through authenticated HTTP', async () => {
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/review-feedback', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/review-feedback', {
+			lifecycle: { totalFindings: 20, dismissedFalsePositives: 6, recurring: 4, resolved: 1 },
+			benchmarks: [{
+				model: 'model-a',
+				totalCases: 4,
+				totalExpected: 10,
+				recall: 0.4,
+				falsePositiveRate: 0.5,
+				anchorAccuracy: 0.6,
+				averageScore: 0.4,
+				cases: [{ error: 'raw benchmark error' }],
+			}],
+			ciFeedback: { failedFindings: 3, manualReview: 2, recoveryRate: 0.2 },
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'approval_required');
+		assert.match(response.body.summary, /Read-only plan/);
+		assert.strictEqual(response.text.includes('raw benchmark error'), false);
+		const invalid = await request(server!.port, 'POST', '/api/agent/review-feedback', {
+			benchmarks: [{ totalCases: 4, totalExpected: 10, recall: 2, falsePositiveRate: 0.1, anchorAccuracy: 0.9, averageScore: 0.8 }],
+		});
+		assert.strictEqual(invalid.status, 400);
+		assert.strictEqual(manager.listJobs().length, 0);
+	});
+
 	test('exposes read-only regression triage through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/regression-triage', {}, '');
 		assert.strictEqual(unauthorized.status, 401);

@@ -17,6 +17,15 @@ import {
 	REGRESSION_TRIAGE_MAX_JOBS,
 	type RegressionTriageTrend,
 } from '../core/regressionTriage';
+import {
+	buildReviewFeedbackOptimization,
+	formatReviewFeedbackOptimizationSummary,
+	REVIEW_FEEDBACK_MAX_BENCHMARKS,
+	type ReviewBenchmarkSignal,
+	type ReviewCiFeedbackSignal,
+	type ReviewFeedbackOptimizationInput,
+	type ReviewLifecycleSignal,
+} from '../core/reviewFeedbackOptimizer';
 
 export interface AgentJobHttpServerOptions {
 	getAuthToken(): string | Promise<string>;
@@ -73,7 +82,8 @@ export function createAgentJobHttpServer(
 			const isCiRemediationStatusRoute = pathname === '/api/agent/ci-remediation/status';
 			const isRegressionTriageRoute = pathname === '/api/agent/regression-triage';
 			const isTestFirstRoute = pathname === '/api/agent/test-first';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isTestFirstRoute) {
+			const isReviewFeedbackRoute = pathname === '/api/agent/review-feedback';
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isTestFirstRoute && !isReviewFeedbackRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -95,6 +105,17 @@ export function createAgentJobHttpServer(
 				} else {
 					sendJson(res, 200, snapshot);
 				}
+				return;
+			}
+
+			if (isReviewFeedbackRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseReviewFeedbackOptimizationRequest(await readJsonBody(req));
+				const plan = buildReviewFeedbackOptimization(request);
+				sendJson(res, 200, { ...plan, summary: formatReviewFeedbackOptimizationSummary(plan) });
 				return;
 			}
 
@@ -298,6 +319,101 @@ function parseRetryJobRequest(value: unknown): { candidateWorkspaceRoot: string 
 		throw new HttpBadRequest('candidateWorkspaceRoot is required.');
 	}
 	return { candidateWorkspaceRoot };
+}
+
+function parseReviewFeedbackOptimizationRequest(value: unknown): ReviewFeedbackOptimizationInput {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	return {
+		...(body.lifecycle !== undefined ? { lifecycle: parseLifecycleSignal(body.lifecycle) } : {}),
+		...(body.benchmarks !== undefined ? { benchmarks: parseBenchmarkSignals(body.benchmarks) } : {}),
+		...(body.ciFeedback !== undefined ? { ciFeedback: parseCiFeedbackSignal(body.ciFeedback) } : {}),
+		...(body.currentProfile !== undefined ? { currentProfile: parseNonEmptyString(body.currentProfile, 'currentProfile') } : {}),
+		...(body.currentModel !== undefined ? { currentModel: parseNonEmptyString(body.currentModel, 'currentModel') } : {}),
+	};
+}
+
+function parseLifecycleSignal(value: unknown): ReviewLifecycleSignal {
+	const record = expectJsonRecord(value, 'lifecycle must be a JSON object.');
+	const result: Record<string, number> = {};
+	for (const field of ['totalFindings', 'dismissedFalsePositives', 'acceptedRisk', 'recurring', 'resolved']) {
+		const parsed = parseOptionalNumber(record[field], `lifecycle.${field}`, 0, undefined, true);
+		if (parsed !== undefined) {
+			result[field] = parsed;
+		}
+	}
+	return result as ReviewLifecycleSignal;
+}
+
+function parseBenchmarkSignals(value: unknown): ReviewBenchmarkSignal[] {
+	if (!Array.isArray(value) || value.length > REVIEW_FEEDBACK_MAX_BENCHMARKS) {
+		throw new HttpBadRequest(`benchmarks must be an array of at most ${REVIEW_FEEDBACK_MAX_BENCHMARKS} aggregate signals.`);
+	}
+	return value.map((entry, index) => {
+		const record = expectJsonRecord(entry, `benchmarks[${index}] must be a JSON object.`);
+		const model = record.model === undefined ? undefined : parseNonEmptyString(record.model, `benchmarks[${index}].model`);
+		return {
+			...(model ? { model } : {}),
+			totalCases: parseNumber(record.totalCases, `benchmarks[${index}].totalCases`, 1, undefined, true),
+			totalExpected: parseNumber(record.totalExpected, `benchmarks[${index}].totalExpected`, 0, undefined, true),
+			recall: parseNumber(record.recall, `benchmarks[${index}].recall`, 0, 1, false),
+			falsePositiveRate: parseNumber(record.falsePositiveRate, `benchmarks[${index}].falsePositiveRate`, 0, 1, false),
+			anchorAccuracy: parseNumber(record.anchorAccuracy, `benchmarks[${index}].anchorAccuracy`, 0, 1, false),
+			averageScore: parseNumber(record.averageScore, `benchmarks[${index}].averageScore`, 0, 1, false),
+		};
+	});
+}
+
+function parseCiFeedbackSignal(value: unknown): Partial<ReviewCiFeedbackSignal> {
+	const record = expectJsonRecord(value, 'ciFeedback must be a JSON object.');
+	const result: Record<string, number> = {};
+	for (const field of ['failedFindings', 'manualReview', 'retryRecommended', 'recoveredFindings']) {
+		const parsed = parseOptionalNumber(record[field], `ciFeedback.${field}`, 0, undefined, true);
+		if (parsed !== undefined) {
+			result[field] = parsed;
+		}
+	}
+	if (record.recoveryRate !== undefined) {
+		result.recoveryRate = parseNumber(record.recoveryRate, 'ciFeedback.recoveryRate', 0, 1, false);
+	}
+	return result as Partial<ReviewCiFeedbackSignal>;
+}
+
+function expectJsonRecord(value: unknown, message: string): Record<string, unknown> {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		throw new HttpBadRequest(message);
+	}
+	return value as Record<string, unknown>;
+}
+
+function parseNonEmptyString(value: unknown, field: string): string {
+	if (typeof value !== 'string' || !value.trim()) {
+		throw new HttpBadRequest(`${field} must be a non-empty string.`);
+	}
+	return value;
+}
+
+function parseOptionalNumber(
+	value: unknown,
+	field: string,
+	minimum: number,
+	maximum: number | undefined,
+	integer: boolean,
+): number | undefined {
+	return value === undefined ? undefined : parseNumber(value, field, minimum, maximum, integer);
+}
+
+function parseNumber(
+	value: unknown,
+	field: string,
+	minimum: number,
+	maximum: number | undefined,
+	integer: boolean,
+): number {
+	if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum
+		|| (maximum !== undefined && value > maximum) || (integer && !Number.isInteger(value))) {
+		throw new HttpBadRequest(`${field} must be ${integer ? 'an integer' : 'a finite number'} between ${minimum} and ${maximum ?? 'infinity'}.`);
+	}
+	return value;
 }
 
 function parseRegressionTriageRequest(value: unknown): RegressionTriageOptions {
