@@ -51,6 +51,7 @@
 | F-058 | Supply Chain 2.0 (fixed versions, license policy, SBOM) | Implemented |
 | F-059 | Review Quality Lab (model benchmark) | Implemented |
 | F-060 | CI Remediation from SARIF (verified jobs, status tracking, post-apply verification, read-only feedback learning, explicit bounded retries, CI/CLI summaries) | Implemented |
+| F-039 | Review Trend Alerts (rolling baselines, threshold warnings, dashboard sparkline, opt-in Slack/Teams) | Implemented |
 | F-035 | File-Type Review Templates | Implemented |
 | F-036 | TODO / FIXME Finder | Implemented |
 | —   | Agent observability metrics | v7.13.0 |
@@ -101,15 +102,14 @@ The following items appeared below as proposed, but are present in the current c
 
 ### Theme 2 — AI Intelligence
 
-#### F-039 · Review Trend Alerts (Quality Regression Detection)
-**Rationale:** The review score history is stored (F-016). We could compute a rolling average and alert when the team's score drops below a configurable threshold.
+#### F-039 · Review Trend Alerts (Quality Regression Detection) — Implemented
+**Rationale:** The review score history is stored (F-016). Rolling aggregate alerts complement the existing per-file code-health regression guard.
 
-The extension already tracks per-file code-health changes. Keep this proposal only for aggregate review-score alerts and team notifications; update or drop it if that distinction is no longer useful.
-
-**Implementation idea:**
-- After each review, compare the new score against the 7-day rolling average.
-- If it drops > 20%, show a VS Code warning notification and optionally post to Slack/Teams (reuse F-018 webhooks).
-- Add a trend sparkline to the Analytics Dashboard.
+**Implementation:**
+- After each persisted review, compare the new score with prior reviews in the same repo/branch over a rolling window (default: 7 days), excluding the current review and requiring at least two prior samples by default.
+- Show a VS Code warning only when the drop is greater than the configured percentage (default: 20%); exactly 20% does not alert.
+- Add a 7-day inline-SVG sparkline to the Analytics Dashboard.
+- Optionally reuse F-018 Slack/Teams webhooks only when `trendAlerts.externalNotifications` is explicitly enabled; payloads contain aggregate evidence only, never review text, findings, or diffs.
 
 **Complexity:** Medium | **Impact:** Medium
 
@@ -146,7 +146,6 @@ The extension already tracks per-file code-health changes. Keep this proposal on
 
 | Priority | Feature | Effort | Impact |
 |----------|---------|--------|--------|
-| 🟢 P4 | F-039 Trend Alerts | Medium | Medium |
 | 🟢 P4 | F-053 Team Scorecard | High | Medium |
 
 
@@ -160,6 +159,7 @@ The extension already tracks per-file code-health changes. Keep this proposal on
 | F-057 Adaptive Review Planner | Risk scoring and profile recommendation before review |
 | F-058 Supply Chain 2.0 | Fixed-version guidance, license policy findings, CycloneDX SBOM export |
 | F-059 Review Quality Lab | Recall, false-positive, anchor accuracy, and duration benchmarks |
+| F-039 Review Trend Alerts | Rolling same-repo/branch baselines, strict greater-than-threshold warnings, 7-day dashboard sparkline, and explicit opt-in Slack/Teams trend notifications |
 | F-060 CI Remediation | SARIF ingestion, bounded verified jobs, approval-gated apply, post-apply verification in a fresh candidate copy, separate status/observability evidence, read-only feedback learning with recovery metrics, explicit linked retries capped at two attempts, Markdown CI summaries, and a loopback-only CLI adapter through MCP and authenticated HTTP |
 | F-035 File Templates | Glob-based prompt guidance from `.ollama-review.yaml` |
 | F-036 TODO Finder | TODO/FIXME/HACK/XXX detection in added lines |

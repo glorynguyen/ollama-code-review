@@ -13,6 +13,7 @@ All roadmap features (F-001 through F-034, F-037, F-043, F-044), plus F-045 and 
 - **F-058 Supply Chain 2.0** — fixed versions, license policy, CycloneDX SBOM.
 - **F-059 Review Quality Lab** — model benchmark with recall, false positives, and anchor accuracy.
 - **F-060 CI Remediation** — SARIF ingestion, bounded verified agent jobs, explicit approval before apply, post-apply verification in a fresh candidate copy with separate evidence, read-only status aggregation, feedback learning with failure-stage recommendations and recovery metrics, explicit linked retries capped at two attempts, Markdown CI summaries, and a loopback-only CLI adapter through MCP and authenticated HTTP.
+- **F-039 Review Trend Alerts** — rolling same-repo/branch baselines, strict greater-than-threshold warnings, a 7-day dashboard sparkline, and explicit opt-in Slack/Teams trend notifications.
 - **F-035 File-Type Templates** — glob-based prompt guidance from `.ollama-review.yaml`.
 - **F-036 TODO Finder** — TODO/FIXME/HACK/XXX detection in added lines.
 - **Agent Runtime and Observability** — VS Code-independent verified loop, HTTP/MCP job adapters, dashboard metrics, benchmark history, and dry-run schedule planning.
@@ -116,4 +117,4 @@ Validation priorities:
 4. Review benchmark history and per-model schedule plans before approving any paid live run.
 5. Only after explicit approval, run an opt-in live-provider benchmark and enable the disabled CI schedule template.
 
-After that, revisit the remaining product proposals: F-039 (trend alerts) and F-053 (team scorecard).
+After that, revisit the remaining product proposal: F-053 (team scorecard).

@@ -8,6 +8,7 @@
 import axios from 'axios';
 import * as vscode from 'vscode';
 import { getCredential } from '../credentials';
+import { formatReviewTrendAlert, type ReviewTrendAlert } from '../analytics/trendAlerts';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -240,4 +241,73 @@ export async function sendNotifications(
 	}
 
 	await Promise.allSettled(tasks);
+}
+
+export type TrendWebhookPost = (url: string, payload: object) => Promise<unknown>;
+
+export async function sendTrendAlertNotifications(
+	alert: ReviewTrendAlert,
+	outputChannel?: vscode.OutputChannel,
+	post: TrendWebhookPost = (url, payload) => axios.post(url, payload, {
+		headers: { 'Content-Type': 'application/json' },
+		timeout: 10_000,
+	}),
+): Promise<void> {
+	const config = vscode.workspace.getConfiguration('ollama-code-review');
+	const settings = config.get<{ externalNotifications?: boolean }>('trendAlerts', {});
+	if (!settings.externalNotifications) {
+		return;
+	}
+	const notificationConfig = await getNotificationConfig();
+	const tasks: Promise<void>[] = [];
+	if (notificationConfig.slack.webhookUrl) {
+		tasks.push(
+			post(notificationConfig.slack.webhookUrl, buildTrendSlackPayload(alert))
+				.then(() => { outputChannel?.appendLine('[Trend Alerts] Slack message sent.'); })
+				.catch(error => { outputChannel?.appendLine(`[Trend Alerts] Slack error: ${error.message}`); }),
+		);
+	}
+	if (notificationConfig.teams.webhookUrl) {
+		tasks.push(
+			post(notificationConfig.teams.webhookUrl, buildTrendTeamsPayload(alert))
+				.then(() => { outputChannel?.appendLine('[Trend Alerts] Teams message sent.'); })
+				.catch(error => { outputChannel?.appendLine(`[Trend Alerts] Teams error: ${error.message}`); }),
+		);
+	}
+	await Promise.allSettled(tasks);
+}
+
+function buildTrendSlackPayload(alert: ReviewTrendAlert): object {
+	const message = formatReviewTrendAlert(alert);
+	return {
+		text: message,
+		blocks: [
+			{
+				type: 'header',
+				text: { type: 'plain_text', text: 'Review quality regression', emoji: true },
+			},
+			{ type: 'section', text: { type: 'mrkdwn', text: message } },
+		],
+	};
+}
+
+function buildTrendTeamsPayload(alert: ReviewTrendAlert): object {
+	const message = formatReviewTrendAlert(alert);
+	const source = alert.branch && alert.branch !== 'unknown' ? `${alert.repo}/${alert.branch}` : alert.repo || 'unknown';
+	return {
+		'@type': 'MessageCard',
+		'@context': 'https://schema.org/extensions',
+		themeColor: themeColor(alert.currentScore),
+		summary: message,
+		sections: [{
+			activityTitle: 'Review quality regression',
+			activitySubtitle: source,
+			facts: [
+				{ title: 'Baseline', value: `${alert.baselineAverage}/100` },
+				{ title: 'Current', value: `${alert.currentScore}/100` },
+				{ title: 'Drop', value: `${alert.dropPercent}%` },
+				{ title: 'Prior reviews', value: String(alert.sampleSize) },
+			],
+		}],
+	};
 }

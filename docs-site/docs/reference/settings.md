@@ -118,6 +118,11 @@ This page groups common settings by workflow. For the complete list, current def
 | `codeHealth.regressionThreshold` | Score drop that triggers a regression warning | `10` |
 | `codeHealth.blockOnRegression` | Block commits when a file health regression is detected | `false` |
 | `codeHealth.hotspotCount` | Number of worst-scoring files shown in Code Health view | `15` |
+| `trendAlerts.enabled` | Enable rolling review-quality analysis and local VS Code warnings | `true` |
+| `trendAlerts.windowDays` | Rolling window in days for the previous-review baseline | `7` |
+| `trendAlerts.dropPercent` | Alert only when the score drops by more than this percentage | `20` |
+| `trendAlerts.minSamples` | Minimum previous reviews required before an alert | `2` |
+| `trendAlerts.externalNotifications` | Also send trend alerts to configured Slack/Teams webhooks | `false` |
 | `autoReview.enabled` | Enable background review on file save | `false` |
 | `autoReview.debounceMs` | Milliseconds to wait after the last save before reviewing | `3000` |
 | `autoReview.minSeverity` | Only notify for findings at or above this severity | `high` |

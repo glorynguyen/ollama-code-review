@@ -129,7 +129,7 @@ v11.0 (2026) ──── Quick Fix from Review Findings (F-033) — one-click A
 ## Current Status
 
 - **Current Version:** 7.14.0
-- **Next Milestone:** F-039 Review Trend Alerts
+- **Next Milestone:** F-053 Team Scorecard
 - **Theme:** Improve review usability, agent observability, and safe persistence
 
 > The phase sections above are historical context. See [CHANGELOG.md](../../CHANGELOG.md) for shipped versions and [ROADMAP.md](../../ROADMAP.md) for the current feature inventory.

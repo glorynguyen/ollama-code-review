@@ -15,6 +15,10 @@ Automatically post review summaries to your team communication channels.
 - **Setup:** Create an incoming webhook for your platform and paste the URL into the corresponding setting (e.g., `ollama-code-review.notifications.slack.webhookUrl`).
 - **Triggering:** Use `ollama-code-review.notifications.triggerOn` to control which severity levels trigger a notification.
 
+### Review trend alerts
+
+Routine review summaries and F-039 trend alerts are separate. Local trend warnings are enabled by default; external Slack/Teams delivery requires `trendAlerts.externalNotifications: true` in addition to the webhook settings above. Trend messages contain only repository/branch, baseline/current scores, drop percentage, window, and sample count—never review text, findings, or diffs. Discord is not used for trend alerts.
+
 ## Git Providers (PR/MR Reviews)
 
 Review Pull Requests or Merge Requests directly from VS Code and post AI feedback as comments.

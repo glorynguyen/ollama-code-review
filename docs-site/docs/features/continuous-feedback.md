@@ -26,6 +26,16 @@ Get a comprehensive, visual overview of your review history.
 - **Insights:** Distribution of issues by severity and category, most-reviewed files, and model usage statistics.
 - **Data Portability:** Export your history as CSV or JSON for external analysis.
 
+## Review Trend Alerts (F-039)
+
+After each review is persisted, the extension compares its score with previous reviews in a rolling window for the same repository and branch. The current review is excluded from the baseline, and at least two prior reviews are required by default.
+
+- **Rolling baseline:** Previous reviews within the configured window (default: 7 days).
+- **Alert rule:** Show a VS Code warning only when the score drops by **more than** the configured percentage (default: 20%). Exactly 20% does not alert.
+- **Dashboard:** The Analytics Dashboard includes a 7-day inline-SVG sparkline alongside the detailed score chart.
+- **Local settings:** `trendAlerts.enabled`, `trendAlerts.windowDays`, `trendAlerts.dropPercent`, and `trendAlerts.minSamples` control analysis and local warnings.
+- **External settings:** Slack and Microsoft Teams notifications are disabled by default. Set `trendAlerts.externalNotifications: true` and configure the existing webhook URLs to opt in. Trend payloads contain only aggregate score evidence, never review text, findings, or diffs.
+
 ## Review Diff Cache
 
 Avoid paying the same latency and API cost twice when you re-run an unchanged review.
