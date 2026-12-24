@@ -283,7 +283,7 @@ export function toLifecycleFeedbackSignal(result: FindingLifecycleResult): Requi
 	};
 }
 
-function normalizeLifecycle(signal: ReviewLifecycleSignal | undefined): Required<ReviewLifecycleSignal> {
+export function normalizeLifecycle(signal: ReviewLifecycleSignal | undefined): Required<ReviewLifecycleSignal> {
 	const dismissedFalsePositives = nonNegativeInteger(signal?.dismissedFalsePositives);
 	const acceptedRisk = nonNegativeInteger(signal?.acceptedRisk);
 	const recurring = nonNegativeInteger(signal?.recurring);
@@ -297,7 +297,7 @@ function normalizeLifecycle(signal: ReviewLifecycleSignal | undefined): Required
 	};
 }
 
-function normalizeBenchmarks(signals: readonly ReviewBenchmarkSignal[] | undefined): ReviewBenchmarkSignal[] {
+export function normalizeBenchmarks(signals: readonly ReviewBenchmarkSignal[] | undefined): ReviewBenchmarkSignal[] {
 	if (!Array.isArray(signals)) {
 		return [];
 	}
@@ -316,7 +316,7 @@ function normalizeBenchmarks(signals: readonly ReviewBenchmarkSignal[] | undefin
 		}));
 }
 
-function normalizeCiFeedback(signal: Partial<ReviewCiFeedbackSignal> | undefined): ReviewCiFeedbackSignal {
+export function normalizeCiFeedback(signal: Partial<ReviewCiFeedbackSignal> | undefined): ReviewCiFeedbackSignal {
 	const recoveryRate = signal?.recoveryRate;
 	return {
 		failedFindings: nonNegativeInteger(signal?.failedFindings),

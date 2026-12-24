@@ -356,6 +356,50 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.listJobs().length, 0);
 	});
 
+	test('exposes read-only knowledge steward planning through authenticated HTTP', async () => {
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/knowledge-steward', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/knowledge-steward', {
+			benchmarks: [{
+				model: 'model-a',
+				totalCases: 4,
+				totalExpected: 10,
+				recall: 0.8,
+				falsePositiveRate: 0.1,
+				anchorAccuracy: 0.9,
+				averageScore: 0.8,
+				cases: [{ error: 'raw benchmark error' }],
+			}],
+			patterns: [{
+				id: 'sql-migration',
+				fileGlob: '**/*.sql',
+				category: 'security',
+				total: 10,
+				recurring: 4,
+				resolved: 1,
+				message: 'private review text',
+				diff: 'private diff',
+			}],
+			existingKnowledgeIds: [],
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'approval_required');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.validation, 'benchmark');
+		assert.strictEqual(response.body.recommendations[0].kind, 'rule');
+		assert.strictEqual(response.body.approval.knowledgeBaseChange, false);
+		assert.strictEqual(response.body.approval.rulesChange, false);
+		assert.match(response.body.summary, /Read-only knowledge plan/);
+		assert.strictEqual(response.text.includes('private review text'), false);
+		assert.strictEqual(response.text.includes('private diff'), false);
+		assert.strictEqual(response.text.includes('raw benchmark error'), false);
+		const invalid = await request(server!.port, 'POST', '/api/agent/knowledge-steward', {
+			patterns: [{ id: 'sql-migration', total: 10, recurring: 11 }],
+		});
+		assert.strictEqual(invalid.status, 400);
+		assert.strictEqual(manager.listJobs().length, 0);
+	});
+
 	test('exposes read-only regression triage through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/regression-triage', {}, '');
 		assert.strictEqual(unauthorized.status, 401);

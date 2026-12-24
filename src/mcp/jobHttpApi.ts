@@ -49,6 +49,14 @@ import {
 	type ReviewRolloutOptions,
 	type ReviewRolloutPlannerInput,
 } from '../core/reviewRolloutPlanner';
+import {
+	buildReviewKnowledgeSteward,
+	formatReviewKnowledgeStewardSummary,
+	REVIEW_KNOWLEDGE_STEWARD_MAX_EXISTING_IDS,
+	REVIEW_KNOWLEDGE_STEWARD_MAX_PATTERNS,
+	type ReviewKnowledgePatternSignal,
+	type ReviewKnowledgeStewardInput,
+} from '../core/reviewKnowledgeSteward';
 
 export interface AgentJobHttpServerOptions {
 	getAuthToken(): string | Promise<string>;
@@ -108,7 +116,8 @@ export function createAgentJobHttpServer(
 			const isReviewFeedbackRoute = pathname === '/api/agent/review-feedback';
 			const isReviewChangeSimulatorRoute = pathname === '/api/agent/review-change-simulator';
 			const isReviewRolloutRoute = pathname === '/api/agent/review-rollout';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute) {
+			const isKnowledgeStewardRoute = pathname === '/api/agent/knowledge-steward';
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isKnowledgeStewardRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -130,6 +139,17 @@ export function createAgentJobHttpServer(
 				} else {
 					sendJson(res, 200, snapshot);
 				}
+				return;
+			}
+
+			if (isKnowledgeStewardRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseReviewKnowledgeStewardRequest(await readJsonBody(req));
+				const plan = buildReviewKnowledgeSteward(request);
+				sendJson(res, 200, { ...plan, summary: formatReviewKnowledgeStewardSummary(plan) });
 				return;
 			}
 
@@ -366,6 +386,69 @@ function parseRetryJobRequest(value: unknown): { candidateWorkspaceRoot: string 
 		throw new HttpBadRequest('candidateWorkspaceRoot is required.');
 	}
 	return { candidateWorkspaceRoot };
+}
+
+function parseReviewKnowledgeStewardRequest(value: unknown): ReviewKnowledgeStewardInput {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	return {
+		...(body.lifecycle !== undefined ? { lifecycle: parseLifecycleSignal(body.lifecycle) } : {}),
+		...(body.benchmarks !== undefined ? { benchmarks: parseBenchmarkSignals(body.benchmarks) } : {}),
+		...(body.ciFeedback !== undefined ? { ciFeedback: parseCiFeedbackSignal(body.ciFeedback) } : {}),
+		...(body.patterns !== undefined ? { patterns: parseKnowledgePatterns(body.patterns) } : {}),
+		...(body.existingKnowledgeIds !== undefined ? { existingKnowledgeIds: parseExistingKnowledgeIds(body.existingKnowledgeIds) } : {}),
+	};
+}
+
+function parseKnowledgePatterns(value: unknown): ReviewKnowledgePatternSignal[] {
+	if (!Array.isArray(value) || value.length > REVIEW_KNOWLEDGE_STEWARD_MAX_PATTERNS) {
+		throw new HttpBadRequest(`patterns must be an array of at most ${REVIEW_KNOWLEDGE_STEWARD_MAX_PATTERNS} aggregate signals.`);
+	}
+	const ids = new Set<string>();
+	return value.map((entry, index) => {
+		const record = expectJsonRecord(entry, `patterns[${index}] must be a JSON object.`);
+		const id = parseNonEmptyString(record.id, `patterns[${index}].id`);
+		if (!REVIEW_CHANGE_SIMULATOR_ID_PATTERN.test(id)) {
+			throw new HttpBadRequest(`patterns[${index}].id must be a stable identifier of at most 80 characters.`);
+		}
+		if (ids.has(id)) {
+			throw new HttpBadRequest(`patterns[${index}].id must be unique.`);
+		}
+		ids.add(id);
+		const total = parseNumber(record.total, `patterns[${index}].total`, 1, undefined, true);
+		const recurring = record.recurring === undefined ? undefined : parseNumber(record.recurring, `patterns[${index}].recurring`, 0, undefined, true);
+		const resolved = record.resolved === undefined ? undefined : parseNumber(record.resolved, `patterns[${index}].resolved`, 0, undefined, true);
+		const falsePositives = record.falsePositives === undefined ? undefined : parseNumber(record.falsePositives, `patterns[${index}].falsePositives`, 0, undefined, true);
+		if ((recurring ?? 0) > total || (resolved ?? 0) > total || (falsePositives ?? 0) > total) {
+			throw new HttpBadRequest(`patterns[${index}] counts cannot exceed total.`);
+		}
+		return {
+			id,
+			...(record.fileGlob !== undefined ? { fileGlob: parseReviewChangeText(record.fileGlob, `patterns[${index}].fileGlob`) } : {}),
+			...(record.category !== undefined ? { category: parseReviewChangeText(record.category, `patterns[${index}].category`) } : {}),
+			total,
+			...(recurring !== undefined ? { recurring } : {}),
+			...(resolved !== undefined ? { resolved } : {}),
+			...(falsePositives !== undefined ? { falsePositives } : {}),
+		};
+	});
+}
+
+function parseExistingKnowledgeIds(value: unknown): string[] {
+	if (!Array.isArray(value) || value.length > REVIEW_KNOWLEDGE_STEWARD_MAX_EXISTING_IDS) {
+		throw new HttpBadRequest(`existingKnowledgeIds must be an array of at most ${REVIEW_KNOWLEDGE_STEWARD_MAX_EXISTING_IDS} stable identifiers.`);
+	}
+	const ids = new Set<string>();
+	for (const [index, entry] of value.entries()) {
+		const id = parseNonEmptyString(entry, `existingKnowledgeIds[${index}]`);
+		if (!REVIEW_CHANGE_SIMULATOR_ID_PATTERN.test(id)) {
+			throw new HttpBadRequest(`existingKnowledgeIds[${index}] must be a stable identifier of at most 80 characters.`);
+		}
+		if (ids.has(id)) {
+			throw new HttpBadRequest(`existingKnowledgeIds[${index}] must be unique.`);
+		}
+		ids.add(id);
+	}
+	return [...ids];
 }
 
 function parseReviewRolloutRequest(value: unknown): ReviewRolloutPlannerInput {

@@ -124,6 +124,20 @@ It accepts the same `baseline` and `candidates` aggregate signals as `simulate_r
 
 The response includes the selected aggregate simulation, canary sample and schedule, rollback thresholds, reasons, and explicit approval boundaries. `dryRun` and the schedule mode are always `true`/`dry_run`. The planner never calls a provider, schedules work, changes configuration, pushes, or deploys. `approval_required` means explicit human approval is required before a live provider benchmark or configuration rollout; `manual_review` is used for insufficient evidence or quality regressions. Inputs and outputs never include raw review text, findings, diffs, benchmark cases, or verification output.
 
+## Agentic knowledge steward
+
+`steward_review_knowledge` is a read-only MCP planner for turning aggregate review evidence into knowledge-base or file-scoped rule recommendations. The authenticated loopback HTTP equivalent is `POST /api/agent/knowledge-steward` with the same token requirements as other agent routes.
+
+Inputs are aggregate only:
+
+- `lifecycle`, `benchmarks`, and `ciFeedback`: the same aggregate schemas as `optimize_review_feedback`; raw review text, findings, diffs, benchmark cases, and verification output are not accepted.
+- `patterns`: up to 20 signals with a stable `id`, optional workspace-relative `fileGlob` and `category` identifiers, `total`, and optional `recurring`, `resolved`, and `falsePositives` counts. Pattern messages and raw finding content are not accepted.
+- `existingKnowledgeIds`: up to 100 stable IDs of existing knowledge entries or rules, used only for deduplication. Knowledge YAML and rule content are never read or returned.
+
+The planner returns at most five recommendations. Repeated false positives (at least 3 dismissals and a rate of at least `0.25`) produce a `knowledge` recommendation with `manual_review` validation. Recurring patterns (at least 3 recurrences and a resolution ratio below `0.5`, or no outcomes) produce a file-scoped `rule` when `fileGlob` is present, otherwise a `knowledge` recommendation, with `benchmark` validation. Low benchmark recall, weak anchors, or high false-positive rates can produce benchmark-guidance recommendations. Repeated CI remediation failures produce a `manual_review` recommendation before any knowledge update.
+
+The response includes aggregate metrics, prioritized recommendations, evidence, targets, and explicit approval boundaries. `dryRun` is always `true`; knowledge-base changes, rule changes, configuration changes, pushes, and deploys are always `false`. Benchmark-backed knowledge/rule changes require `approval_required`; false-positive and CI evidence require `manual_review`; mixed evidence requires `benchmark_and_manual_review`. No files or configuration are changed.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

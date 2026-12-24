@@ -14,7 +14,7 @@ interface ToolResult {
 
 const optionalCount = z.number().int().nonnegative().optional();
 const unitRate = z.number().min(0).max(1);
-const lifecycleSchema = z.object({
+export const reviewLifecycleSchema = z.object({
 	totalFindings: optionalCount,
 	dismissedFalsePositives: optionalCount,
 	acceptedRisk: optionalCount,
@@ -30,7 +30,8 @@ const benchmarkSchema = z.object({
 	anchorAccuracy: unitRate,
 	averageScore: unitRate,
 });
-const ciFeedbackSchema = z.object({
+export const reviewBenchmarksSchema = z.array(benchmarkSchema).max(REVIEW_FEEDBACK_MAX_BENCHMARKS).optional();
+export const reviewCiFeedbackSchema = z.object({
 	failedFindings: optionalCount,
 	manualReview: optionalCount,
 	retryRecommended: optionalCount,
@@ -53,9 +54,9 @@ export function registerReviewFeedbackOptimizerTools(server: McpServer): void {
 		{
 			description: 'Build a read-only agentic review feedback optimization plan from aggregate lifecycle, benchmark, and CI feedback signals. Returns prioritized recommendations with approval and benchmark/manual-review validation requirements; no AI calls, commands, or configuration changes.',
 			inputSchema: {
-				lifecycle: lifecycleSchema.describe('Aggregate finding lifecycle counts; never include review text or finding content.'),
-				benchmarks: z.array(benchmarkSchema).max(REVIEW_FEEDBACK_MAX_BENCHMARKS).optional().describe('Aggregate benchmark metrics only; cases, diffs, findings, and raw errors are not accepted.'),
-				ciFeedback: ciFeedbackSchema.describe('Aggregate CI remediation feedback counts and recovery rate only.'),
+				lifecycle: reviewLifecycleSchema.describe('Aggregate finding lifecycle counts; never include review text or finding content.'),
+				benchmarks: reviewBenchmarksSchema.describe('Aggregate benchmark metrics only; cases, diffs, findings, and raw errors are not accepted.'),
+				ciFeedback: reviewCiFeedbackSchema.describe('Aggregate CI remediation feedback counts and recovery rate only.'),
 				currentProfile: z.string().min(1).optional(),
 				currentModel: z.string().min(1).optional(),
 			},
