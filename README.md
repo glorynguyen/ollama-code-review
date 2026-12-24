@@ -43,6 +43,7 @@ It leverages the power of local large language models to provide feedback on:
 - **Agentic Review Feedback Optimizer** — read-only lifecycle, benchmark, and CI feedback analysis with prioritized configuration recommendations and validation gates.
 - **Agentic Review Change Simulator** — read-only baseline/candidate what-if analysis with ranked promote, keep, and manual-review decisions plus validation gates.
 - **Agentic Review Rollout Planner** — read-only dry-run canary planning with sample size, schedule, rollback thresholds, and explicit approval gates.
+- **Agentic Knowledge Steward** — read-only knowledge/rule recommendations from aggregate review evidence with deduplication and approval/validation gates.
 - **Agent Observability and Persistence** — pre-apply/post-apply verification, approval/apply metrics, provider/model evaluation grouping, and opt-in terminal job/evaluation history.
 - **File-Type Templates and TODO Finder** — per-glob prompt guidance and unresolved-marker detection in added lines.
 
@@ -568,6 +569,7 @@ The extension includes an optional **MCP (Model Context Protocol) server** that 
 - `optimize_review_feedback`
 - `simulate_review_change`
 - `plan_review_rollout`
+- `steward_review_knowledge`
 
 **Write-gated agent job tools** (registered only when `mcp.allowWriteTools` is enabled):
 - `create_agent_job`
@@ -589,6 +591,8 @@ The VS Code composition root injects a production agent-job runtime into MCP. `r
 `simulate_review_change` compares a baseline with up to 10 candidate aggregate benchmark signals and returns at most five ranked what-if simulations. Both sides need at least three cases and three expected findings. Promotion requires an average-score gain of at least `0.05`, no recall regression, and bounded false-positive/anchor-accuracy regressions; smaller gains keep the baseline, while insufficient evidence or material regressions require manual review. Inputs and outputs contain only target identifiers and aggregate metrics, never raw review, finding, diff, benchmark-case, or verification content. The authenticated HTTP equivalent is `POST /api/agent/review-change-simulator`. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#agentic-review-change-simulator) for the full contract.
 
 `plan_review_rollout` reuses the simulator's aggregate baseline/candidate inputs and creates a dry-run canary plan only for a promotable candidate. It supports bounded sample size (3–20), canary percentage (1–50), interval/max-run schedule, and rollback thresholds for recall, false positives, average score, and anchors; defaults are 5 cases, 10% canary, 60 minutes, 3 runs, and 5% rollback rates. The authenticated HTTP equivalent is `POST /api/agent/review-rollout`. Plans never call providers, schedule work, change configuration, push, or deploy; live benchmark and rollout require explicit approval. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#agentic-review-rollout-planner) for the full contract.
+
+`steward_review_knowledge` analyzes aggregate lifecycle, benchmark, CI, and up to 20 pattern signals, deduplicates up to 100 existing knowledge IDs, and returns at most five knowledge/rule/manual-review recommendations. False-positive patterns and repeated CI failures require manual review; recurring file-scoped patterns may produce file-scoped rule recommendations with benchmark validation. It never reads or writes knowledge YAML or rules and never changes configuration. The authenticated HTTP equivalent is `POST /api/agent/knowledge-steward`. See [Review Loop & Quality Gates](https://ollama-code-review.netlify.app/docs/features/review-loop#agentic-knowledge-steward) for the full contract.
 
 **Current MCP resources**
 - `review://scores`
