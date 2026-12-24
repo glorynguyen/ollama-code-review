@@ -264,6 +264,49 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.listJobs().length, 0);
 	});
 
+	test('exposes read-only review change simulation through authenticated HTTP', async () => {
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/review-change-simulator', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/review-change-simulator', {
+			baseline: {
+				profile: 'general',
+				model: 'model-a',
+				totalCases: 4,
+				totalExpected: 10,
+				recall: 0.8,
+				falsePositiveRate: 0.1,
+				anchorAccuracy: 0.9,
+				averageScore: 0.7,
+			},
+			candidates: [{
+				id: 'candidate-b',
+				profile: 'security',
+				model: 'model-b',
+				promptVariant: 'strict-v2',
+				totalCases: 4,
+				totalExpected: 10,
+				recall: 0.85,
+				falsePositiveRate: 0.05,
+				anchorAccuracy: 0.95,
+				averageScore: 0.9,
+				cases: [{ error: 'raw benchmark error' }],
+				diff: 'private diff',
+			}],
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'approval_required');
+		assert.strictEqual(response.body.recommendedCandidateId, 'candidate-b');
+		assert.match(response.body.summary, /Read-only simulation/);
+		assert.strictEqual(response.text.includes('raw benchmark error'), false);
+		assert.strictEqual(response.text.includes('private diff'), false);
+		const invalid = await request(server!.port, 'POST', '/api/agent/review-change-simulator', {
+			baseline: { totalCases: 4, totalExpected: 10, recall: 0.8, falsePositiveRate: 0.1, anchorAccuracy: 0.9, averageScore: 0.7 },
+			candidates: [{ id: 'candidate-b', totalCases: 4, totalExpected: 10, recall: 2, falsePositiveRate: 0.1, anchorAccuracy: 0.9, averageScore: 0.8 }],
+		});
+		assert.strictEqual(invalid.status, 400);
+		assert.strictEqual(manager.listJobs().length, 0);
+	});
+
 	test('exposes read-only regression triage through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/regression-triage', {}, '');
 		assert.strictEqual(unauthorized.status, 401);

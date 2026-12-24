@@ -17,6 +17,7 @@ All roadmap features (F-001 through F-034, F-037, F-043, F-044), plus F-045 and 
 - **F-061 Agentic Regression Triage** — read-only trend + CI planning with root-cause hypotheses, bounded recommendations, and MCP/authenticated HTTP adapters; no automatic retry, apply, push, or deploy.
 - **F-062 Test-first Agentic Remediation** — red/green regression tests in disposable candidates with secret scanning, stale-file checks, and approval-gated source/test apply through MCP and authenticated HTTP.
 - **F-063 Agentic Review Feedback Optimizer** — read-only lifecycle/benchmark/CI analysis with prioritized profile/prompt/model recommendations, minimum-sample thresholds, and approval/validation gates through MCP and authenticated HTTP.
+- **F-064 Agentic Review Change Simulator** — read-only baseline/candidate what-if analysis with ranked promote, keep, and manual-review decisions, aggregate-only inputs, and approval/validation gates through MCP and authenticated HTTP.
 - **F-035 File-Type Templates** — glob-based prompt guidance from `.ollama-review.yaml`.
 - **F-036 TODO Finder** — TODO/FIXME/HACK/XXX detection in added lines.
 - **Agent Runtime and Observability** — VS Code-independent verified loop, HTTP/MCP job adapters, dashboard metrics, benchmark history, and dry-run schedule planning.
@@ -120,4 +121,4 @@ Validation priorities:
 4. Review benchmark history and per-model schedule plans before approving any paid live run.
 5. Only after explicit approval, run an opt-in live-provider benchmark and enable the disabled CI schedule template.
 
-After that, revisit the remaining product proposal: F-053 (team scorecard).
+After that, revisit the remaining product proposal: F-053 (team scorecard). F-064 Agentic Review Change Simulator is now implemented as a read-only baseline/candidate what-if planner with aggregate-only inputs, ranked decisions, and explicit approval/validation gates.

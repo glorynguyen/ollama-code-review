@@ -54,6 +54,7 @@
 | F-061 | Agentic Regression Triage (read-only trend + CI planning, hypotheses, bounded recommendations) | Implemented |
 | F-062 | Test-first Agentic Remediation (red/green candidate tests, approval-gated source and test apply) | Implemented |
 | F-063 | Agentic Review Feedback Optimizer (read-only lifecycle/benchmark/CI recommendations with validation gates) | Implemented |
+| F-064 | Agentic Review Change Simulator (read-only baseline/candidate what-if analysis with ranked decisions and validation gates) | Implemented |
 | F-039 | Review Trend Alerts (rolling baselines, threshold warnings, dashboard sparkline, opt-in Slack/Teams) | Implemented |
 | F-035 | File-Type Review Templates | Implemented |
 | F-036 | TODO / FIXME Finder | Implemented |
@@ -167,5 +168,6 @@ The following items appeared below as proposed, but are present in the current c
 | F-061 Agentic Regression Triage | Read-only trend + CI planning with strict thresholds, root-cause hypotheses, bounded recommendations, and MCP/authenticated HTTP adapters |
 | F-062 Test-first Agentic Remediation | Red/green regression tests in disposable candidates, secret scanning, stale-file checks, and approval-gated source/test apply through MCP and authenticated HTTP |
 | F-063 Agentic Review Feedback Optimizer | Read-only lifecycle/benchmark/CI analysis with prioritized profile/prompt/model recommendations, minimum-sample thresholds, and approval/validation gates through MCP and authenticated HTTP |
+| F-064 Agentic Review Change Simulator | Read-only baseline/candidate what-if analysis with signed metric deltas, ranked promote/keep/manual-review decisions, bounded output, and approval/validation gates through MCP and authenticated HTTP |
 | F-035 File Templates | Glob-based prompt guidance from `.ollama-review.yaml` |
 | F-036 TODO Finder | TODO/FIXME/HACK/XXX detection in added lines |

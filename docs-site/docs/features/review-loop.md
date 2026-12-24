@@ -95,6 +95,19 @@ Recommendations cover false-positive noise, low recall, weak anchors, recurring 
 
 The plan is always read-only. `approval_required` means a human must approve any profile, prompt, skill, or model change; `manual_review` is used when the evidence calls for human inspection rather than configuration tuning. Every recommendation includes aggregate evidence and either `benchmark` or `manual_review` validation. No profile, prompt, skill, model, or other configuration is changed by the planner.
 
+## Agentic review change simulator
+
+`simulate_review_change` is a read-only MCP what-if planner for comparing a current review configuration with candidate profile, prompt-variant, or model changes. The authenticated loopback HTTP equivalent is `POST /api/agent/review-change-simulator` with the same token requirements as other agent routes.
+
+Inputs are aggregate only:
+
+- `baseline`: optional target identifiers (`profile`, `model`, and `promptVariant`) plus `totalCases`, `totalExpected`, `recall`, `falsePositiveRate`, `anchorAccuracy`, and `averageScore`.
+- `candidates`: up to 10 candidate signals with the same aggregate fields and a stable `id`. `promptVariant` is an identifier, not prompt content. Unknown raw payload fields, review text, findings, diffs, benchmark cases, and verification output are not copied into the plan.
+
+Both baseline and candidate need at least 3 cases and 3 expected findings for a reliable comparison. A candidate receives `promote` only when its average-score gain is at least `0.05`, recall does not decrease, false-positive rate increases by no more than `0.05`, and anchor accuracy decreases by no more than `0.05`. Smaller gains without material regressions return `keep_baseline`; insufficient evidence returns `insufficient_evidence`, and material quality regressions return `manual_review`.
+
+The plan ranks at most 5 simulations and includes signed metric deltas, reasons, risk, and per-candidate validation. `recommendedCandidateId` is present only for a promotable candidate. `approval_required` still requires explicit human approval and benchmark validation; insufficient evidence or regressions require manual review. The simulator never changes configuration or executes AI commands.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:
