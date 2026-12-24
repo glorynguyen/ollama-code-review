@@ -46,6 +46,7 @@ It leverages the power of local large language models to provide feedback on:
 - **Agentic Knowledge Steward** — read-only knowledge/rule recommendations from aggregate review evidence with deduplication and approval/validation gates.
 - **Agentic Review Loop Orchestrator** — read-only multi-stage planning with dependency gates and explicit approval boundaries.
 - **Agentic Remediation Workflow Orchestrator** — read-only CI/test-first triage, remediation, verification, and rollout-evaluation planning with stable IDs, aggregate status, and dependency gates.
+- **Agentic Review Rollout Evaluator** — read-only canary outcome evaluation with stable run/job IDs, minimum sample evidence, promotion decisions, rollback thresholds, and explicit approval gates.
 - **Agent Observability and Persistence** — pre-apply/post-apply verification, approval/apply metrics, provider/model evaluation grouping, and opt-in terminal job/evaluation history.
 - **File-Type Templates and TODO Finder** — per-glob prompt guidance and unresolved-marker detection in added lines.
 

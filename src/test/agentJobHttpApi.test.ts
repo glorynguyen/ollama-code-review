@@ -400,6 +400,62 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.listJobs().length, 0);
 	});
 
+	test('exposes read-only rollout evaluation through authenticated HTTP', async () => {
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/review-rollout-evaluation', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/review-rollout-evaluation', {
+			baseline: {
+				totalCases: 4,
+				totalExpected: 10,
+				recall: 0.8,
+				falsePositiveRate: 0.1,
+				anchorAccuracy: 0.9,
+				averageScore: 0.7,
+				cases: [{ error: 'raw-benchmark-error' }],
+			},
+			candidate: {
+				id: 'candidate-b',
+				totalCases: 4,
+				totalExpected: 10,
+				recall: 0.85,
+				falsePositiveRate: 0.05,
+				anchorAccuracy: 0.95,
+				averageScore: 0.9,
+				diff: 'private-candidate-diff',
+			},
+			evaluation: {
+				run_id: 'run-http',
+				job_id: 'job-http',
+				finding_id: 'ci-job-http',
+				status: 'completed',
+				sample_size: 5,
+				total_expected: 10,
+				recall: 0.86,
+				false_positive_rate: 0.04,
+				anchor_accuracy: 0.94,
+				average_score: 0.92,
+				cases: [{ error: 'raw-evaluation-error' }],
+			},
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.decision, 'promote');
+		assert.strictEqual(response.body.status, 'approval_required');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.runId, 'run-http');
+		assert.strictEqual(response.body.approval.promote, false);
+		assert.strictEqual(response.body.approval.rollback, false);
+		assert.match(response.body.summary, /Read-only rollout evaluation/);
+		assert.strictEqual(response.text.includes('raw-benchmark-error'), false);
+		assert.strictEqual(response.text.includes('private-candidate-diff'), false);
+		assert.strictEqual(response.text.includes('raw-evaluation-error'), false);
+		const invalid = await request(server!.port, 'POST', '/api/agent/review-rollout-evaluation', {
+			baseline: { totalCases: 4, totalExpected: 10, recall: 0.8, falsePositiveRate: 0.1, anchorAccuracy: 0.9, averageScore: 0.7 },
+			candidate: { id: 'candidate-b', totalCases: 4, totalExpected: 10, recall: 0.85, falsePositiveRate: 0.05, anchorAccuracy: 0.95, averageScore: 0.9 },
+			evaluation: { runId: 'run-http', status: 'completed', sampleSize: 0, totalExpected: 10, recall: 0.86, falsePositiveRate: 0.04, anchorAccuracy: 0.94, averageScore: 0.92 },
+		});
+		assert.strictEqual(invalid.status, 400);
+	});
+
 	test('exposes read-only review-loop orchestration through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/review-loop', {}, '');
 		assert.strictEqual(unauthorized.status, 401);
