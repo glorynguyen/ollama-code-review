@@ -1,3 +1,10 @@
+# [7.29.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.28.0...v7.29.0) (2026-12-24)
+
+
+### Features
+
+* **agent:** add agentic remediation workflow orchestrator ([deeb771](https://github.com/glorynguyen/ollama-code-review/commit/deeb771f03d28f9c1987d902d7f3c1067ce3e830))
+
 # [7.28.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.27.0...v7.28.0) (2026-12-24)
 
 
