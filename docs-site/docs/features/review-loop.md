@@ -153,6 +153,27 @@ A stage with `manual_review` status skips its downstream stages and preserves th
 
 The orchestrator never calls providers, creates jobs, changes files or configuration, pushes, or deploys. Remediation and test-first job execution remain in their existing separate explicit approval flows. Inputs and outputs remain aggregate-only and do not include raw review text, findings, diffs, benchmark cases, verification output, knowledge YAML, or rule content.
 
+## Agentic remediation workflow orchestrator
+
+`orchestrate_remediation_workflow` is a read-only MCP planner for the CI/test-first remediation lifecycle. The authenticated loopback HTTP equivalent is `POST /api/agent/remediation-workflow` with the same token requirements as other agent routes.
+
+It accepts only bounded workflow inputs:
+
+- `job_ids` (HTTP: `jobIds`): up to 20 unique CI remediation or test-first job IDs. Their finding history is loaded through the existing job manager. Omit the IDs to use the latest bounded workflow history.
+- `trend` (HTTP: `trend` or `trend_alert`): the same optional aggregate F-039 trend fields as `get_regression_triage`.
+- `evaluate_rollout` (HTTP: `evaluateRollout` or `evaluate_rollout`): optional boolean, default `false`, requesting a read-only rollout-evaluation stage after verified remediation.
+
+Raw SARIF, complete jobs, findings, diffs, generated fixes, test code, and verification output are not copied into the plan or returned. The response contains stable finding/job IDs, lifecycle and failure-stage labels, aggregate verification/recovery counts, dependency-linked stages, and explicit approval boundaries; it does not expose complete job or regression-triage payloads.
+
+The four stages are:
+
+- `triage`: reuses bounded CI regression-triage status and recommendations, including optional aggregate trend evidence.
+- `remediation`: examines the latest CI/test-first job state. Eligible CI pre-apply verification failures remain `approval_required` and recommend the existing write-gated `retry_agent_job` flow. Test-first failures require manual review and never use ordinary CI retry.
+- `verification`: requires an applied job with passing pre-apply verification. Test-first jobs also require the recorded red/green evidence (a failing pre-fix run and passing post-fix run). Missing or failed required evidence routes to manual review; post-apply failures remain manual review.
+- `rollout`: runs only when `evaluate_rollout` is requested and verified applied remediation is available. It returns an `approval_required` read-only evaluation plan; it does not start a rollout.
+
+Dependencies are `triage` → `remediation` → `verification` → `rollout`. Manual review and cancellation block downstream stages, active jobs remain `pending`, and approval/retry recommendations remain `approval_required`. The overall plan is always `dryRun: true`. It never creates jobs, retries, applies changes, executes verification, changes configuration, pushes, or deploys; those actions remain in their separate explicit approval flows.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

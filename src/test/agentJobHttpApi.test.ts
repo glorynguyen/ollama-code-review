@@ -456,6 +456,40 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.listJobs().length, 0);
 	});
 
+	test('exposes read-only remediation workflow orchestration through authenticated HTTP', async () => {
+		const created = await request(server!.port, 'POST', '/api/agent/ci-remediation', {
+			sarif: ciSarif,
+			candidateWorkspaceRoot: '/tmp/candidate',
+		});
+		assert.strictEqual(created.status, 202);
+		const id = created.body.jobs[0].id as string;
+		await waitForHttpStatus(server!.port, id, 'approval_required');
+		await request(server!.port, 'POST', `/api/agent/jobs/${id}/approve`);
+		await waitForHttpStatus(server!.port, id, 'applied');
+
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/remediation-workflow', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/remediation-workflow', {
+			jobIds: [id],
+			evaluateRollout: true,
+			sarif: 'raw-sarif-secret',
+			jobs: [{ id, fix: { code: 'generated-fix-secret' } }],
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'approval_required');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.stages.length, 4);
+		assert.strictEqual(response.body.stages[3].status, 'approval_required');
+		assert.strictEqual(response.body.approval.jobCreation, false);
+		assert.strictEqual(response.body.approval.retry, false);
+		assert.match(response.body.summary, /Read-only orchestration plan/);
+		assert.strictEqual(response.text.includes('raw-sarif-secret'), false);
+		assert.strictEqual(response.text.includes('generated-fix-secret'), false);
+		assert.strictEqual(response.text.includes('SQL injection'), false);
+		const invalid = await request(server!.port, 'POST', '/api/agent/remediation-workflow', { jobIds: [id, id] });
+		assert.strictEqual(invalid.status, 400);
+	});
+
 	test('exposes read-only regression triage through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/regression-triage', {}, '');
 		assert.strictEqual(unauthorized.status, 401);
