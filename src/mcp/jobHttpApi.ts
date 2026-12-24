@@ -11,6 +11,12 @@ import { CiRemediationInputError } from '../core/ciRemediation';
 import { formatCiRemediationSummary } from '../core/ciRemediationStatus';
 import { buildAgentObservabilitySnapshot, type EvaluationRunProvider } from '../core/observability';
 import { renderObservabilityDashboardHtml } from '../analytics/observabilityHtml';
+import { getRegressionTriagePlan, RegressionTriageInputError, type RegressionTriageOptions } from '../agent/regressionTriage';
+import {
+	formatRegressionTriageSummary,
+	REGRESSION_TRIAGE_MAX_JOBS,
+	type RegressionTriageTrend,
+} from '../core/regressionTriage';
 
 export interface AgentJobHttpServerOptions {
 	getAuthToken(): string | Promise<string>;
@@ -65,7 +71,8 @@ export function createAgentJobHttpServer(
 			const isObservabilityRoute = pathname === '/api/agent/observability' || pathname === '/api/agent/observability/dashboard';
 			const isCiRemediationRoute = pathname === '/api/agent/ci-remediation';
 			const isCiRemediationStatusRoute = pathname === '/api/agent/ci-remediation/status';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute) {
+			const isRegressionTriageRoute = pathname === '/api/agent/regression-triage';
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -87,6 +94,17 @@ export function createAgentJobHttpServer(
 				} else {
 					sendJson(res, 200, snapshot);
 				}
+				return;
+			}
+
+			if (isRegressionTriageRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseRegressionTriageRequest(await readJsonBody(req));
+				const plan = getRegressionTriagePlan(manager, request);
+				sendJson(res, 200, { ...plan, summary: formatRegressionTriageSummary(plan) });
 				return;
 			}
 
@@ -266,6 +284,72 @@ function parseRetryJobRequest(value: unknown): { candidateWorkspaceRoot: string 
 	return { candidateWorkspaceRoot };
 }
 
+function parseRegressionTriageRequest(value: unknown): RegressionTriageOptions {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		throw new HttpBadRequest('Request body must be a JSON object.');
+	}
+	const body = value as Record<string, unknown>;
+	const rawJobIds = body.jobIds ?? body.job_ids;
+	let jobIds: string[] | undefined;
+	if (rawJobIds !== undefined) {
+		if (!Array.isArray(rawJobIds) || rawJobIds.length > REGRESSION_TRIAGE_MAX_JOBS
+			|| rawJobIds.some(id => typeof id !== 'string' || !id.trim())) {
+			throw new HttpBadRequest(`jobIds must be an array of at most ${REGRESSION_TRIAGE_MAX_JOBS} non-empty job IDs.`);
+		}
+		if (new Set(rawJobIds).size !== rawJobIds.length) {
+			throw new HttpBadRequest('jobIds must be unique.');
+		}
+		jobIds = rawJobIds as string[];
+	}
+	const rawTrend = body.trend ?? body.trend_alert;
+	return {
+		...(jobIds !== undefined ? { jobIds } : {}),
+		...(rawTrend !== undefined ? { trend: parseRegressionTriageTrend(rawTrend) } : {}),
+	};
+}
+
+function parseRegressionTriageTrend(value: unknown): RegressionTriageTrend {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		throw new HttpBadRequest('trend must be a JSON object.');
+	}
+	const trend = value as Record<string, unknown>;
+	if (typeof trend.repo !== 'string' || !trend.repo.trim() || typeof trend.branch !== 'string' || !trend.branch.trim()) {
+		throw new HttpBadRequest('trend.repo and trend.branch are required.');
+	}
+	const currentScore = parseFiniteNumber(trend.currentScore, 'trend.currentScore');
+	const baselineAverage = parseFiniteNumber(trend.baselineAverage, 'trend.baselineAverage');
+	const dropPercent = parseFiniteNumber(trend.dropPercent, 'trend.dropPercent');
+	const thresholdPercent = trend.thresholdPercent === undefined ? undefined : parseFiniteNumber(trend.thresholdPercent, 'trend.thresholdPercent');
+	if (thresholdPercent !== undefined && thresholdPercent < 0) {
+		throw new HttpBadRequest('trend.thresholdPercent must be non-negative.');
+	}
+	const windowDays = trend.windowDays === undefined ? undefined : parseFiniteNumber(trend.windowDays, 'trend.windowDays');
+	if (windowDays !== undefined && windowDays <= 0) {
+		throw new HttpBadRequest('trend.windowDays must be positive.');
+	}
+	const sampleSize = trend.sampleSize === undefined ? undefined : parseFiniteNumber(trend.sampleSize, 'trend.sampleSize');
+	if (sampleSize !== undefined && (!Number.isInteger(sampleSize) || sampleSize <= 0)) {
+		throw new HttpBadRequest('trend.sampleSize must be a positive integer.');
+	}
+	return {
+		repo: trend.repo,
+		branch: trend.branch,
+		currentScore,
+		baselineAverage,
+		dropPercent,
+		...(thresholdPercent !== undefined ? { thresholdPercent } : {}),
+		...(windowDays !== undefined ? { windowDays } : {}),
+		...(sampleSize !== undefined ? { sampleSize } : {}),
+	};
+}
+
+function parseFiniteNumber(value: unknown, field: string): number {
+	if (typeof value !== 'number' || !Number.isFinite(value)) {
+		throw new HttpBadRequest(`${field} must be a finite number.`);
+	}
+	return value;
+}
+
 function parseCiRemediationStatusRequest(value: unknown): string[] {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) {
 		throw new HttpBadRequest('Request body must be a JSON object.');
@@ -367,7 +451,7 @@ function errorStatus(error: unknown): number {
 		}
 		return 409;
 	}
-	if (error instanceof HttpBadRequest || error instanceof CiRemediationInputError || error instanceof SyntaxError) {
+	if (error instanceof HttpBadRequest || error instanceof CiRemediationInputError || error instanceof RegressionTriageInputError || error instanceof SyntaxError) {
 		return 400;
 	}
 	return 500;
