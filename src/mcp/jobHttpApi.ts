@@ -14,6 +14,8 @@ import { renderObservabilityDashboardHtml } from '../analytics/observabilityHtml
 import { getRegressionTriagePlan, RegressionTriageInputError, type RegressionTriageOptions } from '../agent/regressionTriage';
 import { getRemediationWorkflowOrchestration, RemediationWorkflowInputError, type RemediationWorkflowOptions } from '../agent/remediationWorkflowOrchestrator';
 import { getRemediationOutcomeLearning, RemediationOutcomeLearnerInputError, type RemediationOutcomeLearnerOptions } from '../agent/remediationOutcomeLearner';
+import { getSafetyGovernance, SafetyGovernorInputError, type SafetyGovernorOptions } from '../agent/safetyGovernor';
+import { formatSafetyGovernorSummary, SAFETY_GOVERNOR_MAX_ACTIONS, SAFETY_GOVERNOR_MAX_DEPENDENCIES, type SafetyActionRequest } from '../core/safetyGovernor';
 import { formatRemediationWorkflowOrchestrationSummary, REMEDIATION_WORKFLOW_MAX_JOBS } from '../core/remediationWorkflowOrchestrator';
 import { formatRemediationOutcomeLearningSummary, REMEDIATION_OUTCOME_MAX_JOBS } from '../core/remediationOutcomeLearner';
 import {
@@ -144,8 +146,9 @@ export function createAgentJobHttpServer(
 			const isReviewRolloutEvaluationRoute = pathname === '/api/agent/review-rollout-evaluation';
 			const isKnowledgeStewardRoute = pathname === '/api/agent/knowledge-steward';
 			const isOutcomeKnowledgeLoopRoute = pathname === '/api/agent/outcome-knowledge-loop';
+			const isSafetyGovernorRoute = pathname === '/api/agent/safety-governor';
 			const isReviewLoopRoute = pathname === '/api/agent/review-loop';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isRemediationOutcomeLearnerRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isOutcomeKnowledgeLoopRoute && !isReviewLoopRoute) {
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isRemediationOutcomeLearnerRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isOutcomeKnowledgeLoopRoute && !isSafetyGovernorRoute && !isReviewLoopRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -178,6 +181,17 @@ export function createAgentJobHttpServer(
 				const request = parseReviewLoopOrchestratorRequest(await readJsonBody(req));
 				const plan = buildReviewLoopOrchestration(request);
 				sendJson(res, 200, { ...plan, summary: formatReviewLoopOrchestrationSummary(plan) });
+				return;
+			}
+
+			if (isSafetyGovernorRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseSafetyGovernorRequest(await readJsonBody(req));
+				const plan = getSafetyGovernance(manager, request);
+				sendJson(res, 200, { ...plan, summary: formatSafetyGovernorSummary(plan) });
 				return;
 			}
 
@@ -490,6 +504,57 @@ function parseReviewLoopOrchestratorRequest(value: unknown): ReviewLoopOrchestra
 	};
 }
 
+function parseSafetyGovernorRequest(value: unknown): SafetyGovernorOptions {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	const rawJobIds = body.jobIds ?? body.job_ids;
+	return {
+		...(rawJobIds !== undefined ? { jobIds: parseStableIdArray(rawJobIds, 'jobIds') } : {}),
+		...(body.actions !== undefined ? { actions: parseSafetyActions(body.actions) } : {}),
+	};
+}
+
+function parseSafetyActions(value: unknown): SafetyActionRequest[] {
+	if (!Array.isArray(value) || value.length > SAFETY_GOVERNOR_MAX_ACTIONS) {
+		throw new HttpBadRequest(`actions must be an array of at most ${SAFETY_GOVERNOR_MAX_ACTIONS} stable requests.`);
+	}
+	const ids = new Set<string>();
+	return value.map((entry, index) => {
+		const field = `actions[${index}]`;
+		const record = expectJsonRecord(entry, `${field} must be a JSON object.`);
+		const id = parseStableIdentifier(record.id, `${field}.id`);
+		if (ids.has(id)) {
+			throw new HttpBadRequest(`${field}.id must be unique.`);
+		}
+		ids.add(id);
+		const type = record.type;
+		if (type !== 'retry' && type !== 'test_first' && type !== 'apply' && type !== 'rollout') {
+			throw new HttpBadRequest(`${field}.type must be retry, test_first, apply, or rollout.`);
+		}
+		const rawJobId = record.jobId ?? record.job_id;
+		const rawFindingId = record.findingId ?? record.finding_id;
+		const jobId = rawJobId === undefined ? undefined : parseStableIdentifier(rawJobId, `${field}.jobId`);
+		const findingId = rawFindingId === undefined ? undefined : parseStableIdentifier(rawFindingId, `${field}.findingId`);
+		const rawDependsOn = record.dependsOn ?? record.depends_on;
+		const dependsOn = rawDependsOn === undefined
+			? undefined
+			: parseStableIdArray(rawDependsOn, `${field}.dependsOn`, SAFETY_GOVERNOR_MAX_DEPENDENCIES);
+		const rawUsage = record.usage;
+		const usage = rawUsage === undefined ? undefined : expectJsonRecord(rawUsage, `${field}.usage must be a JSON object.`);
+		const runsCompleted = usage === undefined
+			? undefined
+			: parseOptionalNumber(usage.runsCompleted ?? usage.runs_completed, `${field}.usage.runsCompleted`, 0, undefined, true);
+		return {
+			id,
+			type,
+			...(jobId ? { jobId } : {}),
+			...(findingId ? { findingId } : {}),
+			...(dependsOn ? { dependsOn } : {}),
+			...(record.rollout !== undefined ? { rollout: parseReviewRolloutEvaluationRequest(record.rollout) } : {}),
+			...(usage !== undefined ? { usage: { ...(runsCompleted !== undefined ? { runsCompleted } : {}) } } : {}),
+		};
+	});
+}
+
 function parseReviewOutcomeKnowledgeLoopRequest(value: unknown): ReviewOutcomeKnowledgeLoopInput {
 	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
 	const rawOutcomes = body.outcomes ?? body.outcome_patterns ?? body.patterns;
@@ -592,9 +657,9 @@ function parseStableIdentifier(value: unknown, field: string): string {
 	return id;
 }
 
-function parseStableIdArray(value: unknown, field: string): string[] {
-	if (!Array.isArray(value) || value.length > REVIEW_OUTCOME_KNOWLEDGE_MAX_REFERENCES) {
-		throw new HttpBadRequest(`${field} must be an array of at most ${REVIEW_OUTCOME_KNOWLEDGE_MAX_REFERENCES} stable identifiers.`);
+function parseStableIdArray(value: unknown, field: string, maximum: number = REVIEW_OUTCOME_KNOWLEDGE_MAX_REFERENCES): string[] {
+	if (!Array.isArray(value) || value.length > maximum) {
+		throw new HttpBadRequest(`${field} must be an array of at most ${maximum} stable identifiers.`);
 	}
 	const ids = value.map((entry, index) => parseStableIdentifier(entry, `${field}[${index}]`));
 	if (new Set(ids).size !== ids.length) {
@@ -1120,7 +1185,7 @@ function errorStatus(error: unknown): number {
 		}
 		return 409;
 	}
-	if (error instanceof HttpBadRequest || error instanceof CiRemediationInputError || error instanceof RegressionTriageInputError || error instanceof RemediationWorkflowInputError || error instanceof RemediationOutcomeLearnerInputError || error instanceof SyntaxError) {
+	if (error instanceof HttpBadRequest || error instanceof CiRemediationInputError || error instanceof RegressionTriageInputError || error instanceof RemediationWorkflowInputError || error instanceof RemediationOutcomeLearnerInputError || error instanceof SafetyGovernorInputError || error instanceof SyntaxError) {
 		return 400;
 	}
 	return 500;

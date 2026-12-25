@@ -224,6 +224,20 @@ The loop reuses F-066 evidence and validation gates: at least 3 pattern occurren
 
 The response contains canonical aggregate outcome patterns, stable finding/job references, outcome/recovery/verification metrics, knowledge recommendations, validation, and approval boundaries. Every plan is `dryRun: true`; it never changes knowledge, rules, profiles, prompts, skills, models, configuration, jobs, pushes, or deploys. Explicit approval and the required benchmark or manual-review validation remain separate.
 
+## Agentic review safety governor
+
+`govern_review_safety` is a read-only MCP policy layer for retry, test-first, apply, and rollout requests. The authenticated loopback HTTP equivalent is `POST /api/agent/safety-governor` with the same token requirements as other agent routes.
+
+It accepts optional bounded `job_ids` and up to 20 stable `actions`. The adapter loads only CI/test-first finding history through the existing job manager; action job references and `dependsOn` job IDs are included automatically. Each action has a stable `id`, a `type` of `retry`, `test_first`, `apply`, or `rollout`, and optional `jobId`/`findingId` references. `dependsOn` contains stable **job IDs** that must already be verified applied; active/cancelled dependencies block, while unsuccessful dependencies require manual review. Rollout actions include aggregate F-069 `baseline`, `candidate`, and `evaluation` signals plus optional `usage.runsCompleted`.
+
+Decisions are:
+
+- `allow_with_approval`: the request is eligible only through its existing explicit approval flow. Retry requires the latest eligible CI pre-apply verification failure with fewer than two attempts and no active job or existing retry. Test-first reuses F-070 evidence gates. Apply requires `approval_required`, passed pre-apply verification, complete red/green test-first evidence when applicable, and no other active/applied job. Rollout requires the latest verified-applied remediation, F-069 `promote` evidence, and remaining run/sample budgets.
+- `block`: the request is not currently actionable because of active/cancelled work, a missing or incomplete dependency, exhausted retry/rollout budgets, insufficient/running evidence, or a non-promote canary result.
+- `manual_review`: failed or incomplete evidence, rollback review, invalid/mismatched aggregate inputs, or other outcomes that need human inspection.
+
+The response contains stable action/job/finding/run/candidate IDs, decisions, reasons, dependencies, and aggregate attempts/applied/run/canary usage. Overall status is `approval_required`, `manual_review`, `blocked`, or `none`; `requiresApproval` remains true when any action needs approval or manual review, even if another action is blocked. Every plan is `dryRun: true`; it never returns raw jobs, SARIF, findings, fixes, verification output, or review content, and never creates jobs, retries, applies, rolls out, pushes, or deploys.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:
