@@ -17,6 +17,14 @@ import { getRemediationOutcomeLearning, RemediationOutcomeLearnerInputError, typ
 import { formatRemediationWorkflowOrchestrationSummary, REMEDIATION_WORKFLOW_MAX_JOBS } from '../core/remediationWorkflowOrchestrator';
 import { formatRemediationOutcomeLearningSummary, REMEDIATION_OUTCOME_MAX_JOBS } from '../core/remediationOutcomeLearner';
 import {
+	buildReviewOutcomeKnowledgeLoop,
+	formatReviewOutcomeKnowledgeLoopSummary,
+	REVIEW_OUTCOME_KNOWLEDGE_MAX_PATTERNS,
+	REVIEW_OUTCOME_KNOWLEDGE_MAX_REFERENCES,
+	type ReviewOutcomeKnowledgeLoopInput,
+	type ReviewOutcomeKnowledgeSignal,
+} from '../core/reviewOutcomeKnowledgeLoop';
+import {
 	formatRegressionTriageSummary,
 	REGRESSION_TRIAGE_MAX_JOBS,
 	type RegressionTriageTrend,
@@ -135,8 +143,9 @@ export function createAgentJobHttpServer(
 			const isReviewRolloutRoute = pathname === '/api/agent/review-rollout';
 			const isReviewRolloutEvaluationRoute = pathname === '/api/agent/review-rollout-evaluation';
 			const isKnowledgeStewardRoute = pathname === '/api/agent/knowledge-steward';
+			const isOutcomeKnowledgeLoopRoute = pathname === '/api/agent/outcome-knowledge-loop';
 			const isReviewLoopRoute = pathname === '/api/agent/review-loop';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isRemediationOutcomeLearnerRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isReviewLoopRoute) {
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isRemediationOutcomeLearnerRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isOutcomeKnowledgeLoopRoute && !isReviewLoopRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -169,6 +178,17 @@ export function createAgentJobHttpServer(
 				const request = parseReviewLoopOrchestratorRequest(await readJsonBody(req));
 				const plan = buildReviewLoopOrchestration(request);
 				sendJson(res, 200, { ...plan, summary: formatReviewLoopOrchestrationSummary(plan) });
+				return;
+			}
+
+			if (isOutcomeKnowledgeLoopRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseReviewOutcomeKnowledgeLoopRequest(await readJsonBody(req));
+				const plan = buildReviewOutcomeKnowledgeLoop(request);
+				sendJson(res, 200, { ...plan, summary: formatReviewOutcomeKnowledgeLoopSummary(plan) });
 				return;
 			}
 
@@ -468,6 +488,119 @@ function parseReviewLoopOrchestratorRequest(value: unknown): ReviewLoopOrchestra
 		...(body.patterns !== undefined ? { patterns: parseKnowledgePatterns(body.patterns) } : {}),
 		...(body.existingKnowledgeIds !== undefined ? { existingKnowledgeIds: parseExistingKnowledgeIds(body.existingKnowledgeIds) } : {}),
 	};
+}
+
+function parseReviewOutcomeKnowledgeLoopRequest(value: unknown): ReviewOutcomeKnowledgeLoopInput {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	const rawOutcomes = body.outcomes ?? body.outcome_patterns ?? body.patterns;
+	const rawExistingIds = body.existingKnowledgeIds ?? body.existing_knowledge_ids;
+	const rawCiFeedback = body.ciFeedback ?? body.ci_feedback;
+	return {
+		...(body.lifecycle !== undefined ? { lifecycle: parseLifecycleSignal(body.lifecycle) } : {}),
+		...(body.benchmarks !== undefined ? { benchmarks: parseBenchmarkSignals(body.benchmarks) } : {}),
+		...(rawCiFeedback !== undefined ? { ciFeedback: parseCiFeedbackSignal(rawCiFeedback) } : {}),
+		...(rawOutcomes !== undefined ? { outcomes: parseOutcomeKnowledgePatterns(rawOutcomes) } : {}),
+		...(rawExistingIds !== undefined ? { existingKnowledgeIds: parseExistingKnowledgeIds(rawExistingIds) } : {}),
+	};
+}
+
+function parseOutcomeKnowledgePatterns(value: unknown): ReviewOutcomeKnowledgeSignal[] {
+	if (!Array.isArray(value) || value.length > REVIEW_OUTCOME_KNOWLEDGE_MAX_PATTERNS) {
+		throw new HttpBadRequest(`outcomes must be an array of at most ${REVIEW_OUTCOME_KNOWLEDGE_MAX_PATTERNS} aggregate signals.`);
+	}
+	const ids = new Set<string>();
+	return value.map((entry, index) => {
+		const field = `outcomes[${index}]`;
+		const record = expectJsonRecord(entry, `${field} must be a JSON object.`);
+		const failureStage = parseOutcomeFailureStage(record.failureStage ?? record.failure_stage, `${field}.failureStage`);
+		const rawId = record.id ?? record.patternId ?? record.pattern_id;
+		const id = rawId === undefined
+			? failureStage ? `outcome-${failureStage}` : undefined
+			: parseStableIdentifier(rawId, `${field}.id`);
+		if (!id) {
+			throw new HttpBadRequest(`${field}.id or failureStage is required.`);
+		}
+		if (ids.has(id)) {
+			throw new HttpBadRequest(`${field}.id must be unique.`);
+		}
+		ids.add(id);
+		const total = parseNumber(record.total ?? record.outcomes, `${field}.total`, 1, undefined, true);
+		const recovered = record.recovered === undefined
+			? undefined
+			: parseNumber(record.recovered, `${field}.recovered`, 0, undefined, true);
+		const recurring = record.recurring === undefined
+			? recovered !== undefined
+				? parseNumber(record.outcomes ?? record.total, `${field}.outcomes`, 1, undefined, true) - recovered
+				: undefined
+			: parseNumber(record.recurring, `${field}.recurring`, 0, undefined, true);
+		const resolvedValue = record.resolved ?? record.recovered;
+		const resolved = resolvedValue === undefined
+			? undefined
+			: parseNumber(resolvedValue, `${field}.resolved`, 0, undefined, true);
+		const falsePositiveValue = record.falsePositives ?? record.false_positives;
+		const falsePositives = falsePositiveValue === undefined
+			? undefined
+			: parseNumber(falsePositiveValue, `${field}.falsePositives`, 0, undefined, true);
+		if ((recurring ?? 0) < 0 || (recurring ?? 0) > total || (resolved ?? 0) > total || (falsePositives ?? 0) > total) {
+			throw new HttpBadRequest(`${field} counts cannot exceed total.`);
+		}
+		const rawFindingIds = record.findingIds ?? record.finding_ids;
+		const rawJobIds = record.jobIds ?? record.job_ids;
+		const findingIds = rawFindingIds === undefined ? undefined : parseStableIdArray(rawFindingIds, `${field}.findingIds`);
+		const jobIds = rawJobIds === undefined ? undefined : parseStableIdArray(rawJobIds, `${field}.jobIds`);
+		const testFirstComplete = parseOptionalNumber(record.testFirstComplete ?? record.test_first_complete, `${field}.testFirstComplete`, 0, undefined, true);
+		const testFirstIncomplete = parseOptionalNumber(record.testFirstIncomplete ?? record.test_first_incomplete, `${field}.testFirstIncomplete`, 0, undefined, true);
+		const postApplyPassed = parseOptionalNumber(record.postApplyPassed ?? record.post_apply_passed, `${field}.postApplyPassed`, 0, undefined, true);
+		const postApplyFailed = parseOptionalNumber(record.postApplyFailed ?? record.post_apply_failed, `${field}.postApplyFailed`, 0, undefined, true);
+		return {
+			id,
+			...(failureStage ? { failureStage } : {}),
+			...(findingIds ? { findingIds } : {}),
+			...(jobIds ? { jobIds } : {}),
+			...(record.fileGlob !== undefined || record.file_glob !== undefined
+				? { fileGlob: parseReviewChangeText(record.fileGlob ?? record.file_glob, `${field}.fileGlob`) }
+				: {}),
+			...(record.category !== undefined ? { category: parseReviewChangeText(record.category, `${field}.category`) } : {}),
+			total,
+			...(recurring !== undefined ? { recurring } : {}),
+			...(resolved !== undefined ? { resolved } : {}),
+			...(falsePositives !== undefined ? { falsePositives } : {}),
+			...(testFirstComplete !== undefined ? { testFirstComplete } : {}),
+			...(testFirstIncomplete !== undefined ? { testFirstIncomplete } : {}),
+			...(postApplyPassed !== undefined ? { postApplyPassed } : {}),
+			...(postApplyFailed !== undefined ? { postApplyFailed } : {}),
+		};
+	});
+}
+
+function parseOutcomeFailureStage(value: unknown, field: string): ReviewOutcomeKnowledgeSignal['failureStage'] {
+	if (value === undefined) {
+		return undefined;
+	}
+	const stages = ['generate', 'pre_apply_verification', 'approval', 'apply', 'post_apply_verification', 'runtime'] as const;
+	if (!stages.includes(value as typeof stages[number])) {
+		throw new HttpBadRequest(`${field} must be a valid remediation failure stage.`);
+	}
+	return value as ReviewOutcomeKnowledgeSignal['failureStage'];
+}
+
+function parseStableIdentifier(value: unknown, field: string): string {
+	const id = parseNonEmptyString(value, field);
+	if (!REVIEW_CHANGE_SIMULATOR_ID_PATTERN.test(id)) {
+		throw new HttpBadRequest(`${field} must be a stable identifier of at most 80 characters.`);
+	}
+	return id;
+}
+
+function parseStableIdArray(value: unknown, field: string): string[] {
+	if (!Array.isArray(value) || value.length > REVIEW_OUTCOME_KNOWLEDGE_MAX_REFERENCES) {
+		throw new HttpBadRequest(`${field} must be an array of at most ${REVIEW_OUTCOME_KNOWLEDGE_MAX_REFERENCES} stable identifiers.`);
+	}
+	const ids = value.map((entry, index) => parseStableIdentifier(entry, `${field}[${index}]`));
+	if (new Set(ids).size !== ids.length) {
+		throw new HttpBadRequest(`${field} must be unique.`);
+	}
+	return ids;
 }
 
 function parseReviewKnowledgeStewardRequest(value: unknown): ReviewKnowledgeStewardInput {

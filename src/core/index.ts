@@ -18,3 +18,4 @@ export * from './reviewKnowledgeSteward';
 export * from './reviewLoopOrchestrator';
 export * from './remediationWorkflowOrchestrator';
 export * from './remediationOutcomeLearner';
+export * from './reviewOutcomeKnowledgeLoop';

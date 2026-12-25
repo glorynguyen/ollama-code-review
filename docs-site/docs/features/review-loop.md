@@ -209,6 +209,21 @@ The response contains stable finding/job IDs, lifecycle and failure-stage labels
 
 A learned pattern requires at least two findings with the same failure stage; singleton patterns are omitted. Test-first candidates and aggregate pattern strategy use a 50% recovery threshold. The plan is always `dryRun: true`; it never creates jobs, retries, applies changes, executes verification, pushes, or deploys. Retry and test-first recommendations remain in their separate explicit approval flows.
 
+## Agentic review outcome knowledge loop
+
+`learn_review_outcome_knowledge` is a read-only MCP planner that turns aggregate remediation outcomes into knowledge/rule recommendations through the F-066 Knowledge Steward. The authenticated loopback HTTP equivalent is `POST /api/agent/outcome-knowledge-loop` with the same token requirements as other agent routes.
+
+It accepts up to 20 bounded `outcomes` patterns, plus optional aggregate `lifecycle`, `benchmarks`, `ciFeedback`, and `existingKnowledgeIds`. Each outcome can use either shape:
+
+- **F-070 shape:** `failureStage`, `outcomes`, and `recovered`, with optional stable `findingIds`/`jobIds`, `fileGlob`, `category`, and test-first/post-apply counts. Sanitized F-070 `patterns` can be passed directly as `outcomes`. The pattern ID defaults to `outcome-<failureStage>` unless `id` or `patternId` is supplied.
+- **F-066 shape:** `id`, `total`, `recurring`, `resolved`, and optional `falsePositives`, with the same optional references and targets.
+
+HTTP also accepts `outcome_patterns` or `patterns` and snake_case aliases such as `finding_ids`, `job_ids`, `file_glob`, and `failure_stage`. MCP uses the documented camelCase aggregate fields. Raw jobs, SARIF, findings, diffs, generated fixes, benchmark cases, verification output, and review text are not copied into the result.
+
+The loop reuses F-066 evidence and validation gates: at least 3 pattern occurrences and 3 recurring outcomes with resolution below 50% for recurring guidance, at least 3 false-positive dismissals with a rate of at least 25% for manual-review knowledge guidance, and at least 2 failed findings with manual review or recovery below 50% for CI review. Existing knowledge/rule IDs are deduplicated by pattern ID. If `ciFeedback` is omitted, it is derived from the outcomes using the raw recovery rate; incomplete test-first evidence and post-apply failures count toward `manualReview`. An explicitly supplied `ciFeedback` takes precedence.
+
+The response contains canonical aggregate outcome patterns, stable finding/job references, outcome/recovery/verification metrics, knowledge recommendations, validation, and approval boundaries. Every plan is `dryRun: true`; it never changes knowledge, rules, profiles, prompts, skills, models, configuration, jobs, pushes, or deploys. Explicit approval and the required benchmark or manual-review validation remain separate.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:
