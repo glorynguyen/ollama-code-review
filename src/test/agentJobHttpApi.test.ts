@@ -356,6 +356,54 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.listJobs().length, 0);
 	});
 
+	test('exposes read-only outcome knowledge loop through authenticated HTTP', async () => {
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/outcome-knowledge-loop', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/outcome-knowledge-loop', {
+			outcome_patterns: [{
+				failure_stage: 'generate',
+				outcomes: 4,
+				recovered: 1,
+				finding_ids: ['ci-one', 'ci-two'],
+				job_ids: ['job-one', 'job-two'],
+				file_glob: 'src/**',
+				category: 'security',
+				test_first_complete: 1,
+				test_first_incomplete: 2,
+				post_apply_passed: 1,
+				post_apply_failed: 1,
+				message: 'private finding text',
+				verification: { summary: 'raw verification secret' },
+			}],
+			existing_knowledge_ids: [],
+			sarif: 'raw-sarif-secret',
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'approval_required');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.validation, 'benchmark_and_manual_review');
+		assert.strictEqual(response.body.outcomes[0].id, 'outcome-generate');
+		assert.strictEqual(response.body.outcomes[0].total, 4);
+		assert.deepStrictEqual(response.body.outcomes[0].findingIds, ['ci-one', 'ci-two']);
+		assert.deepStrictEqual(response.body.outcomes[0].jobIds, ['job-one', 'job-two']);
+		assert.strictEqual(response.body.outcomeMetrics.recoveryRate, 0.25);
+		assert.ok(response.body.recommendations.some((item: any) => item.id === 'recurring-outcome-generate'));
+		assert.strictEqual(response.body.approval.knowledgeBaseChange, false);
+		assert.strictEqual(response.body.approval.rulesChange, false);
+		assert.strictEqual(response.body.approval.retry, false);
+		assert.match(response.body.summary, /Read-only outcome knowledge loop/);
+		for (const secret of ['private finding text', 'raw verification secret', 'raw-sarif-secret']) {
+			assert.strictEqual(response.text.includes(secret), false);
+		}
+		const invalid = await request(server!.port, 'POST', '/api/agent/outcome-knowledge-loop', {
+			outcomes: [
+				{ id: 'duplicate', total: 3, recurring: 3 },
+				{ id: 'duplicate', total: 3, recurring: 3 },
+			],
+		});
+		assert.strictEqual(invalid.status, 400);
+	});
+
 	test('exposes read-only knowledge steward planning through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/knowledge-steward', {}, '');
 		assert.strictEqual(unauthorized.status, 401);
