@@ -1,3 +1,10 @@
+# [7.31.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.30.0...v7.31.0) (2026-12-25)
+
+
+### Features
+
+* **agent:** add remediation outcome learner ([389b1f7](https://github.com/glorynguyen/ollama-code-review/commit/389b1f7bc4e75b5fff0527789b0a8744baeb8103))
+
 # [7.30.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.29.0...v7.30.0) (2026-12-24)
 
 
