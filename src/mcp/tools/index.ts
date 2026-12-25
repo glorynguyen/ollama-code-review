@@ -19,6 +19,7 @@ import { registerReviewLoopOrchestratorTools } from './reviewLoopOrchestratorToo
 import { registerRemediationWorkflowOrchestratorTools } from './remediationWorkflowOrchestratorTools';
 import { registerRemediationOutcomeLearnerTools } from './remediationOutcomeLearnerTools';
 import { registerReviewOutcomeKnowledgeLoopTools } from './reviewOutcomeKnowledgeLoopTools';
+import { registerSafetyGovernorTools } from './safetyGovernorTools';
 import { mcpBridge } from '../context';
 import type { AgentJobManager } from '../../core/agentJobs';
 import type { EvaluationRunProvider } from '../../core/observability';
@@ -50,6 +51,7 @@ export function registerAllTools(server: McpServer, options: RegisterAllToolsOpt
 	registerRemediationWorkflowOrchestratorTools(server, options.agentJobs);
 	registerRemediationOutcomeLearnerTools(server, options.agentJobs);
 	registerReviewOutcomeKnowledgeLoopTools(server);
+	registerSafetyGovernorTools(server, options.agentJobs);
 	registerBrowserTools(server);      // get_workspace_repos
 	registerImpactTools(server);       // get_impacted_files (Phase 3: Impact Graph Agent)
 	if (allowWriteTools) {

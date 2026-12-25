@@ -62,6 +62,7 @@
 | F-069 | Agentic Review Rollout Evaluator (read-only canary outcome decisions with stable IDs, minimum samples, rollback thresholds, and approval gates) | Implemented |
 | F-070 | Agentic Remediation Outcome Learner (read-only outcome patterns, recovery metrics, and approval-gated retry/test-first recommendations) | Implemented |
 | F-071 | Agentic Review Outcome Knowledge Loop (read-only outcome-driven knowledge/rule recommendations with deduplication and validation gates) | Implemented |
+| F-072 | Agentic Review Safety Governor (read-only retry, test-first, apply, and rollout decisions with aggregate usage and dependency gates) | Implemented |
 | F-039 | Review Trend Alerts (rolling baselines, threshold warnings, dashboard sparkline, opt-in Slack/Teams) | Implemented |
 | F-035 | File-Type Review Templates | Implemented |
 | F-036 | TODO / FIXME Finder | Implemented |
@@ -183,5 +184,6 @@ The following items appeared below as proposed, but are present in the current c
 | F-069 Agentic Review Rollout Evaluator | Read-only canary outcome evaluation with stable run/job/finding/candidate IDs, aggregate metrics, planned sample minimums, promotion/continue/rollback-review/manual-review/insufficient-evidence decisions, rollback thresholds, and explicit approval boundaries through MCP and authenticated HTTP |
 | F-070 Agentic Remediation Outcome Learner | Read-only bounded CI/test-first outcome learning with stable finding/job IDs, failure-stage patterns, retry attempts, recovery and verification metrics, red/green test-first evidence, minimum pattern evidence, and approval-gated retry/test-first/manual-review/monitor recommendations through MCP and authenticated HTTP |
 | F-071 Agentic Review Outcome Knowledge Loop | Read-only aggregate outcome-to-knowledge planning with F-070/F-066 input shapes, stable pattern/finding/job references, file glob/category targets, existing-knowledge deduplication, raw recovery-rate and test-first/post-apply manual-review gates, and benchmark/manual-review validation through MCP and authenticated HTTP |
+| F-072 Agentic Review Safety Governor | Read-only retry/test-first/apply/rollout decisions with bounded job-history adapter, stable action/job/finding/run IDs, aggregate attempts/applied/run/canary usage, verified-applied dependencies, cancellation/approval/manual-review gates, F-069 promotion evidence, and run/sample budgets through MCP and authenticated HTTP |
 | F-035 File Templates | Glob-based prompt guidance from `.ollama-review.yaml` |
 | F-036 TODO Finder | TODO/FIXME/HACK/XXX detection in added lines |

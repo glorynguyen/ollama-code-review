@@ -356,6 +356,42 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.listJobs().length, 0);
 	});
 
+	test('exposes read-only safety governance through authenticated HTTP', async () => {
+		const job = manager.createJob(
+			{ id: 'ci-safety-apply', message: 'private safety finding', file: 'src/private.ts' },
+			{ candidateWorkspaceRoot: '/tmp/candidate' },
+		);
+		await waitForHttpStatus(server!.port, job.id, 'approval_required');
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/safety-governor', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/safety-governor', {
+			actions: [{ id: 'apply-safety', type: 'apply', job_id: job.id, message: 'raw-action-secret' }],
+			sarif: 'raw-sarif-secret',
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'approval_required');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.actions[0].decision, 'allow_with_approval');
+		assert.strictEqual(response.body.actions[0].validation, 'explicit_approval');
+		assert.deepStrictEqual(response.body.actions[0].usage, { attempts: 1, applied: 0, maxApplied: 1 });
+		assert.strictEqual(response.body.approval.retry, false);
+		assert.strictEqual(response.body.approval.apply, false);
+		assert.match(response.body.summary, /Read-only safety governance/);
+		assert.strictEqual(manager.listJobs().length, 1);
+		assert.strictEqual(manager.getJob(job.id).status, 'approval_required');
+		for (const secret of ['private safety finding', 'src/private.ts', 'raw-action-secret', 'raw-sarif-secret']) {
+			assert.strictEqual(response.text.includes(secret), false);
+		}
+		const invalid = await request(server!.port, 'POST', '/api/agent/safety-governor', {
+			actions: [
+				{ id: 'duplicate', type: 'retry', jobId: job.id },
+				{ id: 'duplicate', type: 'retry', jobId: job.id },
+			],
+		});
+		assert.strictEqual(invalid.status, 400);
+		assert.strictEqual(manager.listJobs().length, 1);
+	});
+
 	test('exposes read-only outcome knowledge loop through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/outcome-knowledge-loop', {}, '');
 		assert.strictEqual(unauthorized.status, 401);
