@@ -1,3 +1,10 @@
+# [7.32.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.31.0...v7.32.0) (2026-12-25)
+
+
+### Features
+
+* **agent:** add review outcome knowledge loop ([757474c](https://github.com/glorynguyen/ollama-code-review/commit/757474c437d8bbde8072dc5a121a64ba0240022b))
+
 # [7.31.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.30.0...v7.31.0) (2026-12-25)
 
 
