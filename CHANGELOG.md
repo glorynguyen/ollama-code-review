@@ -1,3 +1,10 @@
+# [7.33.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.32.0...v7.33.0) (2026-12-25)
+
+
+### Features
+
+* **agent:** add review safety governor ([42c4222](https://github.com/glorynguyen/ollama-code-review/commit/42c4222fb3d0c506be485741d970462ad64bf2b4))
+
 # [7.32.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.31.0...v7.32.0) (2026-12-25)
 
 
