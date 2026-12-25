@@ -17,3 +17,4 @@ export * from './reviewRolloutEvaluator';
 export * from './reviewKnowledgeSteward';
 export * from './reviewLoopOrchestrator';
 export * from './remediationWorkflowOrchestrator';
+export * from './remediationOutcomeLearner';
