@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import * as path from 'path';
 import { getOllamaModel } from '../utils';
 import { getActiveProfile } from '../profiles';
@@ -109,8 +109,8 @@ export function parseSuggestion(response: string): { code: string; explanation: 
 
 export function runGitCommand(repoPath: string, args: string[]): Promise<string> {
 	return new Promise((resolve, reject) => {
-		const cmd = `git ${args.join(' ')}`;
-		exec(cmd, { cwd: repoPath }, (error, stdout, stderr) => {
+		// No shell: branch names and commit messages are passed to git verbatim.
+		execFile('git', args, { cwd: repoPath, maxBuffer: 50 * 1024 * 1024 }, (error, stdout, stderr) => {
 			if (error) {
 				reject(new Error(stderr || error.message));
 				return;
