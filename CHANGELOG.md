@@ -1,3 +1,10 @@
+## [7.33.1](https://github.com/glorynguyen/ollama-code-review/compare/v7.33.0...v7.33.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **security:** run git without a shell to prevent command injection ([e6dd102](https://github.com/glorynguyen/ollama-code-review/commit/e6dd1024efcafbbadcd222b1fd607b5d8a349140))
+
 # [7.33.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.32.0...v7.33.0) (2026-12-25)
 
 
