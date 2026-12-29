@@ -11,6 +11,27 @@ import type { AgentStep, AgentContext, DeepReview, SynthesisResult, DiffAnalysis
 import { isAICallerFn, isDiffAnalysis } from '../types';
 import { filterReviewNoise, normalizeReviewResult, type ValidatedStructuredReviewResult } from '../../reviewFindings';
 
+const SEVERITY_BADGE = /[🔴🟠🟡🟢]/;
+
+/**
+ * Self-critique asks for free-form markdown, so a structured payload can come
+ * back with the findings array dropped while severity badges remain in the
+ * summary. Keep the deep-review findings in that case. An explicit empty
+ * result without badges still wins, and any parsed findings replace the
+ * previous set so false positives can be removed.
+ */
+function selectSynthesisStructuredFindings(
+	parsed: ValidatedStructuredReviewResult,
+	fallback: ValidatedStructuredReviewResult | undefined,
+	refinedReview: string,
+): ValidatedStructuredReviewResult {
+	const keptDeepReviewFindings =
+		parsed.findings.length === 0 &&
+		SEVERITY_BADGE.test(refinedReview) &&
+		(fallback?.findings.length ?? 0) > 0;
+	return keptDeepReviewFindings && fallback ? fallback : parsed;
+}
+
 function applyReviewNoiseFilter(result: ValidatedStructuredReviewResult, ctx: AgentContext): ValidatedStructuredReviewResult {
 	const config = vscode.workspace.getConfiguration('ollama-code-review');
 	const filterResult = filterReviewNoise(result, {
@@ -71,12 +92,19 @@ Output the refined review in full. Do not add meta-commentary about what you cha
 
 		try {
 			const refinedReview = await callAI(prompt);
-			ctx.outputChannel.appendLine(`[Agent] Step 5: Self-critique completed (${refinedReview.length} chars)`);
+			const parsed = normalizeReviewResult(refinedReview, ctx.diff);
+			const selected = selectSynthesisStructuredFindings(parsed, deepReview.structuredReview, refinedReview);
+			const keptDeepReviewFindings = selected !== parsed;
+			ctx.outputChannel.appendLine(keptDeepReviewFindings
+				? '[Agent] Step 5: Self-critique markdown did not parse; kept deep-review findings'
+				: `[Agent] Step 5: Self-critique completed (${refinedReview.length} chars)`);
 
 			return {
 				finalReview: refinedReview,
-				selfCritiqueNotes: `Self-critique refined ${deepReview.reviewMarkdown.length} → ${refinedReview.length} chars`,
-				structuredFindings: applyReviewNoiseFilter(normalizeReviewResult(refinedReview, ctx.diff), ctx),
+				selfCritiqueNotes: keptDeepReviewFindings
+					? 'Self-critique markdown did not parse; kept deep-review findings'
+					: `Self-critique refined ${deepReview.reviewMarkdown.length} → ${refinedReview.length} chars`,
+				structuredFindings: applyReviewNoiseFilter(selected, ctx),
 			};
 		} catch (err) {
 			ctx.outputChannel.appendLine(`[Agent] Step 5: Self-critique failed (non-fatal): ${err}`);
