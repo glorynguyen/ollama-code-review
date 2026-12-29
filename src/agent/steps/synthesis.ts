@@ -9,27 +9,63 @@
 import * as vscode from 'vscode';
 import type { AgentStep, AgentContext, DeepReview, SynthesisResult, DiffAnalysis } from '../types';
 import { isAICallerFn, isDiffAnalysis } from '../types';
-import { filterReviewNoise, normalizeReviewResult, type ValidatedStructuredReviewResult } from '../../reviewFindings';
+import { filterReviewNoise, normalizeReviewResult, type ValidatedStructuredReviewFinding, type ValidatedStructuredReviewResult } from '../../reviewFindings';
 
 const SEVERITY_BADGE = /[🔴🟠🟡🟢]/;
 
 /**
- * Self-critique asks for free-form markdown, so a structured payload can come
- * back with the findings array dropped while severity badges remain in the
- * summary. Keep the deep-review findings in that case. An explicit empty
- * result without badges still wins, and any parsed findings replace the
- * previous set so false positives can be removed.
+ * Self-critique is asked for free-form markdown, which re-parses into lossy
+ * `legacy-*` findings. Keep the deep-review finding when that prose still
+ * names its title or `file:line`, so anchors survive and a removed finding
+ * stays removed. A structured payload with an empty findings array but
+ * severity badges still in the summary is the same failure: keep the
+ * deep-review findings. An explicit empty result without badges still wins,
+ * and any non-legacy parsed findings replace the previous set.
  */
 function selectSynthesisStructuredFindings(
 	parsed: ValidatedStructuredReviewResult,
 	fallback: ValidatedStructuredReviewResult | undefined,
 	refinedReview: string,
 ): ValidatedStructuredReviewResult {
-	const keptDeepReviewFindings =
-		parsed.findings.length === 0 &&
-		SEVERITY_BADGE.test(refinedReview) &&
-		(fallback?.findings.length ?? 0) > 0;
-	return keptDeepReviewFindings && fallback ? fallback : parsed;
+	const fallbackFindings = fallback?.findings ?? [];
+	const parsedIsLegacy = parsed.findings.length > 0 && parsed.findings.every(finding => finding.id.startsWith('legacy-'));
+
+	if (!parsedIsLegacy) {
+		const keptDeepReviewFindings =
+			parsed.findings.length === 0 &&
+			SEVERITY_BADGE.test(refinedReview) &&
+			fallbackFindings.length > 0;
+		return keptDeepReviewFindings && fallback ? fallback : parsed;
+	}
+
+	if (!fallback || fallbackFindings.length === 0) {
+		return parsed;
+	}
+
+	const kept = fallbackFindings.filter(finding => findingStillMentioned(finding, refinedReview));
+	if (kept.length === 0) {
+		return parsed;
+	}
+
+	return {
+		...fallback,
+		findings: kept,
+	};
+}
+
+function findingStillMentioned(finding: ValidatedStructuredReviewFinding, review: string): boolean {
+	const haystack = review.toLowerCase().replace(/\s+/g, ' ');
+	const title = finding.title.trim().toLowerCase().replace(/\s+/g, ' ');
+	if (title.length >= 8 && haystack.includes(title)) {
+		return true;
+	}
+
+	const anchor = finding.anchor;
+	if (!anchor) {
+		return false;
+	}
+
+	return haystack.includes(`${anchor.file}:${anchor.line}`.toLowerCase());
 }
 
 function applyReviewNoiseFilter(result: ValidatedStructuredReviewResult, ctx: AgentContext): ValidatedStructuredReviewResult {
@@ -95,14 +131,19 @@ Output the refined review in full. Do not add meta-commentary about what you cha
 			const parsed = normalizeReviewResult(refinedReview, ctx.diff);
 			const selected = selectSynthesisStructuredFindings(parsed, deepReview.structuredReview, refinedReview);
 			const keptDeepReviewFindings = selected !== parsed;
+			const keptLegacyAnchors = keptDeepReviewFindings && parsed.findings.some(finding => finding.id.startsWith('legacy-'));
 			ctx.outputChannel.appendLine(keptDeepReviewFindings
-				? '[Agent] Step 5: Self-critique markdown did not parse; kept deep-review findings'
+				? (keptLegacyAnchors
+					? '[Agent] Step 5: Self-critique was markdown; kept deep-review anchors for findings still mentioned'
+					: '[Agent] Step 5: Self-critique dropped structured findings; kept deep-review findings')
 				: `[Agent] Step 5: Self-critique completed (${refinedReview.length} chars)`);
 
 			return {
 				finalReview: refinedReview,
 				selfCritiqueNotes: keptDeepReviewFindings
-					? 'Self-critique markdown did not parse; kept deep-review findings'
+					? (keptLegacyAnchors
+						? 'Self-critique was markdown; kept deep-review anchors for findings still mentioned'
+						: 'Self-critique dropped structured findings; kept deep-review findings')
 					: `Self-critique refined ${deepReview.reviewMarkdown.length} → ${refinedReview.length} chars`,
 				structuredFindings: applyReviewNoiseFilter(selected, ctx),
 			};

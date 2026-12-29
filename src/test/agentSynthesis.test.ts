@@ -11,28 +11,28 @@ const diff = [
 	'+const value = input;',
 ].join('\n');
 
-function finding(id: string): ValidatedStructuredReviewFinding {
+function finding(id: string, title = 'Missing null check', file = 'src/a.ts', line = 1): ValidatedStructuredReviewFinding {
 	return {
 		id,
 		severity: 'high',
-		title: 'Missing null check',
+		title,
 		summary: 'The new value is used without a null check.',
 		confidence: 0.8,
-		anchor: { file: 'src/a.ts', line: 1 },
+		anchor: { file, line },
 		evidence: [{
 			kind: 'diff',
 			summary: 'The added line uses the value directly.',
 			quote: 'const value = input;',
 		}],
-		anchorValidation: { status: 'valid', normalizedAnchor: { file: 'src/a.ts', line: 1 } },
+		anchorValidation: { status: 'valid', normalizedAnchor: { file, line } },
 	};
 }
 
-function review(id: string): ValidatedStructuredReviewResult {
+function review(findings: ValidatedStructuredReviewFinding[]): ValidatedStructuredReviewResult {
 	return {
 		schemaVersion: '1.0.0',
 		summary: 'Deep review found one issue.',
-		findings: [finding(id)],
+		findings,
 	};
 }
 
@@ -58,10 +58,10 @@ function context(response: string): AgentContext {
 	};
 }
 
-function deepReview(structured = true): DeepReview {
+function deepReview(structured: ValidatedStructuredReviewFinding[] | false = [finding('finding-deep')]): DeepReview {
 	return {
 		reviewMarkdown: '🔴 Original deep review',
-		...(structured ? { structuredReview: review('finding-deep') } : {}),
+		...(structured ? { structuredReview: review(structured) } : {}),
 	};
 }
 
@@ -99,7 +99,7 @@ suite('Agent Synthesis Test Suite', () => {
 
 		assert.strictEqual(result.finalReview, refined);
 		assert.strictEqual(result.structuredFindings?.findings[0].id, 'finding-deep');
-		assert.match(result.selfCritiqueNotes ?? '', /did not parse/);
+		assert.match(result.selfCritiqueNotes ?? '', /kept deep-review findings/);
 	});
 
 	test('keeps an explicit empty critique when no severity badge remains', async () => {
@@ -112,10 +112,10 @@ suite('Agent Synthesis Test Suite', () => {
 		const result = await synthesisStep.execute(deepReview(), context(refined));
 
 		assert.strictEqual(result.structuredFindings?.findings.length, 0);
-		assert.doesNotMatch(result.selfCritiqueNotes ?? '', /did not parse/);
+		assert.doesNotMatch(result.selfCritiqueNotes ?? '', /kept deep-review/);
 	});
 
-	test('uses a parsed markdown finding instead of restoring the deep review', async () => {
+	test('keeps the deep-review anchor when markdown still names that finding', async () => {
 		const refined = [
 			'1. **Missing null check**',
 			'',
@@ -124,7 +124,55 @@ suite('Agent Synthesis Test Suite', () => {
 
 		const result = await synthesisStep.execute(deepReview(), context(refined));
 
+		assert.strictEqual(result.finalReview, refined);
+		assert.strictEqual(result.structuredFindings?.findings.length, 1);
+		assert.strictEqual(result.structuredFindings?.findings[0].id, 'finding-deep');
+		assert.strictEqual(result.structuredFindings?.findings[0].anchor?.line, 1);
+		assert.match(result.selfCritiqueNotes ?? '', /kept deep-review anchors/);
+	});
+
+	test('keeps the deep-review anchor when the title changes but file:line remains', async () => {
+		const refined = [
+			'1. **Null safety**',
+			'',
+			'`src/a.ts:1` can crash when input is null.',
+		].join('\n');
+
+		const result = await synthesisStep.execute(deepReview(), context(refined));
+
+		assert.strictEqual(result.structuredFindings?.findings[0].id, 'finding-deep');
+	});
+
+	test('drops a deep-review finding the markdown no longer mentions', async () => {
+		const refined = [
+			'1. **Missing null check**',
+			'',
+			'`src/a.ts:1` can crash when input is null.',
+		].join('\n');
+		const findings = [
+			finding('finding-kept', 'Missing null check'),
+			finding('finding-dropped', 'Unused import', 'src/b.ts', 4),
+		];
+
+		const result = await synthesisStep.execute(deepReview(findings), context(refined));
+
+		assert.deepStrictEqual(
+			result.structuredFindings?.findings.map(item => item.id),
+			['finding-kept'],
+		);
+	});
+
+	test('uses a parsed markdown finding when it does not match the deep review', async () => {
+		const refined = [
+			'1. **Unchecked error**',
+			'',
+			'`src/b.ts:4` ignores the returned error.',
+		].join('\n');
+
+		const result = await synthesisStep.execute(deepReview(), context(refined));
+
 		assert.strictEqual(result.structuredFindings?.findings.length, 1);
 		assert.strictEqual(result.structuredFindings?.findings[0].id, 'legacy-1');
+		assert.doesNotMatch(result.selfCritiqueNotes ?? '', /kept deep-review/);
 	});
 });
