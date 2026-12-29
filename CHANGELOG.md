@@ -1,3 +1,11 @@
+## [7.33.2](https://github.com/glorynguyen/ollama-code-review/compare/v7.33.1...v7.33.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **agent:** keep structured anchors when self-critique is markdown ([fffc677](https://github.com/glorynguyen/ollama-code-review/commit/fffc67758e8349fe21216a09e52ae68c34b2ff86))
+* **agent:** keep structured findings when self-critique drops them ([28bb47d](https://github.com/glorynguyen/ollama-code-review/commit/28bb47dc8df95d1e9fe0a3894e3991f7e3eac39c))
+
 ## [7.33.1](https://github.com/glorynguyen/ollama-code-review/compare/v7.33.0...v7.33.1) (2026-12-27)
 
 
