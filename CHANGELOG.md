@@ -1,3 +1,10 @@
+## [7.33.3](https://github.com/glorynguyen/ollama-code-review/compare/v7.33.2...v7.33.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **cli:** spend the diff budget on source files ([242a8d8](https://github.com/glorynguyen/ollama-code-review/commit/242a8d8308694f26e6055a6fc90672727b0c44b0))
+
 ## [7.33.2](https://github.com/glorynguyen/ollama-code-review/compare/v7.33.1...v7.33.2) (2026-12-29)
 
 
