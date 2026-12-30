@@ -17,7 +17,7 @@ ollama-review --diff-file /tmp/pr.diff --fail-on-severity high
 git diff origin/main...HEAD | ollama-review --fail-on-severity high
 ```
 
-The CLI reads `--diff-file`, piped stdin, `--diff-base`, and local git diff in that order. Set `OCR_PROVIDER` and `OCR_MODEL` to change the defaults, or use the provider environment variables below.
+The CLI reads `--diff-file`, piped stdin, `--diff-base`, and local git diff in that order. Lockfiles, build output, minified assets, and binary files are left out of the prompt. Other files are kept whole until `--max-diff-length` (default 50000 characters); a file that does not fit is dropped instead of cut in the middle of a hunk. Set `OCR_PROVIDER` and `OCR_MODEL` to change the defaults, or use the provider environment variables below.
 
 See the [CI/CD integration guide](https://ollama-code-review.netlify.app/docs/features/ci-cd) for pipeline examples and the animated review flow.
 

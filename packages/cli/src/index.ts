@@ -19,6 +19,7 @@ import * as path from 'path';
 import * as childProcess from 'child_process';
 import { buildConfig, CliConfig } from './config';
 import { PROVIDER_ID_LIST } from './providerMetadata';
+import { compactDiff, describeDiffBudget } from './diffBudget';
 import { buildPrompt, callAIProvider } from './review';
 import { formatOutput, shouldFailFindings, toSeverityCounts } from './output';
 import { parseFindings } from './findings';
@@ -119,12 +120,16 @@ async function main(): Promise<void> {
     process.exit(0);
   }
 
-  if (diff.length > config.maxDiffLength) {
-    if (config.verbose) {
-      console.error(`[verbose] Diff truncated from ${diff.length} to ${config.maxDiffLength} chars`);
-    }
-    diff = diff.slice(0, config.maxDiffLength) + '\n\n[diff truncated - see full diff locally]';
+  const budget = compactDiff(diff, config.maxDiffLength);
+  const budgetNote = describeDiffBudget(budget);
+  if (budgetNote) {
+    console.error(budgetNote);
   }
+  if (!budget.reviewable) {
+    console.log('No reviewable changes found after diff budget filtering.');
+    process.exit(0);
+  }
+  diff = budget.diff;
 
   if (config.verbose) {
     console.error(`[verbose] Provider: ${config.provider}, Model: ${config.model}, Profile: ${config.profile}`);
