@@ -20,3 +20,4 @@ export * from './remediationWorkflowOrchestrator';
 export * from './remediationOutcomeLearner';
 export * from './reviewOutcomeKnowledgeLoop';
 export * from './safetyGovernor';
+export * from './evidenceGraph';
