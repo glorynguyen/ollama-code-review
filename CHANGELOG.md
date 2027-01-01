@@ -1,3 +1,10 @@
+# [7.34.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.33.3...v7.34.0) (2027-01-01)
+
+
+### Features
+
+* **agent:** add review evidence graph ([59d2ac7](https://github.com/glorynguyen/ollama-code-review/commit/59d2ac79e201dcf4c54914010183f2b0aaaf21bf))
+
 ## [7.33.3](https://github.com/glorynguyen/ollama-code-review/compare/v7.33.2...v7.33.3) (2026-12-30)
 
 
