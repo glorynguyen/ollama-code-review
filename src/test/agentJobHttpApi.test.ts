@@ -460,6 +460,77 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.getJob(job.id).status, 'applied');
 	});
 
+	test('exposes read-only decision audit through authenticated HTTP', async () => {
+		const appliedJob = manager.createJob(
+			{ id: 'ci-audit-applied', message: 'private audit applied finding', file: 'src/private.ts' },
+			{ candidateWorkspaceRoot: '/tmp/candidate' },
+		);
+		await waitForHttpStatus(server!.port, appliedJob.id, 'approval_required');
+		await request(server!.port, 'POST', `/api/agent/jobs/${appliedJob.id}/approve`);
+		await waitForHttpStatus(server!.port, appliedJob.id, 'applied');
+		const approvalJob = manager.createJob(
+			{ id: 'ci-audit-approval', message: 'private audit approval finding', file: 'src/private.ts' },
+			{ candidateWorkspaceRoot: '/tmp/candidate' },
+		);
+		await waitForHttpStatus(server!.port, approvalJob.id, 'approval_required');
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/decision-audit', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/decision-audit', {
+			actions: [
+				{ id: 'apply-ready', type: 'apply', job_id: approvalJob.id },
+				{ id: 'apply-blocked', type: 'apply', job_id: appliedJob.id },
+			],
+			rollouts: [{
+				run_id: 'run-audit',
+				job_id: appliedJob.id,
+				finding_id: appliedJob.finding.id,
+				candidate_id: 'candidate-a',
+				status: 'completed',
+				decision: 'promote',
+				sample_size: 5,
+				total_expected: 10,
+				cases: [{ error: 'raw-audit-case' }],
+			}],
+			knowledge: [{
+				id: 'rec-audit',
+				pattern_id: appliedJob.finding.id,
+				finding_ids: [appliedJob.finding.id],
+				job_ids: [appliedJob.id],
+				kind: 'rule',
+				validation: 'manual_review',
+				status: 'none',
+				title: 'raw-audit-title',
+			}],
+			sarif: 'raw-audit-sarif',
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'manual_review');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.metrics.totalActions, 2);
+		assert.strictEqual(response.body.metrics.allowWithApproval, 1);
+		assert.strictEqual(response.body.metrics.blockedActions, 1);
+		assert.strictEqual(response.body.metrics.totalNodes, 8);
+		assert.deepStrictEqual(response.body.actions.map((action: any) => action.reasonCategory), ['apply_ready', 'apply_blocked']);
+		assert.ok(response.body.manualReview.length > 0);
+		assert.strictEqual(response.body.evidence.length, 5);
+		assert.strictEqual(response.body.approval.rollout, false);
+		assert.strictEqual(response.body.approval.knowledgeChange, false);
+		assert.match(response.body.summary, /Read-only decision audit/);
+		assert.strictEqual(manager.getJob(approvalJob.id).status, 'approval_required');
+		assert.strictEqual(manager.getJob(appliedJob.id).status, 'applied');
+		for (const secret of ['private audit applied finding', 'private audit approval finding', 'src/private.ts', 'raw-audit-case', 'raw-audit-title', 'raw-audit-sarif', 'Pre-apply verification passed']) {
+			assert.strictEqual(response.text.includes(secret), false);
+		}
+		const invalid = await request(server!.port, 'POST', '/api/agent/decision-audit', {
+			actions: [
+				{ id: 'duplicate', type: 'retry', jobId: approvalJob.id },
+				{ id: 'duplicate', type: 'retry', jobId: approvalJob.id },
+			],
+		});
+		assert.strictEqual(invalid.status, 400);
+		assert.strictEqual(manager.getJob(approvalJob.id).status, 'approval_required');
+	});
+
 	test('exposes read-only outcome knowledge loop through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/outcome-knowledge-loop', {}, '');
 		assert.strictEqual(unauthorized.status, 401);

@@ -254,6 +254,21 @@ The graph contains bounded, namespaced nodes and deterministic edges:
 
 Bounds are 20 jobs, 20 rollouts, 20 knowledge recommendations, 100 nodes, and 200 edges; omitted counts are reported. Missing stable linkage becomes `manual_review`, while empty history is `partial`. Overall status is `complete`, `partial`, `approval_required`, or `manual_review`, with aggregate active/approval/manual/failed/cancelled metrics. Every graph is `dryRun: true`; it never returns raw jobs, SARIF, findings, fixes, verification output, benchmark cases, or review content, and never executes a node, edge, rollout, knowledge change, push, or deploy.
 
+## Agentic review decision audit
+
+`audit_review_decisions` is a read-only MCP audit over the sanitized F-072 safety plan and F-073 evidence graph. The authenticated loopback HTTP equivalent is `POST /api/agent/decision-audit` with the same token requirements as other agent routes.
+
+It accepts the same bounded `job_ids`, stable `actions`, aggregate `rollouts`, and aggregate `knowledge` signals as the two planners. The adapter shares job/finding references across both planners so action-only jobs are included in the evidence audit. Explicit `job_ids` remain unique and bounded.
+
+The response contains only aggregate audit data:
+
+- **Action decisions:** stable action IDs, type, decision, target IDs, approval state, dependencies, and reason categories such as `retry_ready`, `apply_blocked`, `budget_exhausted`, or `dependency_missing`.
+- **Bottlenecks:** bounded approval, blocked, dependency, evidence, and manual-review entries with deterministic IDs and stable action/node/job/finding/run references.
+- **Manual-review groups:** reason-category counts plus stable action/node ID lists, capped at 20 groups.
+- **Evidence summaries:** per-kind totals for review, remediation, verification, rollout, and knowledge with passed, failed, active, incomplete, approval, manual-review, and cancelled counts.
+
+Bottlenecks are capped at 20 and omitted counts are reported. Overall status is `complete`, `partial`, `blocked`, `approval_required`, or `manual_review`. Raw reason texts, complete jobs, graph nodes, graph payloads, SARIF, findings, fixes, verification output, and review content are never returned. Every audit is `dryRun: true`; it never executes an action, rollout, knowledge change, push, or deploy.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

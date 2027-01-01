@@ -51,6 +51,7 @@ It leverages the power of local large language models to provide feedback on:
 - **Agentic Review Outcome Knowledge Loop** — read-only outcome-driven knowledge/rule recommendations with F-066 deduplication, benchmark/manual-review validation, and aggregate-only evidence.
 - **Agentic Review Safety Governor** — read-only retry, test-first, apply, and rollout policy decisions with stable IDs, aggregate usage, dependency gates, and explicit approval boundaries.
 - **Agentic Review Evidence Graph** — read-only lineage across review, remediation, verification, rollout, and knowledge with bounded nodes/edges, stable IDs, and aggregate approval status.
+- **Agentic Review Decision Audit** — read-only aggregate safety/evidence decisions, approval and dependency bottlenecks, manual-review categories, and evidence summaries.
 - **Agent Observability and Persistence** — pre-apply/post-apply verification, approval/apply metrics, provider/model evaluation grouping, and opt-in terminal job/evaluation history.
 - **File-Type Templates and TODO Finder** — per-glob prompt guidance and unresolved-marker detection in added lines.
 
