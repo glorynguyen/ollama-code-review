@@ -1,3 +1,10 @@
+# [7.35.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.34.0...v7.35.0) (2027-01-01)
+
+
+### Features
+
+* **agent:** add review decision audit ([2d32be8](https://github.com/glorynguyen/ollama-code-review/commit/2d32be851377982487927153b3f521b42a7ad189))
+
 # [7.34.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.33.3...v7.34.0) (2027-01-01)
 
 
