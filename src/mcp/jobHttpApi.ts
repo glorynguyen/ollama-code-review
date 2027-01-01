@@ -17,7 +17,9 @@ import { getRemediationOutcomeLearning, RemediationOutcomeLearnerInputError, typ
 import { getSafetyGovernance, SafetyGovernorInputError, type SafetyGovernorOptions } from '../agent/safetyGovernor';
 import { getEvidenceGraph, EvidenceGraphInputError, type EvidenceGraphOptions } from '../agent/evidenceGraph';
 import { getDecisionAudit, type DecisionAuditOptions } from '../agent/decisionAudit';
+import { getRemediationPlaybook, RemediationPlaybookInputError, type RemediationPlaybookOptions } from '../agent/remediationPlaybook';
 import { formatDecisionAuditSummary } from '../core/decisionAudit';
+import { formatRemediationPlaybookSummary, REMEDIATION_PLAYBOOK_MAX_JOBS } from '../core/remediationPlaybook';
 import { formatEvidenceGraphSummary, EVIDENCE_GRAPH_MAX_KNOWLEDGE, EVIDENCE_GRAPH_MAX_ROLLOUTS, type EvidenceKnowledgeSignal, type EvidenceRolloutSignal } from '../core/evidenceGraph';
 import { formatSafetyGovernorSummary, SAFETY_GOVERNOR_MAX_ACTIONS, SAFETY_GOVERNOR_MAX_DEPENDENCIES, type SafetyActionRequest } from '../core/safetyGovernor';
 import { formatRemediationWorkflowOrchestrationSummary, REMEDIATION_WORKFLOW_MAX_JOBS } from '../core/remediationWorkflowOrchestrator';
@@ -153,8 +155,9 @@ export function createAgentJobHttpServer(
 			const isSafetyGovernorRoute = pathname === '/api/agent/safety-governor';
 			const isEvidenceGraphRoute = pathname === '/api/agent/evidence-graph';
 			const isDecisionAuditRoute = pathname === '/api/agent/decision-audit';
+			const isRemediationPlaybookRoute = pathname === '/api/agent/remediation-playbook';
 			const isReviewLoopRoute = pathname === '/api/agent/review-loop';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isRemediationOutcomeLearnerRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isOutcomeKnowledgeLoopRoute && !isSafetyGovernorRoute && !isEvidenceGraphRoute && !isDecisionAuditRoute && !isReviewLoopRoute) {
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isRemediationOutcomeLearnerRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isOutcomeKnowledgeLoopRoute && !isSafetyGovernorRoute && !isEvidenceGraphRoute && !isDecisionAuditRoute && !isRemediationPlaybookRoute && !isReviewLoopRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -187,6 +190,17 @@ export function createAgentJobHttpServer(
 				const request = parseReviewLoopOrchestratorRequest(await readJsonBody(req));
 				const plan = buildReviewLoopOrchestration(request);
 				sendJson(res, 200, { ...plan, summary: formatReviewLoopOrchestrationSummary(plan) });
+				return;
+			}
+
+			if (isRemediationPlaybookRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseRemediationPlaybookRequest(await readJsonBody(req));
+				const plan = getRemediationPlaybook(manager, request);
+				sendJson(res, 200, { ...plan, summary: formatRemediationPlaybookSummary(plan) });
 				return;
 			}
 
@@ -529,6 +543,21 @@ function parseReviewLoopOrchestratorRequest(value: unknown): ReviewLoopOrchestra
 		...(body.rollout !== undefined ? { rollout: parseReviewRolloutOptions(body.rollout) } : {}),
 		...(body.patterns !== undefined ? { patterns: parseKnowledgePatterns(body.patterns) } : {}),
 		...(body.existingKnowledgeIds !== undefined ? { existingKnowledgeIds: parseExistingKnowledgeIds(body.existingKnowledgeIds) } : {}),
+	};
+}
+
+function parseRemediationPlaybookRequest(value: unknown): RemediationPlaybookOptions {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	const rawJobIds = body.jobIds ?? body.job_ids;
+	const rawOutcomes = body.outcomes ?? body.outcome_patterns ?? body.patterns;
+	const rawEvaluateRollout = body.evaluateRollout ?? body.evaluate_rollout;
+	if (rawEvaluateRollout !== undefined && typeof rawEvaluateRollout !== 'boolean') {
+		throw new HttpBadRequest('evaluateRollout must be a boolean.');
+	}
+	return {
+		...(rawJobIds !== undefined ? { jobIds: parseStableIdArray(rawJobIds, 'jobIds', REMEDIATION_PLAYBOOK_MAX_JOBS) } : {}),
+		...(rawOutcomes !== undefined ? { outcomes: parseOutcomeKnowledgePatterns(rawOutcomes) } : {}),
+		...(rawEvaluateRollout !== undefined ? { evaluateRollout: rawEvaluateRollout } : {}),
 	};
 }
 
@@ -1318,7 +1347,7 @@ function errorStatus(error: unknown): number {
 		}
 		return 409;
 	}
-	if (error instanceof HttpBadRequest || error instanceof CiRemediationInputError || error instanceof RegressionTriageInputError || error instanceof RemediationWorkflowInputError || error instanceof RemediationOutcomeLearnerInputError || error instanceof SafetyGovernorInputError || error instanceof EvidenceGraphInputError || error instanceof SyntaxError) {
+	if (error instanceof HttpBadRequest || error instanceof CiRemediationInputError || error instanceof RegressionTriageInputError || error instanceof RemediationWorkflowInputError || error instanceof RemediationOutcomeLearnerInputError || error instanceof SafetyGovernorInputError || error instanceof EvidenceGraphInputError || error instanceof RemediationPlaybookInputError || error instanceof SyntaxError) {
 		return 400;
 	}
 	return 500;

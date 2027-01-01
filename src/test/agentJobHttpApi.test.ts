@@ -531,6 +531,55 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.getJob(approvalJob.id).status, 'approval_required');
 	});
 
+	test('exposes read-only remediation playbook through authenticated HTTP', async () => {
+		const appliedJob = manager.createJob(
+			{ id: 'ci-playbook-applied', message: 'private playbook applied finding', file: 'src/private.ts' },
+			{ candidateWorkspaceRoot: '/tmp/candidate' },
+		);
+		await waitForHttpStatus(server!.port, appliedJob.id, 'approval_required');
+		await request(server!.port, 'POST', `/api/agent/jobs/${appliedJob.id}/approve`);
+		await waitForHttpStatus(server!.port, appliedJob.id, 'applied');
+		const approvalJob = manager.createJob(
+			{ id: 'ci-playbook-approval', message: 'private playbook approval finding', file: 'src/private.ts' },
+			{ candidateWorkspaceRoot: '/tmp/candidate' },
+		);
+		await waitForHttpStatus(server!.port, approvalJob.id, 'approval_required');
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/remediation-playbook', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/remediation-playbook', {
+			job_ids: [appliedJob.id, approvalJob.id],
+			evaluate_rollout: true,
+			sarif: 'raw-playbook-sarif',
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'manual_review');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.evaluateRollout, true);
+		assert.strictEqual(response.body.metrics.totalPatterns, 2);
+		assert.strictEqual(response.body.metrics.totalSteps, 3);
+		assert.strictEqual(response.body.metrics.verify, 2);
+		assert.strictEqual(response.body.metrics.rollout, 1);
+		assert.strictEqual(response.body.metrics.manualReview, 1);
+		assert.ok(response.body.steps.some((step: any) => step.type === 'rollout' && step.dependsOn.length === 1));
+		assert.ok(response.body.steps.every((step: any) => step.approvalRequired === true));
+		assert.strictEqual(response.body.approval.retry, false);
+		assert.strictEqual(response.body.approval.rollout, false);
+		assert.match(response.body.summary, /Read-only remediation playbook/);
+		assert.strictEqual(manager.getJob(appliedJob.id).status, 'applied');
+		assert.strictEqual(manager.getJob(approvalJob.id).status, 'approval_required');
+		for (const secret of ['private playbook applied finding', 'private playbook approval finding', 'src/private.ts', 'raw-playbook-sarif']) {
+			assert.strictEqual(response.text.includes(secret), false);
+		}
+		const invalid = await request(server!.port, 'POST', '/api/agent/remediation-playbook', {
+			job_ids: [appliedJob.id, appliedJob.id],
+		});
+		assert.strictEqual(invalid.status, 400);
+		const invalidRollout = await request(server!.port, 'POST', '/api/agent/remediation-playbook', {
+			evaluate_rollout: 'yes',
+		});
+		assert.strictEqual(invalidRollout.status, 400);
+	});
+
 	test('exposes read-only outcome knowledge loop through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/outcome-knowledge-loop', {}, '');
 		assert.strictEqual(unauthorized.status, 401);
