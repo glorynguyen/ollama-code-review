@@ -15,6 +15,8 @@ import { getRegressionTriagePlan, RegressionTriageInputError, type RegressionTri
 import { getRemediationWorkflowOrchestration, RemediationWorkflowInputError, type RemediationWorkflowOptions } from '../agent/remediationWorkflowOrchestrator';
 import { getRemediationOutcomeLearning, RemediationOutcomeLearnerInputError, type RemediationOutcomeLearnerOptions } from '../agent/remediationOutcomeLearner';
 import { getSafetyGovernance, SafetyGovernorInputError, type SafetyGovernorOptions } from '../agent/safetyGovernor';
+import { getEvidenceGraph, EvidenceGraphInputError, type EvidenceGraphOptions } from '../agent/evidenceGraph';
+import { formatEvidenceGraphSummary, EVIDENCE_GRAPH_MAX_KNOWLEDGE, EVIDENCE_GRAPH_MAX_ROLLOUTS, type EvidenceKnowledgeSignal, type EvidenceRolloutSignal } from '../core/evidenceGraph';
 import { formatSafetyGovernorSummary, SAFETY_GOVERNOR_MAX_ACTIONS, SAFETY_GOVERNOR_MAX_DEPENDENCIES, type SafetyActionRequest } from '../core/safetyGovernor';
 import { formatRemediationWorkflowOrchestrationSummary, REMEDIATION_WORKFLOW_MAX_JOBS } from '../core/remediationWorkflowOrchestrator';
 import { formatRemediationOutcomeLearningSummary, REMEDIATION_OUTCOME_MAX_JOBS } from '../core/remediationOutcomeLearner';
@@ -147,8 +149,9 @@ export function createAgentJobHttpServer(
 			const isKnowledgeStewardRoute = pathname === '/api/agent/knowledge-steward';
 			const isOutcomeKnowledgeLoopRoute = pathname === '/api/agent/outcome-knowledge-loop';
 			const isSafetyGovernorRoute = pathname === '/api/agent/safety-governor';
+			const isEvidenceGraphRoute = pathname === '/api/agent/evidence-graph';
 			const isReviewLoopRoute = pathname === '/api/agent/review-loop';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isRemediationOutcomeLearnerRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isOutcomeKnowledgeLoopRoute && !isSafetyGovernorRoute && !isReviewLoopRoute) {
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isRemediationOutcomeLearnerRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isOutcomeKnowledgeLoopRoute && !isSafetyGovernorRoute && !isEvidenceGraphRoute && !isReviewLoopRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -181,6 +184,17 @@ export function createAgentJobHttpServer(
 				const request = parseReviewLoopOrchestratorRequest(await readJsonBody(req));
 				const plan = buildReviewLoopOrchestration(request);
 				sendJson(res, 200, { ...plan, summary: formatReviewLoopOrchestrationSummary(plan) });
+				return;
+			}
+
+			if (isEvidenceGraphRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseEvidenceGraphRequest(await readJsonBody(req));
+				const plan = getEvidenceGraph(manager, request);
+				sendJson(res, 200, { ...plan, summary: formatEvidenceGraphSummary(plan) });
 				return;
 			}
 
@@ -502,6 +516,103 @@ function parseReviewLoopOrchestratorRequest(value: unknown): ReviewLoopOrchestra
 		...(body.patterns !== undefined ? { patterns: parseKnowledgePatterns(body.patterns) } : {}),
 		...(body.existingKnowledgeIds !== undefined ? { existingKnowledgeIds: parseExistingKnowledgeIds(body.existingKnowledgeIds) } : {}),
 	};
+}
+
+function parseEvidenceGraphRequest(value: unknown): EvidenceGraphOptions {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	const rawJobIds = body.jobIds ?? body.job_ids;
+	const rawRollouts = body.rollouts ?? body.rollout_evaluations;
+	const rawKnowledge = body.knowledge ?? body.knowledge_recommendations;
+	return {
+		...(rawJobIds !== undefined ? { jobIds: parseStableIdArray(rawJobIds, 'jobIds') } : {}),
+		...(rawRollouts !== undefined ? { rollouts: parseEvidenceRollouts(rawRollouts) } : {}),
+		...(rawKnowledge !== undefined ? { knowledge: parseEvidenceKnowledge(rawKnowledge) } : {}),
+	};
+}
+
+function parseEvidenceRollouts(value: unknown): EvidenceRolloutSignal[] {
+	if (!Array.isArray(value) || value.length > EVIDENCE_GRAPH_MAX_ROLLOUTS) {
+		throw new HttpBadRequest(`rollouts must be an array of at most ${EVIDENCE_GRAPH_MAX_ROLLOUTS} aggregate signals.`);
+	}
+	const ids = new Set<string>();
+	return value.map((entry, index) => {
+		const field = `rollouts[${index}]`;
+		const record = expectJsonRecord(entry, `${field} must be a JSON object.`);
+		const runId = parseEvaluationId(record.runId ?? record.run_id, `${field}.runId`);
+		if (ids.has(runId)) {
+			throw new HttpBadRequest(`${field}.runId must be unique.`);
+		}
+		ids.add(runId);
+		const rawJobId = record.jobId ?? record.job_id;
+		const rawFindingId = record.findingId ?? record.finding_id;
+		const rawCandidateId = record.candidateId ?? record.candidate_id;
+		const jobId = rawJobId === undefined ? undefined : parseEvaluationId(rawJobId, `${field}.jobId`);
+		const findingId = rawFindingId === undefined ? undefined : parseEvaluationId(rawFindingId, `${field}.findingId`);
+		const candidateId = rawCandidateId === undefined ? undefined : parseEvaluationId(rawCandidateId, `${field}.candidateId`);
+		const status = record.status;
+		if (status !== 'completed' && status !== 'running' && status !== 'failed' && status !== 'cancelled') {
+			throw new HttpBadRequest(`${field}.status must be completed, running, failed, or cancelled.`);
+		}
+		const decision = record.decision;
+		if (decision !== 'continue' && decision !== 'promote' && decision !== 'rollback_review' && decision !== 'manual_review' && decision !== 'insufficient_evidence') {
+			throw new HttpBadRequest(`${field}.decision is invalid.`);
+		}
+		const sampleSize = parseOptionalNumber(record.sampleSize ?? record.sample_size, `${field}.sampleSize`, 0, undefined, true);
+		const totalExpected = parseOptionalNumber(record.totalExpected ?? record.total_expected, `${field}.totalExpected`, 0, undefined, true);
+		return {
+			runId,
+			...(jobId ? { jobId } : {}),
+			...(findingId ? { findingId } : {}),
+			...(candidateId ? { candidateId } : {}),
+			status,
+			decision,
+			...(sampleSize !== undefined ? { sampleSize } : {}),
+			...(totalExpected !== undefined ? { totalExpected } : {}),
+		};
+	});
+}
+
+function parseEvidenceKnowledge(value: unknown): EvidenceKnowledgeSignal[] {
+	if (!Array.isArray(value) || value.length > EVIDENCE_GRAPH_MAX_KNOWLEDGE) {
+		throw new HttpBadRequest(`knowledge must be an array of at most ${EVIDENCE_GRAPH_MAX_KNOWLEDGE} aggregate signals.`);
+	}
+	const ids = new Set<string>();
+	return value.map((entry, index) => {
+		const field = `knowledge[${index}]`;
+		const record = expectJsonRecord(entry, `${field} must be a JSON object.`);
+		const id = parseEvaluationId(record.id, `${field}.id`);
+		if (ids.has(id)) {
+			throw new HttpBadRequest(`${field}.id must be unique.`);
+		}
+		ids.add(id);
+		const rawPatternId = record.patternId ?? record.pattern_id;
+		const patternId = rawPatternId === undefined ? undefined : parseEvaluationId(rawPatternId, `${field}.patternId`);
+		const rawFindingIds = record.findingIds ?? record.finding_ids;
+		const rawJobIds = record.jobIds ?? record.job_ids;
+		const findingIds = rawFindingIds === undefined ? undefined : parseStableIdArray(rawFindingIds, `${field}.findingIds`);
+		const jobIds = rawJobIds === undefined ? undefined : parseStableIdArray(rawJobIds, `${field}.jobIds`);
+		const kind = record.kind;
+		if (kind !== 'knowledge' && kind !== 'rule' && kind !== 'manual_review') {
+			throw new HttpBadRequest(`${field}.kind is invalid.`);
+		}
+		const validation = record.validation;
+		if (validation !== 'benchmark' && validation !== 'manual_review') {
+			throw new HttpBadRequest(`${field}.validation is invalid.`);
+		}
+		const status = record.status;
+		if (status !== undefined && status !== 'approval_required' && status !== 'manual_review' && status !== 'none') {
+			throw new HttpBadRequest(`${field}.status is invalid.`);
+		}
+		return {
+			id,
+			...(patternId ? { patternId } : {}),
+			...(findingIds ? { findingIds } : {}),
+			...(jobIds ? { jobIds } : {}),
+			kind,
+			validation,
+			...(status ? { status } : {}),
+		};
+	});
 }
 
 function parseSafetyGovernorRequest(value: unknown): SafetyGovernorOptions {
@@ -1185,7 +1296,7 @@ function errorStatus(error: unknown): number {
 		}
 		return 409;
 	}
-	if (error instanceof HttpBadRequest || error instanceof CiRemediationInputError || error instanceof RegressionTriageInputError || error instanceof RemediationWorkflowInputError || error instanceof RemediationOutcomeLearnerInputError || error instanceof SafetyGovernorInputError || error instanceof SyntaxError) {
+	if (error instanceof HttpBadRequest || error instanceof CiRemediationInputError || error instanceof RegressionTriageInputError || error instanceof RemediationWorkflowInputError || error instanceof RemediationOutcomeLearnerInputError || error instanceof SafetyGovernorInputError || error instanceof EvidenceGraphInputError || error instanceof SyntaxError) {
 		return 400;
 	}
 	return 500;

@@ -392,6 +392,74 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(manager.listJobs().length, 1);
 	});
 
+	test('exposes read-only evidence graph through authenticated HTTP', async () => {
+		const job = manager.createJob(
+			{ id: 'ci-evidence', message: 'private evidence finding', file: 'src/private.ts' },
+			{ candidateWorkspaceRoot: '/tmp/candidate' },
+		);
+		await waitForHttpStatus(server!.port, job.id, 'approval_required');
+		await request(server!.port, 'POST', `/api/agent/jobs/${job.id}/approve`);
+		await waitForHttpStatus(server!.port, job.id, 'applied');
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/evidence-graph', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/evidence-graph', {
+			rollouts: [{
+				run_id: 'run-evidence',
+				job_id: job.id,
+				finding_id: 'ci-evidence',
+				candidate_id: 'candidate-a',
+				status: 'completed',
+				decision: 'promote',
+				sample_size: 5,
+				total_expected: 10,
+				cases: [{ error: 'raw-evidence-case' }],
+			}],
+			knowledge: [{
+				id: 'rec-evidence',
+				pattern_id: 'ci-evidence',
+				finding_ids: ['ci-evidence'],
+				job_ids: [job.id],
+				kind: 'rule',
+				validation: 'benchmark',
+				status: 'approval_required',
+				title: 'raw-evidence-title',
+			}],
+			sarif: 'raw-evidence-sarif',
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'approval_required');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.metrics.nodes, 5);
+		assert.strictEqual(response.body.metrics.edges, 6);
+		assert.strictEqual(response.body.metrics.reviews, 1);
+		assert.strictEqual(response.body.metrics.remediations, 1);
+		assert.strictEqual(response.body.metrics.verifications, 1);
+		assert.strictEqual(response.body.metrics.rollouts, 1);
+		assert.strictEqual(response.body.metrics.knowledge, 1);
+		assert.deepStrictEqual(response.body.nodes.map((node: any) => node.id), [
+			'review-ci-evidence',
+			`remediation-${job.id}`,
+			`verification-${job.id}`,
+			'rollout-run-evidence',
+			'knowledge-rec-evidence',
+		]);
+		assert.strictEqual(response.body.approval.rollout, false);
+		assert.strictEqual(response.body.approval.knowledgeChange, false);
+		assert.match(response.body.summary, /Read-only evidence graph/);
+		assert.strictEqual(manager.getJob(job.id).status, 'applied');
+		for (const secret of ['private evidence finding', 'src/private.ts', 'raw-evidence-case', 'raw-evidence-title', 'raw-evidence-sarif']) {
+			assert.strictEqual(response.text.includes(secret), false);
+		}
+		const invalid = await request(server!.port, 'POST', '/api/agent/evidence-graph', {
+			knowledge: [
+				{ id: 'duplicate', kind: 'knowledge', validation: 'benchmark' },
+				{ id: 'duplicate', kind: 'knowledge', validation: 'benchmark' },
+			],
+		});
+		assert.strictEqual(invalid.status, 400);
+		assert.strictEqual(manager.getJob(job.id).status, 'applied');
+	});
+
 	test('exposes read-only outcome knowledge loop through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/outcome-knowledge-loop', {}, '');
 		assert.strictEqual(unauthorized.status, 401);

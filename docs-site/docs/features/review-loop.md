@@ -238,6 +238,22 @@ Decisions are:
 
 The response contains stable action/job/finding/run/candidate IDs, decisions, reasons, dependencies, and aggregate attempts/applied/run/canary usage. Overall status is `approval_required`, `manual_review`, `blocked`, or `none`; `requiresApproval` remains true when any action needs approval or manual review, even if another action is blocked. Every plan is `dryRun: true`; it never returns raw jobs, SARIF, findings, fixes, verification output, or review content, and never creates jobs, retries, applies, rolls out, pushes, or deploys.
 
+## Agentic review evidence graph
+
+`trace_review_evidence` is a read-only MCP graph builder for lineage across review findings, remediation jobs, verification, rollout runs, and knowledge recommendations. The authenticated loopback HTTP equivalent is `POST /api/agent/evidence-graph` with the same token requirements as other agent routes.
+
+It accepts optional bounded `job_ids`, up to 20 aggregate `rollouts`, and up to 20 aggregate `knowledge` recommendations. The adapter loads only CI/test-first history through the existing job manager and automatically includes rollout/knowledge job and finding references. Rollout signals use stable `runId`, optional `jobId`/`findingId`/`candidateId`, `status`, `decision`, and optional `sampleSize`/`totalExpected` counts. Knowledge signals use a stable `id`, optional `patternId`/`findingIds`/`jobIds`, `kind`, `validation`, and optional `status`. HTTP also accepts `rollout_evaluations`, `knowledge_recommendations`, and snake_case aliases.
+
+The graph contains bounded, namespaced nodes and deterministic edges:
+
+- `review-…`: aggregate finding status and verification/test-first/post-apply counts.
+- `remediation-…`: stable job status, finding linkage, and approval metadata.
+- `verification-…`: `passed`, `failed`, `pending`, or `not_run` evidence state with aggregate counts. Passed pre-apply verification is shown as `passed` even while the job is still awaiting apply approval.
+- `rollout-…`: stable run/candidate references, decision status, dependencies, and optional sample counts. Running or insufficient evidence remains gated for manual review.
+- `knowledge-…`: stable recommendation/pattern references, validation, dependencies, and approval state.
+
+Bounds are 20 jobs, 20 rollouts, 20 knowledge recommendations, 100 nodes, and 200 edges; omitted counts are reported. Missing stable linkage becomes `manual_review`, while empty history is `partial`. Overall status is `complete`, `partial`, `approval_required`, or `manual_review`, with aggregate active/approval/manual/failed/cancelled metrics. Every graph is `dryRun: true`; it never returns raw jobs, SARIF, findings, fixes, verification output, benchmark cases, or review content, and never executes a node, edge, rollout, knowledge change, push, or deploy.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:
