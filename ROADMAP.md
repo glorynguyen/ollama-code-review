@@ -64,6 +64,7 @@
 | F-071 | Agentic Review Outcome Knowledge Loop (read-only outcome-driven knowledge/rule recommendations with deduplication and validation gates) | Implemented |
 | F-072 | Agentic Review Safety Governor (read-only retry, test-first, apply, and rollout decisions with aggregate usage and dependency gates) | Implemented |
 | F-073 | Agentic Review Evidence Graph (read-only lineage across review, remediation, verification, rollout, and knowledge) | Implemented |
+| F-074 | Agentic Review Decision Audit (read-only aggregate decisions, bottlenecks, manual-review categories, and evidence summaries) | Implemented |
 | F-039 | Review Trend Alerts (rolling baselines, threshold warnings, dashboard sparkline, opt-in Slack/Teams) | Implemented |
 | F-035 | File-Type Review Templates | Implemented |
 | F-036 | TODO / FIXME Finder | Implemented |
@@ -187,5 +188,6 @@ The following items appeared below as proposed, but are present in the current c
 | F-071 Agentic Review Outcome Knowledge Loop | Read-only aggregate outcome-to-knowledge planning with F-070/F-066 input shapes, stable pattern/finding/job references, file glob/category targets, existing-knowledge deduplication, raw recovery-rate and test-first/post-apply manual-review gates, and benchmark/manual-review validation through MCP and authenticated HTTP |
 | F-072 Agentic Review Safety Governor | Read-only retry/test-first/apply/rollout decisions with bounded job-history adapter, stable action/job/finding/run IDs, aggregate attempts/applied/run/canary usage, verified-applied dependencies, cancellation/approval/manual-review gates, F-069 promotion evidence, and run/sample budgets through MCP and authenticated HTTP |
 | F-073 Agentic Review Evidence Graph | Read-only bounded lineage across review findings, remediation jobs, verification, rollout runs, and knowledge recommendations with namespaced stable node IDs, deterministic edges, aggregate metrics, missing-link manual review, and explicit approval boundaries through MCP and authenticated HTTP |
+| F-074 Agentic Review Decision Audit | Read-only audit of sanitized F-072/F-073 plans with shared bounded references, aggregate action decisions, reason categories, approval/dependency/evidence bottlenecks, manual-review groups, per-kind evidence summaries, and 20-bottleneck/20-group output caps through MCP and authenticated HTTP |
 | F-035 File Templates | Glob-based prompt guidance from `.ollama-review.yaml` |
 | F-036 TODO Finder | TODO/FIXME/HACK/XXX detection in added lines |

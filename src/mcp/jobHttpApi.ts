@@ -16,6 +16,8 @@ import { getRemediationWorkflowOrchestration, RemediationWorkflowInputError, typ
 import { getRemediationOutcomeLearning, RemediationOutcomeLearnerInputError, type RemediationOutcomeLearnerOptions } from '../agent/remediationOutcomeLearner';
 import { getSafetyGovernance, SafetyGovernorInputError, type SafetyGovernorOptions } from '../agent/safetyGovernor';
 import { getEvidenceGraph, EvidenceGraphInputError, type EvidenceGraphOptions } from '../agent/evidenceGraph';
+import { getDecisionAudit, type DecisionAuditOptions } from '../agent/decisionAudit';
+import { formatDecisionAuditSummary } from '../core/decisionAudit';
 import { formatEvidenceGraphSummary, EVIDENCE_GRAPH_MAX_KNOWLEDGE, EVIDENCE_GRAPH_MAX_ROLLOUTS, type EvidenceKnowledgeSignal, type EvidenceRolloutSignal } from '../core/evidenceGraph';
 import { formatSafetyGovernorSummary, SAFETY_GOVERNOR_MAX_ACTIONS, SAFETY_GOVERNOR_MAX_DEPENDENCIES, type SafetyActionRequest } from '../core/safetyGovernor';
 import { formatRemediationWorkflowOrchestrationSummary, REMEDIATION_WORKFLOW_MAX_JOBS } from '../core/remediationWorkflowOrchestrator';
@@ -150,8 +152,9 @@ export function createAgentJobHttpServer(
 			const isOutcomeKnowledgeLoopRoute = pathname === '/api/agent/outcome-knowledge-loop';
 			const isSafetyGovernorRoute = pathname === '/api/agent/safety-governor';
 			const isEvidenceGraphRoute = pathname === '/api/agent/evidence-graph';
+			const isDecisionAuditRoute = pathname === '/api/agent/decision-audit';
 			const isReviewLoopRoute = pathname === '/api/agent/review-loop';
-			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isRemediationOutcomeLearnerRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isOutcomeKnowledgeLoopRoute && !isSafetyGovernorRoute && !isEvidenceGraphRoute && !isReviewLoopRoute) {
+			if (!pathname.startsWith('/api/agent/jobs') && !isObservabilityRoute && !isCiRemediationRoute && !isCiRemediationStatusRoute && !isRegressionTriageRoute && !isRemediationWorkflowRoute && !isRemediationOutcomeLearnerRoute && !isTestFirstRoute && !isReviewFeedbackRoute && !isReviewChangeSimulatorRoute && !isReviewRolloutRoute && !isReviewRolloutEvaluationRoute && !isKnowledgeStewardRoute && !isOutcomeKnowledgeLoopRoute && !isSafetyGovernorRoute && !isEvidenceGraphRoute && !isDecisionAuditRoute && !isReviewLoopRoute) {
 				sendJson(res, 404, { error: 'Not found' });
 				return;
 			}
@@ -184,6 +187,17 @@ export function createAgentJobHttpServer(
 				const request = parseReviewLoopOrchestratorRequest(await readJsonBody(req));
 				const plan = buildReviewLoopOrchestration(request);
 				sendJson(res, 200, { ...plan, summary: formatReviewLoopOrchestrationSummary(plan) });
+				return;
+			}
+
+			if (isDecisionAuditRoute) {
+				if (req.method !== 'POST') {
+					sendJson(res, 405, { error: 'Method not allowed' });
+					return;
+				}
+				const request = parseDecisionAuditRequest(await readJsonBody(req));
+				const plan = getDecisionAudit(manager, request);
+				sendJson(res, 200, { ...plan, summary: formatDecisionAuditSummary(plan) });
 				return;
 			}
 
@@ -515,6 +529,14 @@ function parseReviewLoopOrchestratorRequest(value: unknown): ReviewLoopOrchestra
 		...(body.rollout !== undefined ? { rollout: parseReviewRolloutOptions(body.rollout) } : {}),
 		...(body.patterns !== undefined ? { patterns: parseKnowledgePatterns(body.patterns) } : {}),
 		...(body.existingKnowledgeIds !== undefined ? { existingKnowledgeIds: parseExistingKnowledgeIds(body.existingKnowledgeIds) } : {}),
+	};
+}
+
+function parseDecisionAuditRequest(value: unknown): DecisionAuditOptions {
+	const body = expectJsonRecord(value, 'Request body must be a JSON object.');
+	return {
+		...parseSafetyGovernorRequest(body),
+		...parseEvidenceGraphRequest(body),
 	};
 }
 

@@ -21,3 +21,4 @@ export * from './remediationOutcomeLearner';
 export * from './reviewOutcomeKnowledgeLoop';
 export * from './safetyGovernor';
 export * from './evidenceGraph';
+export * from './decisionAudit';
