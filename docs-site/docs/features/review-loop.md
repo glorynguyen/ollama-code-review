@@ -284,6 +284,20 @@ The plan contains at most **five** steps:
 
 Every step has a stable ID, pattern/finding/job references, `dependsOn`, validation, and `approvalRequired: true`. Manual-review patterns stop at a manual `verify` step. Rollout evaluation is never proposed from an older applied job when the latest job failed. The response reports aggregate pattern/step/type counts and omitted patterns/steps. Overall status is `approval_required`, `manual_review`, `partial`, or `none`; every plan is `dryRun: true` and never creates jobs, retries, executes verification, applies, rolls out, pushes, or deploys.
 
+## Agentic remediation risk score
+
+`score_remediation_risk` is a read-only MCP risk scorer for F-070 remediation findings and F-075 playbook steps. The authenticated loopback HTTP equivalent is `POST /api/agent/remediation-risk` with the same token requirements as other agent routes.
+
+It accepts the same bounded `job_ids`, `outcomes` or `patterns`, and optional `evaluate_rollout` inputs as the playbook planner. The adapter reuses F-075 job selection and pattern derivation, combines aggregate F-070/F-071 evidence, and never accepts raw jobs, SARIF, findings, fixes, verification output, benchmark cases, raw reasons, or review content.
+
+Each ranked item contains:
+
+- A stable finding or playbook-step ID, optional playbook ID, and a **0–100 score** with `low`, `medium`, `high`, or `critical` band.
+- Aggregate attempts, outcomes, recovered counts, dependencies, validation, approval state, and manual-review state.
+- Bounded reason categories such as `failure_stage`, `retry_budget_exhausted`, `unrecovered_outcomes`, `test_first_incomplete`, `post_apply_failed`, `dependencies_unresolved`, `manual_review`, and `recovered_evidence`.
+
+Scores use failure-stage weight, retry budget, unresolved outcomes, verification/test-first/post-apply gaps, dependencies, approval/manual-review gates, and recovered or verified-applied evidence. Inputs are capped at 30 patterns and outputs at 20 ranked items with omitted counts and at most eight reason categories per item. Overall status is `complete`, `partial`, `approval_required`, `manual_review`, or `none`. Every plan is `dryRun: true`; scoring never creates jobs, retries, executes verification, applies, rolls out, pushes, or deploys.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:

@@ -66,6 +66,7 @@
 | F-073 | Agentic Review Evidence Graph (read-only lineage across review, remediation, verification, rollout, and knowledge) | Implemented |
 | F-074 | Agentic Review Decision Audit (read-only aggregate decisions, bottlenecks, manual-review categories, and evidence summaries) | Implemented |
 | F-075 | Agentic Remediation Playbook (read-only bounded test-first, verification, retry, apply, and rollout-evaluation steps) | Implemented |
+| F-076 | Agentic Remediation Risk Score (read-only ranked 0–100 risk scores for findings and playbook steps) | Implemented |
 | F-039 | Review Trend Alerts (rolling baselines, threshold warnings, dashboard sparkline, opt-in Slack/Teams) | Implemented |
 | F-035 | File-Type Review Templates | Implemented |
 | F-036 | TODO / FIXME Finder | Implemented |
@@ -191,5 +192,6 @@ The following items appeared below as proposed, but are present in the current c
 | F-073 Agentic Review Evidence Graph | Read-only bounded lineage across review findings, remediation jobs, verification, rollout runs, and knowledge recommendations with namespaced stable node IDs, deterministic edges, aggregate metrics, missing-link manual review, and explicit approval boundaries through MCP and authenticated HTTP |
 | F-074 Agentic Review Decision Audit | Read-only audit of sanitized F-072/F-073 plans with shared bounded references, aggregate action decisions, reason categories, approval/dependency/evidence bottlenecks, manual-review groups, per-kind evidence summaries, and 20-bottleneck/20-group output caps through MCP and authenticated HTTP |
 | F-075 Agentic Remediation Playbook | Read-only bounded playbooks derived from F-070/F-071 aggregate patterns with stable step/pattern/finding/job IDs, dependency chains, validation and approval gates, five-step cap, and latest-verified-applied rollout evidence through MCP and authenticated HTTP |
+| F-076 Agentic Remediation Risk Score | Read-only 0–100 ranked risk scores for F-070 findings and F-075 playbook steps using aggregate failure-stage, attempt, recovery, verification, dependency, validation, and approval evidence with stable IDs, reason categories, 30-pattern/20-item bounds, and omitted counts through MCP and authenticated HTTP |
 | F-035 File Templates | Glob-based prompt guidance from `.ollama-review.yaml` |
 | F-036 TODO Finder | TODO/FIXME/HACK/XXX detection in added lines |
