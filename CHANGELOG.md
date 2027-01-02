@@ -1,3 +1,10 @@
+# [7.36.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.35.0...v7.36.0) (2027-01-02)
+
+
+### Features
+
+* **agent:** add remediation playbook ([b6c586f](https://github.com/glorynguyen/ollama-code-review/commit/b6c586f06d11517bc013c6a02ebff79c5e831dd6))
+
 # [7.35.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.34.0...v7.35.0) (2027-01-01)
 
 
