@@ -269,6 +269,21 @@ The response contains only aggregate audit data:
 
 Bottlenecks are capped at 20 and omitted counts are reported. Overall status is `complete`, `partial`, `blocked`, `approval_required`, or `manual_review`. Raw reason texts, complete jobs, graph nodes, graph payloads, SARIF, findings, fixes, verification output, and review content are never returned. Every audit is `dryRun: true`; it never executes an action, rollout, knowledge change, push, or deploy.
 
+## Agentic remediation playbook
+
+`plan_remediation_playbook` is a read-only MCP planner that turns bounded job history and aggregate F-070/F-071 outcome patterns into a proposed remediation sequence. The authenticated loopback HTTP equivalent is `POST /api/agent/remediation-playbook` with the same token requirements as other agent routes.
+
+It accepts optional bounded `job_ids`, `outcomes` or `patterns` (provide only one), and optional `evaluate_rollout`. Outcome patterns accept both F-070 `failureStage`/`outcomes`/`recovered` and F-071 `id`/`total`/`recurring`/`resolved` shapes, with optional stable finding/job references. HTTP also accepts `outcome_patterns`, `patterns`, and snake_case aliases. The adapter derives canonical patterns through the existing outcome learner and knowledge loop, deduplicates finding references, and never accepts raw jobs, SARIF, findings, fixes, verification output, benchmark cases, or review content.
+
+The plan contains at most **five** steps:
+
+- `test_first` → `verify` → `apply` for approval-gated test-first remediation.
+- `verify` → `retry` for eligible CI pre-apply verification failures.
+- `verify` for benchmark or manual-review validation.
+- `verify` → `rollout` for monitor patterns only when `evaluate_rollout=true` and the latest referenced remediation job is verified applied.
+
+Every step has a stable ID, pattern/finding/job references, `dependsOn`, validation, and `approvalRequired: true`. Manual-review patterns stop at a manual `verify` step. Rollout evaluation is never proposed from an older applied job when the latest job failed. The response reports aggregate pattern/step/type counts and omitted patterns/steps. Overall status is `approval_required`, `manual_review`, `partial`, or `none`; every plan is `dryRun: true` and never creates jobs, retries, executes verification, applies, rolls out, pushes, or deploys.
+
 ## Adaptive review planner
 
 The planner scores a diff locally before a review using signals such as:
