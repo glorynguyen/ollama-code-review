@@ -73,6 +73,7 @@ function fromPlaybookStep(
 		id: step.id,
 		kind: 'playbook',
 		playbookId: step.patternId,
+		stepType: step.type,
 		...(finding?.failureStage ? { failureStage: finding.failureStage } : {}),
 		...(finding ? { attempts: finding.attempts } : {}),
 		outcomes,

@@ -628,6 +628,56 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(invalidRollout.status, 400);
 	});
 
+	test('exposes read-only remediation portfolio planning through authenticated HTTP', async () => {
+		const appliedJob = manager.createJob(
+			{ id: 'ci-portfolio-applied', message: 'private portfolio applied finding', file: 'src/private.ts' },
+			{ candidateWorkspaceRoot: '/tmp/candidate' },
+		);
+		await waitForHttpStatus(server!.port, appliedJob.id, 'approval_required');
+		await request(server!.port, 'POST', `/api/agent/jobs/${appliedJob.id}/approve`);
+		await waitForHttpStatus(server!.port, appliedJob.id, 'applied');
+		const approvalJob = manager.createJob(
+			{ id: 'ci-portfolio-approval', message: 'private portfolio approval finding', file: 'src/private.ts' },
+			{ candidateWorkspaceRoot: '/tmp/candidate' },
+		);
+		await waitForHttpStatus(server!.port, approvalJob.id, 'approval_required');
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/remediation-portfolio', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/remediation-portfolio', {
+			job_ids: [appliedJob.id, approvalJob.id],
+			evaluate_rollout: true,
+			sarif: 'raw-portfolio-sarif',
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'manual_review');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.metrics.totalCandidates, 3);
+		assert.strictEqual(response.body.metrics.selected, 2);
+		assert.strictEqual(response.body.selections.length, 2);
+		assert.strictEqual(response.body.manualReview.length, 1);
+		assert.strictEqual(response.body.blocked.length, 0);
+		assert.strictEqual(response.body.metrics.budget.runs.limit, 3);
+		assert.strictEqual(response.body.metrics.budget.jobs.limit, 1);
+		const selectedIds = new Set(response.body.selections.map((item: any) => item.id));
+		assert.ok(response.body.selections.every((item: any) => item.dependencies.every((dependency: string) => selectedIds.has(dependency))));
+		assert.strictEqual(response.body.approval.retry, false);
+		assert.strictEqual(response.body.approval.rollout, false);
+		assert.match(response.body.summary, /Read-only portfolio planning/);
+		assert.strictEqual(manager.getJob(appliedJob.id).status, 'applied');
+		assert.strictEqual(manager.getJob(approvalJob.id).status, 'approval_required');
+		for (const secret of ['private portfolio applied finding', 'private portfolio approval finding', 'src/private.ts', 'raw-portfolio-sarif']) {
+			assert.strictEqual(response.text.includes(secret), false);
+		}
+		const invalid = await request(server!.port, 'POST', '/api/agent/remediation-portfolio', {
+			job_ids: [appliedJob.id, appliedJob.id],
+		});
+		assert.strictEqual(invalid.status, 400);
+		const invalidRollout = await request(server!.port, 'POST', '/api/agent/remediation-portfolio', {
+			evaluate_rollout: 'yes',
+		});
+		assert.strictEqual(invalidRollout.status, 400);
+	});
+
 	test('exposes read-only outcome knowledge loop through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/outcome-knowledge-loop', {}, '');
 		assert.strictEqual(unauthorized.status, 401);
