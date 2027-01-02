@@ -53,6 +53,7 @@ It leverages the power of local large language models to provide feedback on:
 - **Agentic Review Evidence Graph** — read-only lineage across review, remediation, verification, rollout, and knowledge with bounded nodes/edges, stable IDs, and aggregate approval status.
 - **Agentic Review Decision Audit** — read-only aggregate safety/evidence decisions, approval and dependency bottlenecks, manual-review categories, and evidence summaries.
 - **Agentic Remediation Playbook** — read-only bounded test-first, verification, retry, apply, and rollout-evaluation steps from aggregate outcomes with dependencies and explicit approval gates.
+- **Agentic Remediation Risk Score** — read-only 0–100 ranked risk scores for findings and playbook steps with reason categories, validation, and approval metadata.
 - **Agent Observability and Persistence** — pre-apply/post-apply verification, approval/apply metrics, provider/model evaluation grouping, and opt-in terminal job/evaluation history.
 - **File-Type Templates and TODO Finder** — per-glob prompt guidance and unresolved-marker detection in added lines.
 

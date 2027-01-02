@@ -23,3 +23,4 @@ export * from './safetyGovernor';
 export * from './evidenceGraph';
 export * from './decisionAudit';
 export * from './remediationPlaybook';
+export * from './remediationRiskScore';

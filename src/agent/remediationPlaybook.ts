@@ -35,7 +35,7 @@ export function getRemediationPlaybook(
 	});
 }
 
-function selectJobs(manager: AgentJobManager, options: RemediationPlaybookOptions): AgentJob[] {
+export function selectJobs(manager: AgentJobManager, options: RemediationPlaybookOptions): AgentJob[] {
 	const allJobs = manager.listJobs().filter(isWorkflowJob);
 	if (options.jobIds !== undefined) {
 		validateJobIds(options.jobIds);
@@ -65,7 +65,7 @@ function selectJobs(manager: AgentJobManager, options: RemediationPlaybookOption
 	return jobs;
 }
 
-function derivePatterns(jobs: readonly AgentJob[], outcomes: readonly ReviewOutcomeKnowledgeSignal[] | undefined): RemediationPlaybookPattern[] {
+export function derivePatterns(jobs: readonly AgentJob[], outcomes: readonly ReviewOutcomeKnowledgeSignal[] | undefined): RemediationPlaybookPattern[] {
 	const patterns: RemediationPlaybookPattern[] = [];
 	const seen = new Set<string>();
 	const add = (pattern: RemediationPlaybookPattern): void => {

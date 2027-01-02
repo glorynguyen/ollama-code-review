@@ -580,6 +580,54 @@ suite('Agent Job HTTP API Test Suite', () => {
 		assert.strictEqual(invalidRollout.status, 400);
 	});
 
+	test('exposes read-only remediation risk scoring through authenticated HTTP', async () => {
+		const appliedJob = manager.createJob(
+			{ id: 'ci-risk-applied', message: 'private risk applied finding', file: 'src/private.ts' },
+			{ candidateWorkspaceRoot: '/tmp/candidate' },
+		);
+		await waitForHttpStatus(server!.port, appliedJob.id, 'approval_required');
+		await request(server!.port, 'POST', `/api/agent/jobs/${appliedJob.id}/approve`);
+		await waitForHttpStatus(server!.port, appliedJob.id, 'applied');
+		const approvalJob = manager.createJob(
+			{ id: 'ci-risk-approval', message: 'private risk approval finding', file: 'src/private.ts' },
+			{ candidateWorkspaceRoot: '/tmp/candidate' },
+		);
+		await waitForHttpStatus(server!.port, approvalJob.id, 'approval_required');
+		const unauthorized = await request(server!.port, 'POST', '/api/agent/remediation-risk', {}, '');
+		assert.strictEqual(unauthorized.status, 401);
+		const response = await request(server!.port, 'POST', '/api/agent/remediation-risk', {
+			job_ids: [appliedJob.id, approvalJob.id],
+			evaluate_rollout: true,
+			sarif: 'raw-risk-sarif',
+		});
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual(response.body.status, 'manual_review');
+		assert.strictEqual(response.body.dryRun, true);
+		assert.strictEqual(response.body.metrics.totalPatterns, 5);
+		assert.strictEqual(response.body.metrics.totalItems, 5);
+		assert.strictEqual(response.body.items.length, 5);
+		assert.ok(response.body.items.some((item: any) => item.kind === 'finding'));
+		assert.ok(response.body.items.some((item: any) => item.kind === 'playbook' && item.playbookId));
+		assert.ok(response.body.items.every((item: any, index: number) => index === 0 || response.body.items[index - 1].score >= item.score));
+		assert.ok(response.body.metrics.manualReview > 0);
+		assert.strictEqual(response.body.approval.retry, false);
+		assert.strictEqual(response.body.approval.rollout, false);
+		assert.match(response.body.summary, /Read-only risk scoring/);
+		assert.strictEqual(manager.getJob(appliedJob.id).status, 'applied');
+		assert.strictEqual(manager.getJob(approvalJob.id).status, 'approval_required');
+		for (const secret of ['private risk applied finding', 'private risk approval finding', 'src/private.ts', 'raw-risk-sarif']) {
+			assert.strictEqual(response.text.includes(secret), false);
+		}
+		const invalid = await request(server!.port, 'POST', '/api/agent/remediation-risk', {
+			job_ids: [appliedJob.id, appliedJob.id],
+		});
+		assert.strictEqual(invalid.status, 400);
+		const invalidRollout = await request(server!.port, 'POST', '/api/agent/remediation-risk', {
+			evaluate_rollout: 'yes',
+		});
+		assert.strictEqual(invalidRollout.status, 400);
+	});
+
 	test('exposes read-only outcome knowledge loop through authenticated HTTP', async () => {
 		const unauthorized = await request(server!.port, 'POST', '/api/agent/outcome-knowledge-loop', {}, '');
 		assert.strictEqual(unauthorized.status, 401);
