@@ -1,3 +1,10 @@
+# [7.37.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.36.0...v7.37.0) (2027-01-02)
+
+
+### Features
+
+* **agent:** add remediation risk score ([1aca8ef](https://github.com/glorynguyen/ollama-code-review/commit/1aca8ef9eb2b9b04d86a21e883bafe85543e2e45))
+
 # [7.36.0](https://github.com/glorynguyen/ollama-code-review/compare/v7.35.0...v7.36.0) (2027-01-02)
 
 
