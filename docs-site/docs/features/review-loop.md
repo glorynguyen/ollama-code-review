@@ -292,11 +292,26 @@ It accepts the same bounded `job_ids`, `outcomes` or `patterns`, and optional `e
 
 Each ranked item contains:
 
-- A stable finding or playbook-step ID, optional playbook ID, and a **0–100 score** with `low`, `medium`, `high`, or `critical` band.
+- A stable finding or playbook-step ID, optional playbook ID, playbook `stepType`, and a **0–100 score** with `low`, `medium`, `high`, or `critical` band.
 - Aggregate attempts, outcomes, recovered counts, dependencies, validation, approval state, and manual-review state.
 - Bounded reason categories such as `failure_stage`, `retry_budget_exhausted`, `unrecovered_outcomes`, `test_first_incomplete`, `post_apply_failed`, `dependencies_unresolved`, `manual_review`, and `recovered_evidence`.
 
 Scores use failure-stage weight, retry budget, unresolved outcomes, verification/test-first/post-apply gaps, dependencies, approval/manual-review gates, and recovered or verified-applied evidence. Inputs are capped at 30 patterns and outputs at 20 ranked items with omitted counts and at most eight reason categories per item. Overall status is `complete`, `partial`, `approval_required`, `manual_review`, or `none`. Every plan is `dryRun: true`; scoring never creates jobs, retries, executes verification, applies, rolls out, pushes, or deploys.
+
+## Agentic remediation portfolio planner
+
+`plan_remediation_portfolio` is a read-only MCP planner that selects a bounded remediation portfolio from F-070/F-071 outcomes and F-076 risk-scored F-075 playbook steps. The authenticated loopback HTTP equivalent is `POST /api/agent/remediation-portfolio` with the same token requirements as other agent routes.
+
+It accepts the same bounded `job_ids`, `outcomes` or `patterns`, and optional `evaluate_rollout` inputs as the risk scorer. The adapter maps F-076 playbook items with `stepType` into candidates, preserving stable IDs, risk scores/bands, dependencies, validation, approval state, and attempt evidence. Raw jobs, SARIF, findings, fixes, verification output, benchmark cases, raw reasons, and review content are never accepted or returned.
+
+The planner selects at most **five** dependency-ready playbook steps by risk rank:
+
+- Dependencies must already be selected; unresolved or blocked dependencies are reported separately.
+- Manual-review candidates are returned in `manualReview`, not executed or silently promoted.
+- Retry candidates use a two-attempt budget, rollout candidates a three-run budget, and other steps a one-job budget. Exhausted budgets are blocked.
+- Selections include stable IDs, risk bands, dependencies, validation, approval state, and per-candidate budget usage. Aggregate attempt/run/job budget totals and omitted counts are reported.
+
+Overall status is `complete`, `partial`, `approval_required`, `manual_review`, or `none`. Every plan is `dryRun: true`; it never creates jobs, retries, executes verification, applies, rolls out, pushes, or deploys.
 
 ## Adaptive review planner
 

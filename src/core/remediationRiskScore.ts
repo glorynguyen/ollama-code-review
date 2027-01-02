@@ -1,5 +1,5 @@
 import type { CiRemediationFailureStage } from './ciRemediationFeedback';
-import type { RemediationPlaybookValidation } from './remediationPlaybook';
+import type { RemediationPlaybookStepType, RemediationPlaybookValidation } from './remediationPlaybook';
 import { REVIEW_CHANGE_SIMULATOR_ID_PATTERN } from './reviewChangeSimulator';
 
 export const REMEDIATION_RISK_MAX_PATTERNS = 30;
@@ -18,6 +18,7 @@ export interface RemediationRiskPattern {
 	id: string;
 	kind: RemediationRiskKind;
 	playbookId?: string;
+	stepType?: RemediationPlaybookStepType;
 	failureStage?: CiRemediationFailureStage;
 	attempts?: number;
 	outcomes?: number;
@@ -44,6 +45,7 @@ export interface RemediationRiskItem {
 	id: string;
 	kind: RemediationRiskKind;
 	playbookId?: string;
+	stepType?: RemediationPlaybookStepType;
 	score: number;
 	band: RemediationRiskBand;
 	failureStage?: CiRemediationFailureStage;
@@ -96,6 +98,7 @@ const FAILURE_STAGES: readonly CiRemediationFailureStage[] = [
 	'generate', 'pre_apply_verification', 'approval', 'apply', 'post_apply_verification', 'runtime',
 ];
 const VALIDATIONS = new Set<RemediationPlaybookValidation>(['none', 'explicit_approval', 'benchmark', 'manual_review']);
+const STEP_TYPES = new Set<RemediationPlaybookStepType>(['test_first', 'verify', 'retry', 'apply', 'rollout']);
 
 export function buildRemediationRiskScore(input: RemediationRiskInput = {}): RemediationRiskPlan {
 	const patterns = normalizePatterns(input.patterns);
@@ -257,6 +260,7 @@ function toRiskItem(pattern: RemediationRiskPattern): RemediationRiskItem {
 		id: pattern.id,
 		kind: pattern.kind,
 		...(pattern.playbookId ? { playbookId: pattern.playbookId } : {}),
+		...(pattern.stepType && STEP_TYPES.has(pattern.stepType) ? { stepType: pattern.stepType } : {}),
 		score,
 		band: riskBand(score),
 		...(pattern.failureStage ? { failureStage: pattern.failureStage } : {}),
@@ -301,6 +305,7 @@ function normalizePatterns(patterns: readonly RemediationRiskPattern[] | undefin
 			id,
 			kind,
 			...(normalizeId(pattern.playbookId) ? { playbookId: pattern.playbookId } : {}),
+			...(pattern.stepType && STEP_TYPES.has(pattern.stepType) ? { stepType: pattern.stepType } : {}),
 			...(failureStage ? { failureStage } : {}),
 			attempts,
 			outcomes,
